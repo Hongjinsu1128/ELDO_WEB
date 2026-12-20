@@ -103,7 +103,7 @@ export interface GameState {
   schemaVersion: 3;
   worldSeed: string;
   /** Missing on older saves; absence selects the original quadrant generator. */
-  worldGenerationVersion?: "continental-v2";
+  worldGenerationVersion?: "continental-v2" | "continental-v3";
   worldWidth: number;
   worldHeight: number;
   /** Complete tile control layer; terrain is deterministic from worldSeed. */
@@ -272,12 +272,13 @@ function hasValidGameStateReferences(value: Record<string, unknown>): boolean {
 
   let generated: ReturnType<typeof generateWorld>;
   try {
-    generated = (value.worldGenerationVersion === "continental-v2" ? generateContinentalWorld : generateWorld)(worldSeed, {
+    generated = (value.worldGenerationVersion === "continental-v2" || value.worldGenerationVersion === "continental-v3" ? generateContinentalWorld : generateWorld)(worldSeed, {
       width,
       height,
       villageCount: 0,
       ruinCount: 0,
       aiFactionCount: 0,
+      terrainRevision: value.worldGenerationVersion === "continental-v2" ? "v2" : "v3",
     });
   } catch {
     return false;
@@ -387,7 +388,7 @@ function hasValidGameStateReferences(value: Record<string, unknown>): boolean {
 /** Validates everything shared by schema v2 and v3 (all fields except schemaVersion/chronicle). */
 function isGameStateBody(value: Record<string, unknown>): boolean {
   return true
-    && (value.worldGenerationVersion === undefined || value.worldGenerationVersion === "continental-v2")
+    && (value.worldGenerationVersion === undefined || value.worldGenerationVersion === "continental-v2" || value.worldGenerationVersion === "continental-v3")
     && typeof value.worldSeed === "string"
     && Number.isSafeInteger(value.worldWidth) && (value.worldWidth as number) >= 2
     && Number.isSafeInteger(value.worldHeight) && (value.worldHeight as number) >= 2
