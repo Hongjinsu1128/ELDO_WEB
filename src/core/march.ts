@@ -1,6 +1,8 @@
 import type { ResourceAmounts, ResourceType, UnitType } from "./types";
 import type { FactionGameState, GameState, MarchState } from "./storage";
 import { findMarchPath } from "./pathfinding";
+import { UNIT_MOVEMENT_SPEED } from "./balance";
+export { UNIT_MOVEMENT_SPEED } from "./balance";
 
 export type MarchSpeed = 1 | 5 | 20;
 export type MarchArrivalKind = "destination_reached" | "returned_home";
@@ -26,18 +28,7 @@ export interface DispatchMarchOptions {
   units: Partial<Record<UnitType | string, number>>;
 }
 
-/**
- * Provisional base movement speeds in map tiles per game hour.
- * Centralized here because final numerical balance is not specified yet.
- */
-export const UNIT_MOVEMENT_SPEED: Readonly<Record<UnitType, number>> = {
-  spearman: 4,
-  archer: 4,
-  heavy_cavalry: 6,
-  siege_engine: 2,
-};
-
-const VALID_SPEEDS = [1, 5, 20] as const;
+const VALID_SPEEDSconst VALID_SPEEDS = [1, 5, 20] as const;
 const RESOURCE_KEYS: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
 
 function assertSpeed(speed: MarchSpeed): void {
