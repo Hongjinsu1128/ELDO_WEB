@@ -58,8 +58,18 @@ function factionUnitTotals(faction: FactionGameState, marches: readonly MarchSta
   return totals;
 }
 
-function getFactionRates(faction: FactionGameState, marches: readonly MarchState[]): ResourceRates {
-  const rates: ResourceRates = { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 };
+export interface FactionEconomyBreakdown {
+  /** Gross output from facilities and relic production effects, per game hour. */
+  production: ResourceRates;
+  /** Troop upkeep including units currently marching, per game hour. */
+  upkeep: ResourceRates;
+  /** Net change after upkeep, per game hour. */
+  net: ResourceRates;
+}
+
+function getFactionEconomyBreakdown(faction: FactionGameState, marches: readonly MarchState[]): FactionEconomyBreakdown {
+  const production: ResourceRates = { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 };
+  const upkeepRates: ResourceRates = { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 };
   let productionMultiplier = 1;
   let foodUpkeepReduction = 0;
   let goldUpkeepReduction = 0;
@@ -78,30 +88,39 @@ function getFactionRates(faction: FactionGameState, marches: readonly MarchState
   for (const [buildingType, level] of Object.entries(faction.buildings ?? {})) {
     if (!level) continue;
     const definition = BUILDING_DEFINITIONS[buildingType as BuildingType];
-    const production = RESOURCE_PRODUCTION_PER_LEVEL[buildingType as BuildingType];
-    if (!definition?.produces || production === undefined) continue;
-    rates[definition.produces] += level * production * productionMultiplier;
+    const baseProduction = RESOURCE_PRODUCTION_PER_LEVEL[buildingType as BuildingType];
+    if (!definition?.produces || baseProduction === undefined) continue;
+    production[definition.produces] += level * baseProduction * productionMultiplier;
   }
 
   const unitTotals = factionUnitTotals(faction, marches);
   for (const [unitType, quantity] of Object.entries(unitTotals)) {
-    const upkeep = UNIT_UPKEEP_PER_HOUR[unitType as UnitType] ?? SPECIAL_UNIT_UPKEEP_PER_HOUR;
-    rates.food -= quantity * upkeep.food * (1 - foodUpkeepReduction);
-    rates.gold -= quantity * upkeep.gold * (1 - goldUpkeepReduction);
+    const unitUpkeep = UNIT_UPKEEP_PER_HOUR[unitType as UnitType] ?? SPECIAL_UNIT_UPKEEP_PER_HOUR;
+    upkeepRates.food += quantity * unitUpkeep.food * (1 - foodUpkeepReduction);
+    upkeepRates.gold += quantity * unitUpkeep.gold * (1 - goldUpkeepReduction);
   }
-  return rates;
+
+  const net = { ...production };
+  for (const resource of RESOURCE_TYPES) net[resource] -= upkeepRates[resource];
+  return { production, upkeep: upkeepRates, net };
 }
 
-/** Calculates hourly net production/upkeep without mutating the supplied state. */
-export function calculateEconomyRates(state: GameState): FactionEconomyRates {
-  const rates: FactionEconomyRates = {};
+/** Calculates gross production, troop upkeep and net change per faction, per game hour. */
+export function calculateEconomyBreakdown(state: GameState): Record<string, FactionEconomyBreakdown> {
+  const result: Record<string, FactionEconomyBreakdown> = {};
   for (const faction of state.factions) {
-    rates[faction.id] = getFactionRates(
+    result[faction.id] = getFactionEconomyBreakdown(
       faction,
       state.marches.filter((march) => march.factionId === faction.id),
     );
   }
-  return rates;
+  return result;
+}
+
+/** Calculates hourly net production/upkeep without mutating the supplied state. */
+export function calculateEconomyRates(state: GameState): FactionEconomyRates {
+  const breakdown = calculateEconomyBreakdown(state);
+  return Object.fromEntries(Object.entries(breakdown).map(([factionId, values]) => [factionId, values.net]));
 }
 
 /**
