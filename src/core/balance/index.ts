@@ -3,6 +3,9 @@ import type { BuildingType, UnitType } from "../types";
 /** Versioned live-web balance snapshot. Values intentionally preserve the pre-refactor runtime. */
 export const BALANCE_VERSION = "web-v1";
 
+/** One building may be under construction at a time in each settlement. */
+export const BUILDING_QUEUE_SLOTS_PER_SETTLEMENT = 1;
+
 export const RESOURCE_PRODUCTION_PER_LEVEL: Readonly<Partial<Record<BuildingType, number>>> = {
   lumber_mill: 10, quarry: 8, iron_mine: 5, farm: 12, trading_post: 4,
 };
