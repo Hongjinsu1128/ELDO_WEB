@@ -1,6 +1,6 @@
 const ASSET_ATLAS = `${import.meta.env.BASE_URL}assets/eldoria/building-resource-atlas.webp`;
-import { BUILDING_DEFINITIONS, RESOURCE_DEFINITIONS, type BuildingType } from "../../core";
-import { calculateEconomyRates, RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
+import { BUILDING_DEFINITIONS, RESOURCE_DEFINITIONS, calculateEconomyBreakdown, projectSettlements, type BuildingType } from "../../core";
+import { RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
 import { useGameSnapshot } from "../hooks/useGame";
 
 const RESOURCE_SITES: { building: BuildingType; asset: string; note: string }[] = [
@@ -30,7 +30,8 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
   const snapshot = useGameSnapshot();
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
   if (!player) return <section className="village-view"><p>통치 세력을 찾을 수 없습니다.</p></section>;
-  const rates = calculateEconomyRates(snapshot)[player.id];
+  const economy = calculateEconomyBreakdown(snapshot)[player.id];
+  const ownedSettlements = projectSettlements(snapshot).filter((settlement) => settlement.ownerFactionId === player.id);
   const productionMultiplier = player.relicEffects.filter((effect) => effect.type === "resource_production")
     .reduce((value, effect) => value * (1 + Math.max(0, effect.value)), 1);
   const lumberLevel = player.buildings?.lumber_mill ?? 0;
@@ -67,8 +68,8 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
             <span>시간당 순증감 · 유지비 반영</span>
             <div>
               {(["wood", "stone", "iron", "food", "gold"] as const).map((key) => (
-                <span key={key} className={rates[key] < 0 ? "is-negative" : ""}>
-                  <small>{RESOURCE_DEFINITIONS[key].name}</small><strong>{rates[key] >= 0 ? "+" : ""}{number(rates[key])}</strong>
+                <span key={key} className={economy.net[key] < 0 ? "is-negative" : ""}>
+                  <small>{RESOURCE_DEFINITIONS[key].name}</small><strong>{economy.net[key] >= 0 ? "+" : ""}{number(economy.net[key])}</strong>
                 </span>
               ))}
             </div>
@@ -111,6 +112,47 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
           <footer className="village-town-legend"><span>시설을 선택해 건설하고 영지를 성장시키세요.</span><span>시설 위치 고정</span></footer>
         </section>
       </div>
+      <section className="village-realm-economy" aria-label="왕국 경제 현황">
+        <header className="village-realm-economy-heading">
+          <div><span>KINGDOM ECONOMY</span><h2>왕국 경제 장부</h2></div>
+          <small>세력 공용 생산 · 병력 유지비 · 보유 재고</small>
+        </header>
+        <div className="village-economy-table-wrap">
+          <table className="village-economy-table">
+            <thead><tr><th>자원</th><th>시간당 생산</th><th>시간당 유지비</th><th>시간당 순증감</th><th>현재 보유</th></tr></thead>
+            <tbody>
+              {(["wood", "stone", "iron", "food", "gold"] as const).map((key) => (
+                <tr key={key}>
+                  <th scope="row">{RESOURCE_DEFINITIONS[key].name}</th>
+                  <td>+{number(economy.production[key])}</td>
+                  <td>{economy.upkeep[key] > 0 ? "-" + number(economy.upkeep[key]) : "—"}</td>
+                  <td className={economy.net[key] < 0 ? "is-negative" : "is-positive"}>
+                    {economy.net[key] >= 0 ? "+" : ""}{number(economy.net[key])}
+                  </td>
+                  <td>{number(player.resources[key])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="village-economy-note">
+          스키마 v3에서는 시설과 재고가 세력 단위로 저장됩니다. 따라서 위 수치는 왕국 전체 합산이며,
+          각 마을의 독립 생산량으로 해석하면 안 됩니다. 금화 생산도 현재 웹 규칙의 기존 교역소 값을 그대로 표시합니다.
+        </p>
+        <div className="village-settlement-status" aria-label="정착지별 데이터 상태">
+          {ownedSettlements.map((settlement) => {
+            const kindLabel = settlement.kind === "capital" ? "수도" : settlement.kind === "city" ? "도시" : settlement.kind === "village" ? "마을" : "폐허";
+            return (
+              <article key={settlement.territoryId} className={settlement.isCapital ? "is-capital" : ""}>
+                <div><strong>{kindLabel}</strong><small>{settlement.territoryId}</small></div>
+                <span>{settlement.isCapital
+                  ? "기존 시설 " + Object.values(settlement.buildingLevels).filter((level) => (level ?? 0) > 0).length + "종 · 건설 대기열 " + settlement.buildingQueue.length + "/1"
+                  : "정착지 위치만 저장 · 지역별 시설/재고 데이터 없음"}</span>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </section>
   );
 }
