@@ -259,6 +259,12 @@ export function generateWorld(seed: string, options: WorldGenOptions = {}): Gene
   }
 
   const random = createRandom(seed);
+  const riverFreePositions = playableLandPositions.filter((position) =>
+    terrainByPosition.get(`${position.x},${position.y}`) !== "river");
+  const spawnableLandPositions = riverFreePositions.length >= totalLocations
+    ? riverFreePositions
+    : playableLandPositions;
+
   const tiles: WorldTile[] = [];
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -576,7 +582,7 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
   const occupied = new Set<string>();
   const villages: NeutralVillage[] = [];
   for (let index = 0; index < villageCount; index += 1) {
-    const position = randomFreeLandPosition(playableLandPositions, random, occupied);
+    const position = randomFreeLandPosition(spawnableLandPositions, random, occupied);
     const zone = climateByPosition.get(`${position.x},${position.y}`)!;
     const house = pick(regionalHousePools.get(zone) ?? houseLegacies, random);
     villages.push({ id: `village_${String(index + 1).padStart(3, "0")}`, position, houseLegacyId: house.id });
@@ -585,12 +591,12 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
   const ruins: AncientRuin[] = [];
   for (let index = 0; index < ruinCount; index += 1) {
     const zone = CLIMATE_ZONES[index % CLIMATE_ZONES.length];
-    const candidates = playableLandPositions.filter((position) =>
+    const candidates = spawnableLandPositions.filter((position) =>
       !occupied.has(`${position.x},${position.y}`) && climateByPosition.get(`${position.x},${position.y}`) === zone,
     );
     const position = candidates.length > 0
       ? randomFreeLandPosition(candidates, random, occupied)
-      : randomFreeLandPosition(playableLandPositions, random, occupied);
+      : randomFreeLandPosition(spawnableLandPositions, random, occupied);
     ruins.push({
       id: `ancient_ruin_${String(index + 1).padStart(3, "0")}`,
       position,
@@ -600,13 +606,13 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
 
   const factionSpawns: FactionSpawn[] = [{
     factionId: "player",
-    position: randomFreeLandPosition(playableLandPositions, random, occupied),
+    position: randomFreeLandPosition(spawnableLandPositions, random, occupied),
     isPlayer: true,
   }];
   for (let index = 0; index < aiFactionCount; index += 1) {
     factionSpawns.push({
       factionId: `ai_${String(index + 1).padStart(3, "0")}`,
-      position: randomFreeLandPosition(playableLandPositions, random, occupied),
+      position: randomFreeLandPosition(spawnableLandPositions, random, occupied),
       isPlayer: false,
     });
   }
