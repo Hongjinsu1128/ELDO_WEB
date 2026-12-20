@@ -2,7 +2,7 @@
  * Public store/persistence contract for UI and runtime consumers.
  * Rule modules remain pure TypeScript; this layer exposes typed commands.
  */
-import type { GameSpeed } from "./economy";
+import type { GameSpeed, MarketResource } from "./economy";
 import type { BuildingType, UnitType } from "./types";
 import type { GameState, VictoryState } from "./storage";
 import type { AIFactionEvent } from "./aiFactions";
@@ -16,7 +16,7 @@ export type Command =
   | { readonly type: "EstablishVassalage"; readonly overlordFactionId: string; readonly vassalFactionId: string; readonly warPressure?: number }
   | { readonly type: "RequestJointAttack"; readonly overlordFactionId: string; readonly targetTerritoryId: string }
   | { readonly type: "SetVassalTributePolicy"; readonly overlordFactionId: string; readonly vassalFactionId: string; readonly policy: "generous" | "standard" | "harsh" }
-  | { readonly type: "EnqueueBuilding"; readonly factionId: string; readonly buildingType: BuildingType; readonly queueId: string }
+  | { readonly type: "ExchangeMarketResources"; readonly factionId: string; readonly resource: MarketResource; readonly lots: number }\n  | { readonly type: "EnqueueBuilding"; readonly factionId: string; readonly buildingType: BuildingType; readonly queueId: string }
   | { readonly type: "EnqueueUnitTraining"; readonly factionId: string; readonly unitType: UnitType; readonly quantity: number; readonly queueId: string }
   | { readonly type: "DispatchMarch"; readonly factionId: string; readonly targetTerritoryId: string; readonly units: Partial<Record<UnitType, number>>; readonly marchId: string };
 
