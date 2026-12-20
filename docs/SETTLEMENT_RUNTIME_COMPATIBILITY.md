@@ -24,3 +24,9 @@ The current save schema stores `buildings`, `queues`, `resources`, and `units` o
 ## Validation status
 
 Source-level review only. Typecheck, build, browser QA, and save round-trip tests have not yet run for this branch.
+
+## Economy dashboard boundary
+
+The village HUD's kingdom economy ledger uses `calculateEconomyBreakdown` to show gross production, troop upkeep (including marching units), net hourly change, and the faction's current stock. These figures remain faction-wide because schema v3 persists facilities, troops, and inventory on `FactionGameState`.
+
+The settlement list reports the capital's legacy projection and explicitly marks non-capital settlements as lacking local facility/inventory data. It does not distribute faction totals across villages or claim local productivity comparisons. A true settlement productivity ranking and upgrade-priority calculation must wait until authoritative settlement-local facilities and stocks exist in the approved schema-v4 migration.
