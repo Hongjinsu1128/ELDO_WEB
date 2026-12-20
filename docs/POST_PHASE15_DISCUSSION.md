@@ -1,6 +1,6 @@
 # Post-Phase-15 — Remaining Design Decisions
 
-Phase 1–15 implementation is complete. Runtime/gameplay development is currently paused by user instruction. This document tracks design questions only; it does not authorize implementation.
+Phase 1–15 implementation is complete. On 2026-12-21 the user explicitly approved D1–D10 and resumed runtime/gameplay development. The canonical approved decisions are recorded in [D1_D10_APPROVED_DECISIONS.md](D1_D10_APPROVED_DECISIONS.md). This document is retained as historical context; it does not override that decision register.
 
 ## 1. Combat system — target direction approved
 
@@ -15,9 +15,9 @@ The user further directed that foundational combat laws must be defined independ
 
 Primary unified rules draft: [Unified Combat Rulebook Draft](UNIFIED_COMBAT_RULEBOOK_DRAFT.md). Supporting source audit and migration plan: [CORE SPEC Combat Migration Design](CORE_SPEC_COMBAT_MIGRATION_DESIGN.md).
 
-The unified draft v0.4 records the user's approval of U1–U15 as the C0 baseline. It establishes one attack/defense formula based on the unit-stat table, explicit target-by-target counter weighting, a single ordered resolution pipeline, fixed command permissions, and explicit force ownership. Balance values remain versioned parameters. C0 approval is not runtime or save-migration authorization.
+The unified draft v0.4 records the user's approval of U1–U15 as the C0 baseline. It establishes one attack/defense formula based on the unit-stat table, explicit target-by-target counter weighting, a single ordered resolution pipeline, fixed command permissions, and explicit force ownership. Balance values remain versioned parameters. C0 approval is a combat-law baseline. C1 v0.4 was subsequently approved as the staged runtime implementation baseline; see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [D1_D10_APPROVED_DECISIONS.md](D1_D10_APPROVED_DECISIONS.md).
 
-**Current gate:** C0 is approved. A complete C1 design candidate is drafted in [COMBAT_C1_FORMULA_TEST_DRAFT.md](COMBAT_C1_FORMULA_TEST_DRAFT.md), covering formulas, Q fixed-point arithmetic, G-01–G-20, siege/loyalty/plunder/upkeep, territory initialization, march supply, concurrency, v3 migration, and the single resolver integration contract. Independent arithmetic verification for G-01–G-10 and G-19–G-20, plus conversion/policy/boundary review for G-11–G-18, is recorded in C1 §26. Runtime TypeScript exact-match tests, automated checks, and user review remain pending. The staged implementation/QA/migration sequence is documented in [COMBAT_IMPLEMENTATION_PLAN_DRAFT.md](COMBAT_IMPLEMENTATION_PLAN_DRAFT.md); it does not authorize implementation. Runtime implementation, GameState changes, and save migration remain unauthorized until C1 is accepted and the user separately approves implementation.
+**Current gate:** C0 is approved. A complete C1 design candidate is drafted in [COMBAT_C1_FORMULA_TEST_DRAFT.md](COMBAT_C1_FORMULA_TEST_DRAFT.md), covering formulas, Q fixed-point arithmetic, G-01–G-20, siege/loyalty/plunder/upkeep, territory initialization, march supply, concurrency, v3 migration, and the single resolver integration contract. Independent arithmetic verification for G-01–G-10 and G-19–G-20, plus conversion/policy/boundary review for G-11–G-18, is recorded in C1 §26. Runtime TypeScript exact-match tests and automated checks remain part of the approved staged work. The user approved C1 v0.4 and D1–D10 implementation. Active-save replacement, destructive migration, and production deployment remain gated by G4/manual QA.
 
 ## 2. World dimensions and regional concepts
 
@@ -42,7 +42,7 @@ The unified draft v0.4 records the user's approval of U1–U15 as the C0 baselin
 
 - Combat, movement, upkeep, building costs, production, and starting resources include provisional or implementation-specific values.
 - Balance values may change through versioned balance patches, but must not redefine foundational game rules.
-- Do not change values or save semantics while development is paused.
+- Balance changes must be versioned and limited to the approved D1–D10 decisions. Preserve schema-v3 save semantics until G4/manual QA authorizes a separate cutover.
 
 ## 6. Manual release checks
 
@@ -54,4 +54,4 @@ Automated CI for Phase 15 passed on its merged commit. The manual checklist in `
 - Existing save export/import path and saved-game data.
 - Existing Godot source project unchanged.
 - Phase 1–15 roadmap work completed.
-- No runtime implementation of the new CORE SPEC combat model has begun.
+- Combat V2 has an isolated domain core and staged adapters; live consumer activation remains gated by G4/manual QA.
