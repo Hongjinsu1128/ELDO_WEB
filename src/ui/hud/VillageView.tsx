@@ -1,4 +1,4 @@
-const ASSET_ATLAS = `${import.meta.env.BASE_URL}assets/eldoria/building-resource-atlas.webp`;
+const ASSET_ATLAS = `${import.meta.env.BASE_URL}assets/eldoria/ui/atlases/building-resource-atlas.webp`;
 import { BUILDING_DEFINITIONS, RESOURCE_DEFINITIONS, type BuildingType } from "../../core";
 import { calculateEconomyRates, RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
 import { useGameSnapshot } from "../hooks/useGame";
