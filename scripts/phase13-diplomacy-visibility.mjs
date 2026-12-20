@@ -8,7 +8,7 @@ try {
   const { appendChronicle, queryChronicle, describeChronicleEvent, formatChronicleTime } =
     await load("/src/core/chronicle.ts");
   const { calculateVassalAcceptanceScore, AI_FACTION_RULES, VASSAL_POLICY_RULES,
-    getVassalPolicy, getVassalState } = await load("/src/core/aiFactions.ts");
+    VASSAL_ACCEPTANCE_RULES, getVassalPolicy, getVassalState } = await load("/src/core/aiFactions.ts");
 
   const initial = createInitialState({ seed: "phase13-diplomacy-chronicle" });
   const overlord = initial.factions.find((faction) => !faction.aiControlled);
@@ -21,6 +21,48 @@ try {
     "acceptance score must be deterministic");
   assert.equal(AI_FACTION_RULES.minimumAcceptanceScore, 100,
     "UI eligibility must use the Core acceptance threshold");
+
+  // D9: war pressure is additive, capped at the Unity-approved value of 50.
+  assert.equal(VASSAL_ACCEPTANCE_RULES.warPressureCap, 50);
+  assert.equal(calculateVassalAcceptanceScore(initial, overlord.id, vassal.id, 20) - score, 20,
+    "war pressure below the cap must add its full value");
+  assert.equal(calculateVassalAcceptanceScore(initial, overlord.id, vassal.id, 500) - score, 50,
+    "war pressure must never exceed the approved cap");
+  assert.throws(() => calculateVassalAcceptanceScore(initial, overlord.id, vassal.id, -1),
+    /finite, non-negative/);
+  assert.throws(() => calculateVassalAcceptanceScore(initial, overlord.id, vassal.id, Number.NaN),
+    /finite, non-negative/);
+
+  // D10: the existing-overlord penalty is determined by relative prestige,
+  // not by the old overlord's king flag. Ties take the ordinary -40 penalty.
+  const previousOverlord = initial.factions.find((faction) =>
+    faction.id !== overlord.id && faction.id !== vassal.id);
+  assert.ok(previousOverlord, "fixture requires a third faction for the prior overlord");
+  const withPriorOverlord = (oldPrestige) => ({
+    ...initial,
+    factions: initial.factions.map((faction) => {
+      if (faction.id === overlord.id) return { ...faction, prestige: 100 };
+      if (faction.id === previousOverlord.id) return { ...faction, prestige: oldPrestige, isKing: true };
+      return faction;
+    }),
+    vassalRelations: [{
+      overlordFactionId: previousOverlord.id,
+      vassalFactionId: vassal.id,
+      tributeRate: 0.2,
+      tributeIntervalSeconds: 3600,
+      nextTributeAt: 3600,
+    }],
+  });
+  const noPriorRelation = calculateVassalAcceptanceScore(initial, overlord.id, vassal.id);
+  assert.equal(calculateVassalAcceptanceScore(withPriorOverlord(101), overlord.id, vassal.id) - noPriorRelation,
+    -VASSAL_ACCEPTANCE_RULES.existingOverlordHigherPrestigePenalty,
+    "higher-prestige previous overlord must use the -20 penalty");
+  assert.equal(calculateVassalAcceptanceScore(withPriorOverlord(100), overlord.id, vassal.id) - noPriorRelation,
+    -VASSAL_ACCEPTANCE_RULES.existingOverlordPenalty,
+    "equal prestige must use the -40 penalty");
+  assert.equal(calculateVassalAcceptanceScore(withPriorOverlord(99), overlord.id, vassal.id) - noPriorRelation,
+    -VASSAL_ACCEPTANCE_RULES.existingOverlordPenalty,
+    "lower-prestige previous overlord must use the -40 penalty");
 
   const legacyRelation = { tributeRate: 0.1 };
   assert.equal(getVassalPolicy(legacyRelation), "generous", "legacy 10% rate must retain its policy meaning");
@@ -49,7 +91,7 @@ try {
   assert.equal(formatChronicleTime(diplomaticHistory[0].atSeconds), "1일 00:00");
 
   console.log("Phase 13 diplomacy visibility: PASS");
-  console.log("Checks: deterministic acceptance score, legacy policy fallback, discontent thresholds, persistent political/economic history.");
+  console.log("Checks: deterministic acceptance score, D9 capped war pressure, D10 prestige-based overlord penalty, legacy policy fallback, discontent thresholds, persistent political/economic history.");
 } finally {
   await server.close();
 }
