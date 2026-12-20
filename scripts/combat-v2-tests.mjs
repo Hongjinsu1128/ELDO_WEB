@@ -27,12 +27,13 @@ try {
     "src/core/constants.ts",
     "src/core/types.ts",
   ];
-  const compile = spawnSync(path.join(root, "node_modules", ".bin", "tsc"), [
+  const compile = spawnSync(process.execPath, [path.join(root, "node_modules", "typescript", "bin", "tsc"),
     ...sources, "--target", "ES2022", "--module", "ESNext", "--moduleResolution", "bundler",
     "--strict", "--skipLibCheck", "--noEmitOnError", "--ignoreConfig", "--outDir", output,
   ], { cwd: root, encoding: "utf8" });
   if (compile.status !== 0) {
-    process.stderr.write(compile.stdout + compile.stderr);
+    process.stderr.write(String(compile.stdout ?? "") + String(compile.stderr ?? ""));
+    if (compile.error) process.stderr.write(String(compile.error));
     process.exit(compile.status ?? 1);
   }
 
@@ -72,6 +73,21 @@ try {
   const migrationPreview = await import(pathToFileURL(path.join(output, "combatV2", "migrationPreview.js")).href);
   const migrationApply = await import(pathToFileURL(path.join(output, "combatV2", "migrationApply.js")).href);
   const worldGen = await import(pathToFileURL(path.join(output, "worldGen.js")).href);
+
+  // New continental maps must use the final two painterly atlas cells and remain deterministic.
+  const terrainWorldA = worldGen.generateContinentalWorld("terrain-atlas-regression", { terrainRevision: "v3" });
+  const terrainWorldB = worldGen.generateContinentalWorld("terrain-atlas-regression", { terrainRevision: "v3" });
+  const terrainWorldV2 = worldGen.generateContinentalWorld("terrain-atlas-regression", { terrainRevision: "v2" });
+  assert.deepEqual(terrainWorldA.tiles, terrainWorldB.tiles);
+  assert.ok(terrainWorldA.tiles.some((tile) => tile.terrain === "river"), "continental world should generate river tiles");
+  assert.ok(terrainWorldA.tiles.some((tile) => tile.terrain === "rocky_shore"), "continental world should generate rocky shore tiles");
+  assert.ok(terrainWorldA.tiles.some((tile) => tile.terrain === "wasteland"), "continental world should generate arid wasteland tiles");
+  assert.ok(terrainWorldV2.tiles.every((tile) => tile.terrain !== "river" && tile.terrain !== "rocky_shore"),
+    "continental-v2 generation must remain byte-compatible with existing saves");
+  assert.ok(terrainWorldA.villages.every((village) =>
+    terrainWorldA.tiles.find((tile) => tile.x === village.position.x && tile.y === village.position.y)?.terrain !== "river"));
+  assert.ok(terrainWorldA.factionSpawns.every((spawn) =>
+    terrainWorldA.tiles.find((tile) => tile.x === spawn.position.x && tile.y === spawn.position.y)?.terrain !== "river"));
   const Q = 1_000_000n;
 
   assert.equal(canonical.sha256Hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
@@ -602,7 +618,7 @@ try {
   assert.ok(performanceElapsedMs < 5_000,
     `1,000-stack-per-side resolver exceeded 5s: ${performanceElapsedMs.toFixed(1)}ms`);
 
-  console.log("Combat V2 arithmetic, settlement, consumer replay and v3 migration-preview/staging tests, I8 deterministic property sweep and performance test passed.");
+  console.log("Combat V2 and terrain atlas deterministic generation, save migration-preview/staging, I8 property sweep and performance tests passed.");
 } finally {
   rmSync(output, { recursive: true, force: true });
 }

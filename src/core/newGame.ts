@@ -22,7 +22,7 @@ export const PROVISIONAL_START_RESOURCES = {
 
 /** Builds a complete GameState from a seeded world: capitals, neutral villages and ruins. No units or buildings yet. */
 export function createInitialState(options: NewGameOptions): GameState {
-  const world = generateContinentalWorld(options.seed);
+  const world = generateContinentalWorld(options.seed, { terrainRevision: "v3" });
 
   const factions: FactionGameState[] = world.factionSpawns.map((spawn) => ({
     id: spawn.factionId,
@@ -67,7 +67,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     schemaVersion: GAME_STATE_SCHEMA_VERSION,
     chronicle: [],
     worldSeed: options.seed,
-    worldGenerationVersion: "continental-v2",
+    worldGenerationVersion: "continental-v3",
     worldWidth: world.width,
     worldHeight: world.height,
     worldTiles: world.tiles.map((tile) => {

@@ -22,8 +22,8 @@
     "@types/react-dom": "19.3.0",
     "typescript": "7.0.2",
     "vite": "8.4.2",
-    "electron": "^39.2.7",
-    "electron-builder": "^26.0.12"
+    "electron": "39.2.7",
+    "electron-builder": "26.0.12"
   },
   "build": {
     "appId": "com.eldoria.strategy",

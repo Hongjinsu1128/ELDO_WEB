@@ -103,7 +103,7 @@ export interface GameState {
   schemaVersion: 3;
   worldSeed: string;
   /** Missing on older saves; absence selects the original quadrant generator. */
-  worldGenerationVersion?: "continental-v2";
+  worldGenerationVersion?: "continental-v2" | "continental-v3";
   worldWidth: number;
   worldHeight: number;
   /** Complete tile control layer; terrain is deterministic from worldSeed. */
@@ -272,12 +272,13 @@ function hasValidGameStateReferences(value: Record<string, unknown>): boolean {
 
   let generated: ReturnType<typeof generateWorld>;
   try {
-    generated = (value.worldGenerationVersion === "continental-v2" ? generateContinentalWorld : generateWorld)(worldSeed, {
+    generated = (value.worldGenerationVersion === "continental-v2" || value.worldGenerationVersion === "continental-v3" ? generateContinentalWorld : generateWorld)(worldSeed, {
       width,
       height,
       villageCount: 0,
       ruinCount: 0,
       aiFactionCount: 0,
+      terrainRevision: value.worldGenerationVersion === "continental-v2" ? "v2" : "v3",
     });
   } catch {
     return false;
@@ -387,7 +388,7 @@ function hasValidGameStateReferences(value: Record<string, unknown>): boolean {
 /** Validates everything shared by schema v2 and v3 (all fields except schemaVersion/chronicle). */
 function isGameStateBody(value: Record<string, unknown>): boolean {
   return true
-    && (value.worldGenerationVersion === undefined || value.worldGenerationVersion === "continental-v2")
+    && (value.worldGenerationVersion === undefined || value.worldGenerationVersion === "continental-v2" || value.worldGenerationVersion === "continental-v3")
     && typeof value.worldSeed === "string"
     && Number.isSafeInteger(value.worldWidth) && (value.worldWidth as number) >= 2
     && Number.isSafeInteger(value.worldHeight) && (value.worldHeight as number) >= 2
@@ -396,7 +397,7 @@ function isGameStateBody(value: Record<string, unknown>): boolean {
       && Number.isSafeInteger(tile.x) && (tile.x as number) >= 0 && (tile.x as number) < (value.worldWidth as number)
       && Number.isSafeInteger(tile.y) && (tile.y as number) >= 0 && (tile.y as number) < (value.worldHeight as number)
       && ["north", "south", "west", "east"].includes(String(tile.climateZone))
-      && ["snowfield", "tundra", "coast", "jungle", "forest", "highland", "desert", "volcanic", "grassland", "mountain", "snow_mountain", "desert_mountain", "ocean", "shallow_water"].includes(String(tile.terrain))
+      && ["snowfield", "tundra", "coast", "jungle", "forest", "highland", "desert", "volcanic", "grassland", "mountain", "snow_mountain", "desert_mountain", "ocean", "shallow_water", "rocky_shore", "river", "wasteland"].includes(String(tile.terrain))
       && (typeof tile.ownerFactionId === "string" || tile.ownerFactionId === null))
     && new Set(value.worldTiles.map((tile) => `${String((tile as Record<string, unknown>).x)},${String((tile as Record<string, unknown>).y)}`)).size === value.worldTiles.length
     && typeof value.worldSeed === "string"
@@ -466,8 +467,13 @@ export function migrateGameState(value: unknown, fromVersion: number): GameState
   if (typeof worldSeed !== "string" || !worldSeed.trim() || !Array.isArray(value.territories)) {
     throw new Error("Legacy save is missing world generation or territory data.");
   }
-  const generator = value.worldGenerationVersion === "continental-v2" ? generateContinentalWorld : generateWorld;
-  const generated = generator(worldSeed);
+  const isContinental = value.worldGenerationVersion === "continental-v2"
+    || value.worldGenerationVersion === "continental-v3";
+  const generated = isContinental
+    ? generateContinentalWorld(worldSeed, {
+      terrainRevision: value.worldGenerationVersion === "continental-v2" ? "v2" : "v3",
+    })
+    : generateWorld(worldSeed);
   const ownerByCoordinate = new Map<string, string | null>();
   for (const territory of value.territories) {
     if (!isTerritory(territory)
