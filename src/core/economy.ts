@@ -1,5 +1,7 @@
 import { BUILDING_DEFINITIONS } from "./constants";
-import type { BuildingType, ResourceAmounts, ResourceType, UnitType } from "./types";
+import type { ResourceAmounts, ResourceType, UnitType } from "./types";
+import { RESOURCE_PRODUCTION_PER_LEVEL, UNIT_UPKEEP_PER_HOUR, SPECIAL_UNIT_UPKEEP_PER_HOUR } from "./balance";
+export { RESOURCE_PRODUCTION_PER_LEVEL, UNIT_UPKEEP_PER_HOUR, SPECIAL_UNIT_UPKEEP_PER_HOUR } from "./balance";
 import type { FactionGameState, GameState, MarchState } from "./storage";
 
 /** Simulation speed is a multiplier over real elapsed seconds. */
@@ -12,30 +14,7 @@ export interface EconomyTickResult {
   rates: FactionEconomyRates;
 }
 
-/**
- * Initial balance values, expressed per building level / unit / game hour.
- * These are deliberately centralized provisional values until the setting
- * document defines final economy balance.
- */
-export const RESOURCE_PRODUCTION_PER_LEVEL: Readonly<Partial<Record<BuildingType, number>>> = {
-  lumber_mill: 10,
-  quarry: 8,
-  iron_mine: 5,
-  farm: 12,
-  trading_post: 4,
-};
-
-export const UNIT_UPKEEP_PER_HOUR: Readonly<Record<UnitType, { food: number; gold: number }>> = {
-  spearman: { food: 0.4, gold: 0.05 },
-  archer: { food: 0.35, gold: 0.06 },
-  heavy_cavalry: { food: 0.8, gold: 0.2 },
-  siege_engine: { food: 0.6, gold: 0.15 },
-};
-
-/** Fallback upkeep for future house/imperial special units. */
-export const SPECIAL_UNIT_UPKEEP_PER_HOUR = { food: 0.5, gold: 0.1 } as const;
-
-const RESOURCE_TYPES: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
+const RESOURCE_TYPES:const RESOURCE_TYPES: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
 
 function assertTickInput(dtSeconds: number, speed: GameSpeed): void {
   if (!Number.isFinite(dtSeconds) || dtSeconds < 0) {
