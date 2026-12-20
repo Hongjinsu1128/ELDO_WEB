@@ -12,9 +12,9 @@ import { useUiState, useGameSnapshot } from "../hooks/useGame";
 export type PanelTab = "economy" | "world" | "army" | "legacy" | "realm" | "chronicle";
 const UNIT_KEYS: UnitType[] = ["spearman", "archer", "heavy_cavalry", "siege_engine"];
 const UNIT_ART: Partial<Record<UnitType, string>> = {
-  spearman: "/assets/eldoria/units/spearman.webp",
-  archer: "/assets/eldoria/units/archer.webp",
-  heavy_cavalry: "/assets/eldoria/units/heavy_cavalry.webp",
+  spearman: "/assets/eldoria/units/portraits/spearman.webp",
+  archer: "/assets/eldoria/units/portraits/archer.webp",
+  heavy_cavalry: "/assets/eldoria/units/portraits/heavy_cavalry.webp",
 };
 const UNIT_ROLE_LABELS: Record<UnitType, string> = {
   spearman: "보병",
