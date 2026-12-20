@@ -29,7 +29,7 @@ function findFaction(state: GameState, factionId: string | null): FactionGameSta
 
 /** Returns a stable territory-ordered projection without mutating or extending GameState. */
 export function projectSettlements(state: GameState): SettlementProjection[] {
-  return state.territories.map((territory) => {
+  return state.territories.map((territory): SettlementProjection => {
     const faction = findFaction(state, territory.ownerFactionId);
     const isCapital = territory.kind === "capital" && faction !== undefined;
     if (!faction) {
