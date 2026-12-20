@@ -870,3 +870,40 @@ button:disabled { filter: grayscale(.6); }
 .village-town-land::before { background: linear-gradient(180deg, #18271a18, #10180e20 60%, #10180e55); }
 .village-town-atmosphere { display: none; }
 .map-host, .map-host canvas { background: #26382f; }
+
+
+/* Kingdom-wide economy ledger: clearly separated from settlement-local state. */
+.village-view { overflow-y: auto; }
+.village-layout { flex: 0 0 520px; min-height: 450px; }
+.village-realm-economy {
+  flex: 0 0 auto;
+  padding: 13px 15px;
+  border: 1px solid #786342;
+  background: linear-gradient(145deg,#30271c,#1d1913 78%);
+  box-shadow: inset 0 1px #fff1,0 5px 16px #0005;
+}
+.village-realm-economy-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.village-realm-economy-heading span { color: #b99b67; font: 9px system-ui,sans-serif; letter-spacing: .16em; }
+.village-realm-economy-heading h2 { margin: 3px 0 0; color: #f0dfbd; font: 600 17px Georgia,"Noto Serif KR",serif; }
+.village-realm-economy-heading > small { color: #a99673; font: 9px system-ui,sans-serif; }
+.village-economy-table-wrap { overflow-x: auto; }
+.village-economy-table { width: 100%; border-collapse: collapse; font: 10px system-ui,sans-serif; white-space: nowrap; }
+.village-economy-table th,.village-economy-table td { padding: 7px 10px; border-bottom: 1px solid #65503488; text-align: right; }
+.village-economy-table thead th { color: #c6aa76; font-weight: 600; }
+.village-economy-table th:first-child,.village-economy-table td:first-child { text-align: left; }
+.village-economy-table tbody th { color: #ead9b8; font-weight: 600; }
+.village-economy-table td { color: #c9b995; font-variant-numeric: tabular-nums; }
+.village-economy-table .is-positive { color: #c5d99b; }
+.village-economy-table .is-negative { color: #e6a18b; }
+.village-economy-note { margin: 9px 0 10px; color: #a99673; font: 9px/1.6 system-ui,sans-serif; }
+.village-settlement-status { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 6px; }
+.village-settlement-status article { display: flex; align-items: center; justify-content: space-between; gap: 9px; min-width: 0; padding: 8px 9px; border: 1px solid #665237; background: #17171088; }
+.village-settlement-status article.is-capital { border-color: #9c8050; background: #3b302080; }
+.village-settlement-status article > div { display: flex; flex-direction: column; gap: 3px; min-width: 45px; }
+.village-settlement-status strong { color: #e9d7b2; font-size: 10px; }
+.village-settlement-status small { color: #9f8c6b; font: 8px system-ui,sans-serif; }
+.village-settlement-status article > span { color: #b5a27f; font: 9px/1.4 system-ui,sans-serif; text-align: right; }
+@media (max-width: 820px) {
+  .village-layout { flex: 0 0 auto; min-height: 0; }
+  .village-realm-economy-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+}

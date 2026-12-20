@@ -2,23 +2,13 @@ import { initializeAIFactions } from "./aiFactions";
 import type { FactionGameState, GameState, TerritoryState } from "./storage";
 import { GAME_STATE_SCHEMA_VERSION } from "./storage";
 import { generateContinentalWorld } from "./worldGen";
+import { PROVISIONAL_START_RESOURCES } from "./balance";
+export { PROVISIONAL_START_RESOURCES } from "./balance";
 
 export interface NewGameOptions {
   /** Seed is supplied by the caller so Core stays pure (no clock/random access). */
   readonly seed: string;
 }
-
-/**
- * ⚠ PROVISIONAL / OPEN: the setting doc does not define starting resources.
- * These values only let a new game start and queue its first buildings; replace after balance design.
- */
-export const PROVISIONAL_START_RESOURCES = {
-  wood: 500,
-  stone: 300,
-  iron: 200,
-  food: 300,
-  gold: 100,
-} as const;
 
 /** Builds a complete GameState from a seeded world: capitals, neutral villages and ruins. No units or buildings yet. */
 export function createInitialState(options: NewGameOptions): GameState {

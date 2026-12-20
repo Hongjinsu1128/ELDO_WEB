@@ -14,7 +14,8 @@ export { loadGame, saveGame } from "./persistence";
 export { checkHegemonyVictory } from "./victory";
 export type { HegemonyVictoryEligibility } from "./victory";
 export { BUILDING_DEFINITIONS, RESOURCE_DEFINITIONS, UNIT_DEFINITIONS } from "./constants";
-export { calculateEconomyRates, RESOURCE_PRODUCTION_PER_LEVEL } from "./economy";
+export { calculateEconomyRates, calculateEconomyBreakdown, RESOURCE_PRODUCTION_PER_LEVEL } from "./economy";
+export type { FactionEconomyBreakdown } from "./economy";
 export { BUILDING_QUEUE_RULES, UNIT_QUEUE_RULES } from "./queues";
 export {
   checkCoronationEligibility, CORONATION_RULES, countControlledRegions,
@@ -36,3 +37,6 @@ export {
   CHRONICLE_CATEGORIES, CHRONICLE_EVENT_CATEGORY, queryChronicle, describeChronicleEvent, formatChronicleTime,
 } from "./chronicle";
 export type { ChronicleCategory, ChronicleEvent, ChronicleEventType, ChronicleQuery } from "./chronicle";
+
+export { projectSettlements, getSettlementProjection } from "./settlementModel";
+export type { SettlementProjection } from "./settlementModel";
