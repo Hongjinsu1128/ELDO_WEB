@@ -69,6 +69,15 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
 
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
   const playerId = player?.id;
+  const trainingBuilding: BuildingType = unitType === "heavy_cavalry"
+    ? "stable"
+    : unitType === "siege_engine" ? "siege_workshop" : "barracks";
+  const trainingBuildingReady = (player?.buildings?.[trainingBuilding] ?? 0) > 0;
+  const maxTrainable = player && trainingBuildingReady
+    ? Math.max(0, Math.min(...Object.entries(UNIT_QUEUE_RULES[unitType].cost).map(([resource, amount]) =>
+      Math.floor(player.resources[resource as keyof typeof player.resources] / (amount ?? 1)))))
+    : 0;
+  const trainingQuantity = maxTrainable > 0 ? Math.max(1, Math.min(quantity, maxTrainable)) : 0;
   const selectedCoordinates = selectedId?.startsWith("tile:")
     ? selectedId.slice(5).split(",").map(Number) : null;
   const selectedTerritory = selectedCoordinates?.length === 2
@@ -98,7 +107,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const submitTraining = () => {
     if (!playerId) return;
     const queueId = `ui-training-${playerId}-${unitType}-${Math.floor(snapshot.elapsedSeconds)}-${player?.queues.units.length}`;
-    runCommand({ type: "EnqueueUnitTraining", factionId: playerId, unitType, quantity, queueId }, `${UNIT_DEFINITIONS[unitType].name} ${quantity}명 훈련을 시작했습니다.`);
+    runCommand({ type: "EnqueueUnitTraining", factionId: playerId, unitType, quantity: trainingQuantity, queueId }, `${UNIT_DEFINITIONS[unitType].name} ${trainingQuantity}명 훈련을 시작했습니다.`);
   };
   const submitMarch = () => {
     if (!playerId || !selectedTerritory) return;
@@ -158,11 +167,13 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
               <span>현재 보유 {player.units[unitType] ?? 0}</span>
             </div>
             <label className="hud-field">훈련 수량
-              <input type="number" min="1" max="100" value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.min(100, Number(event.target.value) || 1)))} />
+              <input type="number" min="1" max={maxTrainable} value={trainingQuantity || ""} disabled={maxTrainable === 0}
+                onChange={(event) => setQuantity(Math.max(1, Number(event.target.value) || 1))} />
             </label>
-            <p className="hud-cost">{formatCost(Object.fromEntries(Object.entries(UNIT_QUEUE_RULES[unitType].cost).map(([key, value]) => [key, (value ?? 0) * quantity])) as Record<string, number>)}</p>
-            <p className="hud-muted">예상 훈련 시간 {formatDuration(UNIT_QUEUE_RULES[unitType].durationSeconds * quantity)} · 병종별 건물 및 유산 해금 조건 적용</p>
-            <button type="button" className="hud-primary" onClick={submitTraining}>훈련 시작</button>
+            <p className="hud-muted">최대 모집 가능 {maxTrainable}명 · 필요 시설 {BUILDING_DEFINITIONS[trainingBuilding].name}</p>
+            <p className="hud-cost">{formatCost(Object.fromEntries(Object.entries(UNIT_QUEUE_RULES[unitType].cost).map(([key, value]) => [key, (value ?? 0) * trainingQuantity])) as Record<string, number>)}</p>
+            <p className="hud-muted">예상 훈련 시간 {formatDuration(UNIT_QUEUE_RULES[unitType].durationSeconds * trainingQuantity)} · 병종별 건물 및 유산 해금 조건 적용</p>
+            <button type="button" className="hud-primary" onClick={submitTraining} disabled={maxTrainable === 0}>훈련 시작</button>
             <h3>보유 병력</h3>
             <ul className="hud-stat-list army-owned-list">{UNIT_KEYS.map((id) => <li key={id}>
               <span className="army-owned-unit">
