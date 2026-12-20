@@ -20,6 +20,6 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Verify world, save and simulation invariants
         run: node scripts/phase9-state-integrity.mjs
