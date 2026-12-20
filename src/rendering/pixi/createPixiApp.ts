@@ -70,6 +70,8 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
       coast: new Texture({ source: terrainAtlas.source, frame: new Rectangle(384, 192, 128, 96) }),
       ocean: new Texture({ source: terrainAtlas.source, frame: new Rectangle(0, 288, 128, 96) }),
       shallow_water: new Texture({ source: terrainAtlas.source, frame: new Rectangle(128, 288, 128, 96) }),
+      rocky_shore: new Texture({ source: terrainAtlas.source, frame: new Rectangle(256, 288, 128, 96) }),
+      river: new Texture({ source: terrainAtlas.source, frame: new Rectangle(384, 288, 128, 96) }),
     };
     app.canvas.dataset.mapArtwork = "climate-terrain-paint";
     app.canvas.dataset.mapProjection = "isometric";
