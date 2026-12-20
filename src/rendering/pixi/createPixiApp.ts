@@ -20,7 +20,7 @@ const TERRAIN_LABELS: Record<TerrainType, string> = {
   snowfield: "설원", tundra: "빙원", snow_mountain: "만년설 산맥",
   desert: "사막", desert_mountain: "사암 산맥", volcanic: "화산지대",
   jungle: "열대림", coast: "해안", ocean: "바다", shallow_water: "연안 해역",
-  rocky_shore: "암석 해안", river: "강",
+  rocky_shore: "암석 해안", river: "강", wasteland: "황무지",
 };
 const FACTION_COLORS = [0xd85d52, 0x5b8bd9, 0xd4a84e, 0x9a72c7, 0x4ca69a, 0xc477a0, 0x8caa58];
 
@@ -56,6 +56,7 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
       return;
     }
     const terrainAtlas = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/terrain-atlas-painterly.svg`);
+    const wastelandAtlas = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/terrain-wasteland.png`);
     const terrainFrames: Record<TerrainType, Texture> = {
       grassland: new Texture({ source: terrainAtlas.source, frame: new Rectangle(0, 0, 128, 96) }),
       forest: new Texture({ source: terrainAtlas.source, frame: new Rectangle(128, 0, 128, 96) }),
@@ -73,6 +74,7 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
       shallow_water: new Texture({ source: terrainAtlas.source, frame: new Rectangle(128, 288, 128, 96) }),
       rocky_shore: new Texture({ source: terrainAtlas.source, frame: new Rectangle(256, 288, 128, 96) }),
       river: new Texture({ source: terrainAtlas.source, frame: new Rectangle(384, 288, 128, 96) }),
+      wasteland: new Texture({ source: wastelandAtlas.source, frame: new Rectangle(0, 0, 128, 96) }),
     };
     app.canvas.dataset.mapArtwork = "climate-terrain-paint";
     app.canvas.dataset.mapProjection = "isometric";
