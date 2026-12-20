@@ -23,7 +23,8 @@ export type TerrainType =
   | "ocean"
   | "shallow_water"
   | "rocky_shore"
-  | "river";
+  | "river"
+  | "wasteland";
 
 export interface WorldCoordinate {
   x: number;
@@ -423,6 +424,7 @@ function continentalTerrain(
   if (elevation > 0.63) return "highland";
   if (temperature < 0.24) return moisture > 0.48 ? "snowfield" : "tundra";
   if (temperature < 0.34) return "tundra";
+  if (temperature > 0.48 && moisture < 0.12) return "wasteland";
   if (temperature > 0.48 && moisture < 0.24) return "desert";
   if (temperature > 0.58 && moisture > 0.73) return "jungle";
   if (moisture > 0.54) return "forest";
