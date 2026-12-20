@@ -1,6 +1,6 @@
 import { BUILDING_DEFINITIONS, HOUSE_LEGACY_DEFINITIONS } from "./constants";
 import { BUILDING_QUEUE_RULES, BUILDING_QUEUE_SLOTS_PER_SETTLEMENT, UNIT_QUEUE_RULES } from "./balance";
-export { BUILDING_QUEUE_RULES, UNIT_QUEUE_SLOTS_PER_SETTLEMENT, UNIT_QUEUE_RULES } from "./balance";
+export { BUILDING_QUEUE_RULES, BUILDING_QUEUE_SLOTS_PER_SETTLEMENT, UNIT_QUEUE_RULES } from "./balance";
 import type { BuildingType, ResourceAmounts, UnitType } from "./types";
 import type {
   BuildingQueueEntry,
