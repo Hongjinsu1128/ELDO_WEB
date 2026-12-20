@@ -80,6 +80,7 @@ try {
   assert.deepEqual(terrainWorldA.tiles, terrainWorldB.tiles);
   assert.ok(terrainWorldA.tiles.some((tile) => tile.terrain === "river"), "continental world should generate river tiles");
   assert.ok(terrainWorldA.tiles.some((tile) => tile.terrain === "rocky_shore"), "continental world should generate rocky shore tiles");
+  assert.ok(terrainWorldA.tiles.some((tile) => tile.terrain === "wasteland"), "continental world should generate arid wasteland tiles");
   assert.ok(terrainWorldV2.tiles.every((tile) => tile.terrain !== "river" && tile.terrain !== "rocky_shore"),
     "continental-v2 generation must remain byte-compatible with existing saves");
   assert.ok(terrainWorldA.villages.every((village) =>
