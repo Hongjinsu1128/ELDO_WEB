@@ -7,6 +7,8 @@ on:
   pull_request:
     branches:
       - fix/restore-eldoria-runtime-assets
+      - feat/windows-first-test-build
+      - feat/terrain-river-rocky-shore
   workflow_dispatch:
 
 permissions:
@@ -24,7 +26,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
       - name: Build portable Windows app
         run: npm run build:windows
       - name: Upload Windows executable
