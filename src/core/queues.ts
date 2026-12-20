@@ -1,6 +1,6 @@
 import { BUILDING_DEFINITIONS, HOUSE_LEGACY_DEFINITIONS } from "./constants";
-import { BUILDING_QUEUE_RULES, UNIT_QUEUE_RULES } from "./balance";
-export { BUILDING_QUEUE_RULES, UNIT_QUEUE_RULES } from "./balance";
+import { BUILDING_QUEUE_RULES, BUILDING_QUEUE_SLOTS_PER_SETTLEMENT, UNIT_QUEUE_RULES } from "./balance";
+export { BUILDING_QUEUE_RULES, UNIT_QUEUE_SLOTS_PER_SETTLEMENT, UNIT_QUEUE_RULES } from "./balance";
 import type { BuildingType, ResourceAmounts, UnitType } from "./types";
 import type {
   BuildingQueueEntry,
@@ -75,6 +75,11 @@ export function enqueueBuilding(
   if (!queueId.trim()) throw new Error("Queue entry ID must not be empty.");
   const faction = state.factions.find((item) => item.id === factionId);
   if (!faction) throw new Error(`Unknown faction: ${factionId}.`);
+  // Schema v3 stores queues at faction scope; until schema v4 adds settlement IDs,
+  // the legacy capital projection can safely expose only this single construction slot.
+  if (faction.queues.buildings.length >= BUILDING_QUEUE_SLOTS_PER_SETTLEMENT) {
+    throw new Error("This settlement already has an active building construction.");
+  }
   const currentLevel = faction.buildings?.[buildingType] ?? 0;
   const alreadyQueued = faction.queues.buildings.filter((entry) => entry.buildingType === buildingType).length;
   const targetLevel = currentLevel + alreadyQueued + 1;
