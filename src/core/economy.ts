@@ -14,7 +14,7 @@ export interface EconomyTickResult {
   rates: FactionEconomyRates;
 }
 
-const RESOURCE_TYPES:const RESOURCE_TYPES: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
+const RESOURCE_TYPES: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
 
 function assertTickInput(dtSeconds: number, speed: GameSpeed): void {
   if (!Number.isFinite(dtSeconds) || dtSeconds < 0) {
