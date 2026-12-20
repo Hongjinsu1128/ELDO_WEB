@@ -396,7 +396,7 @@ function isGameStateBody(value: Record<string, unknown>): boolean {
       && Number.isSafeInteger(tile.x) && (tile.x as number) >= 0 && (tile.x as number) < (value.worldWidth as number)
       && Number.isSafeInteger(tile.y) && (tile.y as number) >= 0 && (tile.y as number) < (value.worldHeight as number)
       && ["north", "south", "west", "east"].includes(String(tile.climateZone))
-      && ["snowfield", "tundra", "coast", "jungle", "forest", "highland", "desert", "volcanic", "grassland", "mountain", "snow_mountain", "desert_mountain", "ocean", "shallow_water"].includes(String(tile.terrain))
+      && ["snowfield", "tundra", "coast", "jungle", "forest", "highland", "desert", "volcanic", "grassland", "mountain", "snow_mountain", "desert_mountain", "ocean", "shallow_water", "rocky_shore", "river"].includes(String(tile.terrain))
       && (typeof tile.ownerFactionId === "string" || tile.ownerFactionId === null))
     && new Set(value.worldTiles.map((tile) => `${String((tile as Record<string, unknown>).x)},${String((tile as Record<string, unknown>).y)}`)).size === value.worldTiles.length
     && typeof value.worldSeed === "string"
