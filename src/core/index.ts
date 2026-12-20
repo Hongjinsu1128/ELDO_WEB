@@ -36,3 +36,6 @@ export {
   CHRONICLE_CATEGORIES, CHRONICLE_EVENT_CATEGORY, queryChronicle, describeChronicleEvent, formatChronicleTime,
 } from "./chronicle";
 export type { ChronicleCategory, ChronicleEvent, ChronicleEventType, ChronicleQuery } from "./chronicle";
+
+export { projectSettlements, getSettlementProjection } from "./settlementModel";
+export type { SettlementProjection } from "./settlementModel";
