@@ -1,11 +1,13 @@
 {
   "name": "eldoria-web",
+  "version": "0.1.0",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
+  "main": "main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "npm run test:combat && tsc --noEmit && vite build",
+    "build:windows": "npm run test:combat && npm run typecheck && vite build --mode desktop && electron-builder --win portable --x64",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test:combat": "node scripts/combat-v2-tests.mjs"
@@ -19,6 +21,34 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "typescript": "7.0.2",
-    "vite": "8.4.2"
+    "vite": "8.4.2",
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.eldoria.strategy",
+    "productName": "ELDORIA",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "main.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ELDORIA-First-Test-${version}-Windows-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "ELDORIA-First-Test-${version}-Windows-${arch}.${ext}"
+    }
   }
 }

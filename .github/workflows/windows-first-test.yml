@@ -1,0 +1,36 @@
+name: Windows First Test Build
+
+on:
+  push:
+    branches:
+      - feat/windows-first-test-build
+  pull_request:
+    branches:
+      - fix/restore-eldoria-runtime-assets
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Build portable Windows app
+        run: npm run build:windows
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: ELDORIA-Windows-First-Test
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14
