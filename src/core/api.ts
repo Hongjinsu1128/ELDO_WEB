@@ -13,7 +13,7 @@ export type Command =
   | { readonly type: "AdvanceTick"; readonly dtSeconds: number; readonly speed?: GameSpeed }
   | { readonly type: "Coronate"; readonly factionId: string }
   | { readonly type: "PromoteToGrandLord"; readonly factionId: string }
-  | { readonly type: "EstablishVassalage"; readonly overlordFactionId: string; readonly vassalFactionId: string }
+  | { readonly type: "EstablishVassalage"; readonly overlordFactionId: string; readonly vassalFactionId: string; readonly warPressure?: number }
   | { readonly type: "RequestJointAttack"; readonly overlordFactionId: string; readonly targetTerritoryId: string }
   | { readonly type: "SetVassalTributePolicy"; readonly overlordFactionId: string; readonly vassalFactionId: string; readonly policy: "generous" | "standard" | "harsh" }
   | { readonly type: "EnqueueBuilding"; readonly factionId: string; readonly buildingType: BuildingType; readonly queueId: string }
