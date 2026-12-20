@@ -27,12 +27,13 @@ try {
     "src/core/constants.ts",
     "src/core/types.ts",
   ];
-  const compile = spawnSync(path.join(root, "node_modules", ".bin", "tsc"), [
+  const compile = spawnSync(process.execPath, [path.join(root, "node_modules", "typescript", "bin", "tsc"),
     ...sources, "--target", "ES2022", "--module", "ESNext", "--moduleResolution", "bundler",
     "--strict", "--skipLibCheck", "--noEmitOnError", "--ignoreConfig", "--outDir", output,
   ], { cwd: root, encoding: "utf8" });
   if (compile.status !== 0) {
-    process.stderr.write(compile.stdout + compile.stderr);
+    process.stderr.write(String(compile.stdout ?? "") + String(compile.stderr ?? ""));
+    if (compile.error) process.stderr.write(String(compile.error));
     process.exit(compile.status ?? 1);
   }
 
