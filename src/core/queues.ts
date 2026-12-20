@@ -13,6 +13,9 @@ export interface QueueItemDefinition {
   durationSeconds: number;
 }
 
+/** D8: one active construction per settlement. Schema v3 exposes only the capital queue. */
+export const BUILDING_QUEUE_SLOTS_PER_SETTLEMENT = 1;
+
 /**
  * Provisional balance table: the setting book specifies the queue mechanics,
  * but does not yet define numerical prices or training/building durations.
@@ -98,6 +101,12 @@ export function enqueueBuilding(
   if (!queueId.trim()) throw new Error("Queue entry ID must not be empty.");
   const faction = state.factions.find((item) => item.id === factionId);
   if (!faction) throw new Error(`Unknown faction: ${factionId}.`);
+  // In schema v3, faction-wide facilities/queues are projected onto the capital.
+  // Until settlement-local persistence exists, this single legacy queue is the
+  // capital's one construction slot; recruitment remains an independent queue.
+  if (faction.queues.buildings.length >= BUILDING_QUEUE_SLOTS_PER_SETTLEMENT) {
+    throw new Error("This settlement already has an active building construction.");
+  }
   const currentLevel = faction.buildings?.[buildingType] ?? 0;
   const alreadyQueued = faction.queues.buildings.filter((entry) => entry.buildingType === buildingType).length;
   const targetLevel = currentLevel + alreadyQueued + 1;
