@@ -1,5 +1,5 @@
 import { BUILDING_DEFINITIONS } from "./constants";
-import type { ResourceAmounts, ResourceType, UnitType } from "./types";
+import type { BuildingType, ResourceAmounts, ResourceType, UnitType } from "./types";
 import { RESOURCE_PRODUCTION_PER_LEVEL, UNIT_UPKEEP_PER_HOUR, SPECIAL_UNIT_UPKEEP_PER_HOUR } from "./balance";
 export { RESOURCE_PRODUCTION_PER_LEVEL, UNIT_UPKEEP_PER_HOUR, SPECIAL_UNIT_UPKEEP_PER_HOUR } from "./balance";
 import type { FactionGameState, GameState, MarchState } from "./storage";
