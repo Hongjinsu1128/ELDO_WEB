@@ -15,7 +15,7 @@ export interface QueueItemDefinition {
   durationSeconds: number;
 }
 
-export interface QueueCompletionexport interface QueueCompletion {
+export interface QueueCompletion {
   factionId: string;
   completedBuildings: BuildingQueueEntry[];
   completedUnits: UnitQueueEntry[];
