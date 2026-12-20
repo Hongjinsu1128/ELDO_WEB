@@ -47,6 +47,13 @@ export const AI_FACTION_RULES = {
   minimumAcceptanceScore: 100,
 } as const;
 
+/** D9/D10 parity settings approved against PrototypeCampaignBalanceSettings. */
+export const VASSAL_ACCEPTANCE_RULES = {
+  warPressureCap: 50,
+  existingOverlordHigherPrestigePenalty: 20,
+  existingOverlordPenalty: 40,
+} as const;
+
 const RESOURCE_KEYS: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
 
 export type RulerRank = "lord" | "grand_lord" | "king";
@@ -108,7 +115,11 @@ export function calculateVassalAcceptanceScore(
   state: GameState,
   overlordFactionId: string,
   vassalFactionId: string,
+  warPressure = 0,
 ): number {
+  if (!Number.isFinite(warPressure) || warPressure < 0) {
+    throw new Error("Vassal war pressure must be a finite, non-negative number.");
+  }
   const overlord = factionById(state, overlordFactionId);
   const vassal = factionById(state, vassalFactionId);
   const army = (faction: FactionGameState) =>
@@ -132,9 +143,12 @@ export function calculateVassalAcceptanceScore(
   const geoScore = (isAdjacent ? 15 : 0) + (sharesEnemy ? 15 : 0);
   const existingOverlord = (state.vassalRelations ?? []).find((r) => r.vassalFactionId === vassalFactionId);
   const overlordPenalty = existingOverlord
-    ? (factionById(state, existingOverlord.overlordFactionId).isKing ? -20 : -40)
+    ? (factionById(state, existingOverlord.overlordFactionId).prestige ?? 0) > (overlord.prestige ?? 0)
+      ? -VASSAL_ACCEPTANCE_RULES.existingOverlordHigherPrestigePenalty
+      : -VASSAL_ACCEPTANCE_RULES.existingOverlordPenalty
     : 0;
-  return Math.round(powerScore + rankBonus + geoScore + overlordPenalty);
+  const cappedWarPressure = Math.min(VASSAL_ACCEPTANCE_RULES.warPressureCap, warPressure);
+  return Math.round(powerScore + rankBonus + geoScore + cappedWarPressure + overlordPenalty);
 }
 
 /** Establishes a separate vassal faction; territory, troops and identity are not absorbed. */
@@ -142,6 +156,7 @@ export function establishVassalage(
   state: GameState,
   overlordFactionId: string,
   vassalFactionId: string,
+  warPressure = 0,
 ): GameState {
   if (overlordFactionId === vassalFactionId) throw new Error("A faction cannot become its own vassal.");
   const overlord = factionById(state, overlordFactionId);
@@ -157,7 +172,7 @@ export function establishVassalage(
   if (relations.filter((relation) => relation.overlordFactionId === overlordFactionId).length >= maxDirectVassals) {
     throw new Error(`A ${overlordRank.replace("_", " ")} may have at most ${maxDirectVassals} direct vassals.`);
   }
-  const acceptanceScore = calculateVassalAcceptanceScore(state, overlordFactionId, vassalFactionId);
+  const acceptanceScore = calculateVassalAcceptanceScore(state, overlordFactionId, vassalFactionId, warPressure);
   if (acceptanceScore < AI_FACTION_RULES.minimumAcceptanceScore) {
     throw new Error(`Vassal acceptance score ${acceptanceScore} is below the required ${AI_FACTION_RULES.minimumAcceptanceScore}.`);
   }
