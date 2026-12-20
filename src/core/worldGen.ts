@@ -259,24 +259,6 @@ export function generateWorld(seed: string, options: WorldGenOptions = {}): Gene
   }
 
   const random = createRandom(seed);
-  // Deterministic inland river: a narrow, gently meandering watercourse in the
-  // same continental palette. It is visual terrain only; movement rules remain unchanged.
-  const riverStart = { x: width * 0.12, y: height * 0.18 };
-  const riverEnd = { x: width * 0.88, y: height * 0.82 };
-  const riverWidth = Math.max(0.72, Math.min(width, height) * 0.018);
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const key = `${x},${y}`;
-      if (!landMask.has(key)) continue;
-      const bend = Math.sin((x / Math.max(1, width - 1)) * Math.PI * 2.2) * height * 0.055;
-      const riverY = riverStart.y + (riverEnd.y - riverStart.y) * (x / Math.max(1, width - 1)) + bend;
-      const distance = Math.hypot(x - (riverStart.x + (riverEnd.x - riverStart.x) * (x / Math.max(1, width - 1))), y - riverY);
-      if (distance <= riverWidth && terrainByPosition.get(key) !== "rocky_shore") {
-        terrainByPosition.set(key, "river");
-      }
-    }
-  }
-
   const tiles: WorldTile[] = [];
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -554,6 +536,23 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
       } else if (isLand && touchesWater) {
         const rockyTerrain = terrain === "mountain" || terrain === "highland" || terrain === "desert_mountain";
         terrainByPosition.set(key, rockyTerrain ? "rocky_shore" : "coast");
+      }
+    }
+  }
+
+  // Deterministic inland river: a narrow, gently meandering watercourse.
+  // This is visual terrain only; movement rules remain unchanged.
+  const riverStart = { x: width * 0.12, y: height * 0.18 };
+  const riverEnd = { x: width * 0.88, y: height * 0.82 };
+  const riverWidth = Math.max(0.72, Math.min(width, height) * 0.018);
+  for (let x = Math.floor(riverStart.x); x <= Math.ceil(riverEnd.x); x += 1) {
+    const progress = (x - riverStart.x) / (riverEnd.x - riverStart.x);
+    const centerY = riverStart.y + (riverEnd.y - riverStart.y) * progress
+      + Math.sin(progress * Math.PI * 2.2) * height * 0.055;
+    for (let y = Math.max(0, Math.floor(centerY - riverWidth)); y <= Math.min(height - 1, Math.ceil(centerY + riverWidth)); y += 1) {
+      const key = `${x},${y}`;
+      if (landMask.has(key) && terrainByPosition.get(key) !== "rocky_shore") {
+        terrainByPosition.set(key, "river");
       }
     }
   }
