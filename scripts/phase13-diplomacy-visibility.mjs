@@ -11,6 +11,7 @@ try {
     VASSAL_ACCEPTANCE_RULES, getVassalPolicy, getVassalState } = await load("/src/core/aiFactions.ts");
   const { calculateEconomyRates, exchangeMarketResources, MARKET_EXCHANGE_RULES } = await load("/src/core/economy.ts");
   const { getBuildingConstructionDurationSeconds, CAMPAIGN_WORK_HOUR_GAME_SECONDS } = await load("/src/core/queues.ts");
+  const { projectSettlements, getSettlementProjection } = await load("/src/core/settlementModel.ts");
 
   const initial = createInitialState({ seed: "phase13-diplomacy-chronicle" });
   const overlord = initial.factions.find((faction) => !faction.aiControlled);
@@ -98,6 +99,37 @@ try {
     [60, 120, 300, 600, 1200]);
   assert.throws(() => getBuildingConstructionDurationSeconds(0), /positive safe integer/);
 
+  // D6: schema-v3 faction data is projected to the capital only. Other
+  // settlements must not receive invented buildings, queues, or local stock.
+  const extraSettlement = initial.territories.find((territory) =>
+    territory.ownerFactionId === null && territory.kind === "village");
+  assert.ok(extraSettlement, "fixture requires an unowned village");
+  const projectionState = {
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id === extraSettlement.id
+      ? { ...territory, ownerFactionId: overlord.id } : territory),
+    factions: initial.factions.map((faction) => faction.id === overlord.id ? {
+      ...faction,
+      buildings: { ...faction.buildings, lumber_mill: 2 },
+      queues: { ...faction.queues, buildings: [{ id: "capital-build", buildingType: "farm",
+        targetLevel: 1, remainingSeconds: 30 }] },
+    } : faction),
+  };
+  const projections = projectSettlements(projectionState);
+  const capitalProjection = projections.find((settlement) =>
+    settlement.ownerFactionId === overlord.id && settlement.isCapital);
+  const villageProjection = getSettlementProjection(projectionState, extraSettlement.id);
+  assert.equal(capitalProjection?.compatibilityMode, "capital_legacy_projection");
+  assert.equal(capitalProjection?.buildingLevels.lumber_mill, 2);
+  assert.equal(capitalProjection?.buildingQueue.length, 1);
+  assert.equal(capitalProjection?.sharedFactionResources?.gold, overlord.resources.gold);
+  assert.equal(villageProjection?.compatibilityMode, "empty_non_capital_projection");
+  assert.deepEqual(villageProjection?.buildingLevels, {});
+  assert.equal(villageProjection?.buildingQueue.length, 0);
+  assert.equal(villageProjection?.sharedFactionResources, null);
+  assert.equal(initial.territories.find((territory) => territory.id === extraSettlement.id)?.ownerFactionId,
+    null, "projection setup must not mutate the original schema-v3 state");
+
   const legacyRelation = { tributeRate: 0.1 };
   assert.equal(getVassalPolicy(legacyRelation), "generous", "legacy 10% rate must retain its policy meaning");
   assert.equal(getVassalState(39), "loyal");
@@ -125,7 +157,7 @@ try {
   assert.equal(formatChronicleTime(diplomaticHistory[0].atSeconds), "1일 00:00");
 
   console.log("Phase 13 diplomacy visibility: PASS");
-  console.log("Checks: D2 market exchange/no passive gold, D3 work-hour conversion, D9 capped war pressure, D10 prestige penalty, deterministic acceptance, legacy policy fallback, discontent thresholds, persistent political/economic history.");
+  console.log("Checks: D2 market exchange/no passive gold, D3 work-hour conversion, D6 capital-only schema-v3 projection, D9 capped war pressure, D10 prestige penalty, deterministic acceptance, legacy policy fallback, discontent thresholds, persistent political/economic history.");
 } finally {
   await server.close();
 }
