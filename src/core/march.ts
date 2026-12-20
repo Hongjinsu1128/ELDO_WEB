@@ -28,7 +28,7 @@ export interface DispatchMarchOptions {
   units: Partial<Record<UnitType | string, number>>;
 }
 
-const VALID_SPEEDSconst VALID_SPEEDS = [1, 5, 20] as const;
+const VALID_SPEEDS = [1, 5, 20] as const;
 const RESOURCE_KEYS: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
 
 function assertSpeed(speed: MarchSpeed): void {
