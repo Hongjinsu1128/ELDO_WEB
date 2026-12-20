@@ -10,7 +10,7 @@ export interface NewGameOptions {
   readonly seed: string;
 }
 
-/** Builds a complete GameState/** Builds a complete GameState from a seeded world: capitals, neutral villages and ruins. No units or buildings yet. */
+/** Builds a complete GameState from a seeded world: capitals, neutral villages and ruins. No units or buildings yet. */
 export function createInitialState(options: NewGameOptions): GameState {
   const world = generateContinentalWorld(options.seed);
 
