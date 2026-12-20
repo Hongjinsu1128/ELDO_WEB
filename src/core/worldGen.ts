@@ -60,6 +60,8 @@ export interface WorldGenOptions {
   ruinCount?: number;
   aiFactionCount?: number;
   houseLegacies?: readonly HouseLegacyDefinition[];
+  /** Selects a persisted terrain-generation revision for save compatibility. */
+  terrainRevision?: "v2" | "v3";
 }
 
 export interface GeneratedWorld {
@@ -259,12 +261,6 @@ export function generateWorld(seed: string, options: WorldGenOptions = {}): Gene
   }
 
   const random = createRandom(seed);
-  const riverFreePositions = playableLandPositions.filter((position) =>
-    terrainByPosition.get(`${position.x},${position.y}`) !== "river");
-  const spawnableLandPositions = riverFreePositions.length >= totalLocations
-    ? riverFreePositions
-    : playableLandPositions;
-
   const tiles: WorldTile[] = [];
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -482,6 +478,7 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
   const ruinCount = options.ruinCount ?? DEFAULT_OPTIONS.ruinCount;
   const aiFactionCount = options.aiFactionCount ?? DEFAULT_OPTIONS.aiFactionCount;
   const houseLegacies = options.houseLegacies ?? HOUSE_LEGACY_DEFINITIONS;
+  const terrainRevision = options.terrainRevision ?? "v3";
   for (const [name, value] of Object.entries({ width, height, villageCount, ruinCount, aiFactionCount })) {
     if (!Number.isSafeInteger(value) || value < (name === "width" || name === "height" ? 2 : 0)) {
       throw new Error(`Invalid world generation option: ${name}.`);
@@ -540,28 +537,43 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
       if (!isLand && touchesLand) {
         terrainByPosition.set(key, "shallow_water");
       } else if (isLand && touchesWater) {
-        const rockyTerrain = terrain === "mountain" || terrain === "highland" || terrain === "desert_mountain";
-        terrainByPosition.set(key, rockyTerrain ? "rocky_shore" : "coast");
+        if (terrainRevision === "v2") {
+          if (terrain !== "mountain" && terrain !== "snow_mountain" && terrain !== "desert_mountain") {
+            terrainByPosition.set(key, "coast");
+          }
+        } else {
+          const rockyTerrain = terrain === "mountain" || terrain === "highland" || terrain === "desert_mountain";
+          terrainByPosition.set(key, rockyTerrain ? "rocky_shore" : "coast");
+        }
       }
     }
   }
 
-  // Deterministic inland river: a narrow, gently meandering watercourse.
-  // This is visual terrain only; movement rules remain unchanged.
-  const riverStart = { x: width * 0.12, y: height * 0.18 };
-  const riverEnd = { x: width * 0.88, y: height * 0.82 };
-  const riverWidth = Math.max(0.72, Math.min(width, height) * 0.018);
-  for (let x = Math.floor(riverStart.x); x <= Math.ceil(riverEnd.x); x += 1) {
-    const progress = (x - riverStart.x) / (riverEnd.x - riverStart.x);
-    const centerY = riverStart.y + (riverEnd.y - riverStart.y) * progress
-      + Math.sin(progress * Math.PI * 2.2) * height * 0.055;
-    for (let y = Math.max(0, Math.floor(centerY - riverWidth)); y <= Math.min(height - 1, Math.ceil(centerY + riverWidth)); y += 1) {
-      const key = `${x},${y}`;
-      if (landMask.has(key) && terrainByPosition.get(key) !== "rocky_shore") {
-        terrainByPosition.set(key, "river");
+  if (terrainRevision === "v3") {
+    // Deterministic inland river: a narrow, gently meandering watercourse.
+    // This is visual terrain only; movement rules remain unchanged.
+    const riverStart = { x: width * 0.12, y: height * 0.18 };
+    const riverEnd = { x: width * 0.88, y: height * 0.82 };
+    const riverWidth = Math.max(0.72, Math.min(width, height) * 0.018);
+    for (let x = Math.floor(riverStart.x); x <= Math.ceil(riverEnd.x); x += 1) {
+      const progress = (x - riverStart.x) / (riverEnd.x - riverStart.x);
+      const centerY = riverStart.y + (riverEnd.y - riverStart.y) * progress
+        + Math.sin(progress * Math.PI * 2.2) * height * 0.055;
+      for (let y = Math.max(0, Math.floor(centerY - riverWidth)); y <= Math.min(height - 1, Math.ceil(centerY + riverWidth)); y += 1) {
+        const key = `${x},${y}`;
+        if (landMask.has(key) && terrainByPosition.get(key) !== "rocky_shore") {
+          terrainByPosition.set(key, "river");
+        }
       }
     }
+  
   }
+
+  const riverFreePositions = playableLandPositions.filter((position) =>
+    terrainByPosition.get(`${position.x},${position.y}`) !== "river");
+  const spawnableLandPositions = terrainRevision === "v3" && riverFreePositions.length >= totalLocations
+    ? riverFreePositions
+    : playableLandPositions;
 
   const tiles: WorldTile[] = [];
   for (let y = 0; y < height; y += 1) {
