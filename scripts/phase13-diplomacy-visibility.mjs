@@ -9,6 +9,8 @@ try {
     await load("/src/core/chronicle.ts");
   const { calculateVassalAcceptanceScore, AI_FACTION_RULES, VASSAL_POLICY_RULES,
     VASSAL_ACCEPTANCE_RULES, getVassalPolicy, getVassalState } = await load("/src/core/aiFactions.ts");
+  const { calculateEconomyRates, exchangeMarketResources, MARKET_EXCHANGE_RULES } = await load("/src/core/economy.ts");
+  const { getBuildingConstructionDurationSeconds, CAMPAIGN_WORK_HOUR_GAME_SECONDS } = await load("/src/core/queues.ts");
 
   const initial = createInitialState({ seed: "phase13-diplomacy-chronicle" });
   const overlord = initial.factions.find((faction) => !faction.aiControlled);
@@ -64,6 +66,38 @@ try {
     -VASSAL_ACCEPTANCE_RULES.existingOverlordPenalty,
     "lower-prestige previous overlord must use the -40 penalty");
 
+  // D2: markets exchange gold for resources and never generate gold passively.
+  const marketState = {
+    ...initial,
+    factions: initial.factions.map((faction) => faction.id === overlord.id ? {
+      ...faction,
+      buildings: { trading_post: 2 },
+      resources: { ...faction.resources, gold: 100, wood: 0 },
+    } : faction),
+  };
+  const beforeMarketRates = calculateEconomyRates(marketState)[overlord.id];
+  assert.equal(beforeMarketRates.gold, 0, "legacy trading_post levels must not generate gold");
+  const exchanged = exchangeMarketResources(marketState, overlord.id, "wood", 3);
+  const afterExchange = exchanged.factions.find((faction) => faction.id === overlord.id);
+  assert.equal(afterExchange.resources.gold, 70);
+  assert.equal(afterExchange.resources.wood, 45);
+  assert.equal(MARKET_EXCHANGE_RULES.goldPerLot, 10);
+  assert.throws(() => exchangeMarketResources(marketState, overlord.id, "wood", 11),
+    /market level limit/);
+  assert.throws(() => exchangeMarketResources(marketState, overlord.id, "wood", 0),
+    /positive safe integer/);
+  assert.throws(() => exchangeMarketResources({
+    ...marketState,
+    factions: marketState.factions.map((faction) => faction.id === overlord.id
+      ? { ...faction, resources: { ...faction.resources, gold: 0 } } : faction),
+  }, overlord.id, "wood", 1), /Insufficient gold/);
+
+  // D3: one Unity campaign work hour maps to 60 game-clock seconds at 1x.
+  assert.equal(CAMPAIGN_WORK_HOUR_GAME_SECONDS, 60);
+  assert.deepEqual([1, 2, 3, 4, 5].map(getBuildingConstructionDurationSeconds),
+    [60, 120, 300, 600, 1200]);
+  assert.throws(() => getBuildingConstructionDurationSeconds(0), /positive safe integer/);
+
   const legacyRelation = { tributeRate: 0.1 };
   assert.equal(getVassalPolicy(legacyRelation), "generous", "legacy 10% rate must retain its policy meaning");
   assert.equal(getVassalState(39), "loyal");
@@ -91,7 +125,7 @@ try {
   assert.equal(formatChronicleTime(diplomaticHistory[0].atSeconds), "1일 00:00");
 
   console.log("Phase 13 diplomacy visibility: PASS");
-  console.log("Checks: deterministic acceptance score, D9 capped war pressure, D10 prestige-based overlord penalty, legacy policy fallback, discontent thresholds, persistent political/economic history.");
+  console.log("Checks: D2 market exchange/no passive gold, D3 work-hour conversion, D9 capped war pressure, D10 prestige penalty, deterministic acceptance, legacy policy fallback, discontent thresholds, persistent political/economic history.");
 } finally {
   await server.close();
 }
