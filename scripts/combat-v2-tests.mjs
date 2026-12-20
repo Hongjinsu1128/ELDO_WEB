@@ -74,11 +74,14 @@ try {
   const worldGen = await import(pathToFileURL(path.join(output, "worldGen.js")).href);
 
   // New continental maps must use the final two painterly atlas cells and remain deterministic.
-  const terrainWorldA = worldGen.generateContinentalWorld("terrain-atlas-regression");
-  const terrainWorldB = worldGen.generateContinentalWorld("terrain-atlas-regression");
+  const terrainWorldA = worldGen.generateContinentalWorld("terrain-atlas-regression", { terrainRevision: "v3" });
+  const terrainWorldB = worldGen.generateContinentalWorld("terrain-atlas-regression", { terrainRevision: "v3" });
+  const terrainWorldV2 = worldGen.generateContinentalWorld("terrain-atlas-regression", { terrainRevision: "v2" });
   assert.deepEqual(terrainWorldA.tiles, terrainWorldB.tiles);
   assert.ok(terrainWorldA.tiles.some((tile) => tile.terrain === "river"), "continental world should generate river tiles");
   assert.ok(terrainWorldA.tiles.some((tile) => tile.terrain === "rocky_shore"), "continental world should generate rocky shore tiles");
+  assert.ok(terrainWorldV2.tiles.every((tile) => tile.terrain !== "river" && tile.terrain !== "rocky_shore"),
+    "continental-v2 generation must remain byte-compatible with existing saves");
   assert.ok(terrainWorldA.villages.every((village) =>
     terrainWorldA.tiles.find((tile) => tile.x === village.position.x && tile.y === village.position.y)?.terrain !== "river"));
   assert.ok(terrainWorldA.factionSpawns.every((spawn) =>
