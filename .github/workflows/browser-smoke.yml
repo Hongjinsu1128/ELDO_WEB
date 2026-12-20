@@ -1,0 +1,49 @@
+name: Runtime Browser Smoke Test
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install project dependencies
+        run: npm ci
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Build production app
+        run: npm run build
+      - name: Start production preview
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/eldoria-preview.log 2>&1 &
+          echo $! > /tmp/eldoria-preview.pid
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4173 > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/eldoria-preview.log
+          exit 1
+      - name: Verify runtime time controls in Chromium
+        run: node scripts/browser-smoke.mjs
+      - name: Stop preview
+        if: always()
+        run: |
+          if [ -f /tmp/eldoria-preview.pid ]; then
+            kill "$(cat /tmp/eldoria-preview.pid)" || true
+          fi

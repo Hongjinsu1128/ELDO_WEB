@@ -1,0 +1,28 @@
+name: Phase 12 Battle Report Validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  battle-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify deterministic battle report
+        run: node scripts/phase12-battle-report.mjs
+      - name: TypeScript and production build
+        run: npm run build

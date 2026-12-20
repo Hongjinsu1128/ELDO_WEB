@@ -1,0 +1,31 @@
+name: Build and Production Validation
+
+on:
+  push:
+    branches:
+      - integration/T-014-first-vertical-slice
+      - integration/T-015-rules-core-store
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript and production build
+        run: npm run build
+
+      - name: Verify Phase 9 state integrity
+        run: node scripts/phase9-state-integrity.mjs

@@ -1,0 +1,369 @@
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+
+const server = await createServer({ server: { middlewareMode: true }, appType: "custom" });
+try {
+  const { createInitialState } = await server.ssrLoadModule("/src/core/newGame.ts");
+  const { initializeAIFactions, establishVassalage, requestJointAttack, tickAIFactions,
+    calculateVassalAcceptanceScore, getVassalState, setVassalTributePolicy, getVassalDecisionRoll } =
+    await server.ssrLoadModule("/src/core/aiFactions.ts");
+  const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
+  const { tickMarches, dispatchMarch } = await server.ssrLoadModule("/src/core/march.ts");
+  const { findMarchPath } = await server.ssrLoadModule("/src/core/pathfinding.ts");
+  const { isGameState } = await server.ssrLoadModule("/src/core/storage.ts");
+  const { checkCoronationEligibility, performCoronation, getWorldRegionId,
+    checkGrandLordPromotionEligibility, performGrandLordPromotion } = await server.ssrLoadModule("/src/core/kingdom.ts");
+  const { createGameStore } = await server.ssrLoadModule("/src/core/store.ts");
+  const { generateWorld } = await server.ssrLoadModule("/src/core/worldGen.ts");
+  const { setTerritoryOwner, getTileControlComponents } = await server.ssrLoadModule("/src/core/tileTerritory.ts");
+
+  const initial = createInitialState({ seed: "phase4-task42-ai-regression" });
+  const player = initial.factions.find((f) => !f.aiControlled);
+  const aiFactions = initial.factions.filter((f) => f.aiControlled);
+  assert.ok(player, "new game must have a human-controlled faction");
+  assert.ok(aiFactions.length > 0, "new game must initialize independent AI factions");
+  assert.ok(aiFactions.every((f) => f.nextAiDecisionAt === 0), "AI decisions must be due at game start");
+
+  const firstTick = tickSimulation(initial, { dtSeconds: 1 });
+  assert.ok(firstTick.aiEvents.some((event) => event.kind === "ai_building_queued"),
+    "central simulation tick must invoke autonomous AI decisions");
+  assert.ok(firstTick.state.factions.filter((f) => f.aiControlled)
+    .some((f) => f.queues.buildings.length > 0 || f.queues.units.length > 0),
+    "AI factions must enqueue autonomous production");
+
+  const factions = initial.factions.map((f) => f.id === player.id
+    ? { ...f, isKing: true, units: { ...f.units, spearman: 100 } }
+    : { ...f, units: { ...f.units, spearman: 20 } });
+  const hostile = initial.factions.find((f) => f.id !== player.id);
+  assert.ok(hostile, "fixture needs a hostile faction");
+  const playerCapital = initial.territories.find((t) => t.ownerFactionId === player.id && t.kind === "capital");
+  const hostileCapital = initial.territories.find((t) => t.ownerFactionId === hostile.id && t.kind === "capital");
+  assert.ok(playerCapital && hostileCapital, "fixture needs both capitals");
+  const territories = initial.territories.map((t) => t.id === hostileCapital.id
+    ? { ...t, position: { x: playerCapital.position.x + 1, y: playerCapital.position.y } }
+    : t);
+  let vassalState = { ...initial, factions, territories };
+  assert.ok(calculateVassalAcceptanceScore(vassalState, player.id, hostile.id) >= 100,
+    "strong adjacent vassal candidate must meet the provisional acceptance threshold");
+  vassalState = establishVassalage(vassalState, player.id, hostile.id);
+  vassalState = {
+    ...vassalState,
+    factions: vassalState.factions.map((f) => f.id === hostile.id
+      ? { ...f, buildings: { ...f.buildings, lumber_mill: 10 } } : f),
+    vassalRelations: vassalState.vassalRelations.map((relation) => ({
+      ...relation, nextTributeAt: 0,
+    })),
+  };
+  const tribute = tickAIFactions(vassalState, 0);
+  assert.ok(tribute.events.some((event) => event.kind === "tribute_paid"),
+    "vassal must pay tribute when its interval is due");
+  assert.ok(tribute.state.factions.find((f) => f.id === player.id).resources.wood
+    > vassalState.factions.find((f) => f.id === player.id).resources.wood,
+    "tribute must transfer resources to the overlord");
+
+  const target = initial.territories.find((t) => t.ownerFactionId !== null
+    && t.ownerFactionId !== player.id && t.ownerFactionId !== hostile.id);
+  assert.ok(target, "fixture needs a third-party hostile territory");
+  const ordered = requestJointAttack(vassalState, player.id, target.id);
+  const joint = tickAIFactions(ordered, 0);
+  assert.ok(joint.events.some((event) => event.kind === "joint_attack_dispatched"),
+    "vassal must dispatch troops after a joint-attack order");
+  assert.ok(joint.state.marches.some((march) => march.factionId === hostile.id
+    && march.destination.x === target.position.x && march.destination.y === target.position.y),
+    "joint-attack march must target the requested territory");
+
+
+  assert.ok(isGameState(joint.state), "AI/vassal state must remain serializable and valid");
+
+  // Phase 6.3: policy rates, hourly discontent boundaries, policy commands and old-save defaults.
+  assert.equal(getVassalState(39), "loyal", "discontent 39 must remain loyal");
+  assert.equal(getVassalState(40), "restless", "discontent 40 must become restless");
+  assert.equal(getVassalState(70), "disloyal", "discontent 70 must become disloyal");
+  assert.equal(getVassalState(90), "rebellion", "discontent 90 must become rebellion");
+  const policyFixture = {
+    ...vassalState,
+    factions: vassalState.factions.map((f) => f.id === hostile.id
+      ? { ...f, units: { ...f.units, spearman: 20 }, buildings: { ...f.buildings, lumber_mill: 10 },
+        resources: { ...f.resources, wood: 100 } }
+      : f.id === player.id ? { ...f, units: { ...f.units, spearman: 100 } } : f),
+    vassalRelations: vassalState.vassalRelations.map((relation) => ({
+      ...relation, tributePolicy: "standard", tributeRate: 0.2, discontent: 39, nextTributeAt: 0,
+    })),
+  };
+  const policyTick = tickAIFactions(policyFixture, 0);
+  const policyRelation = policyTick.state.vassalRelations.find((r) => r.vassalFactionId === hostile.id);
+  assert.equal(policyRelation.discontent, 39, "standard policy must preserve discontent when the overlord is strong");
+  assert.equal(policyRelation.tributePolicy, "standard", "hourly tick must persist the active policy");
+  assert.ok(policyTick.state.factions.find((f) => f.id === player.id).resources.wood
+    > policyFixture.factions.find((f) => f.id === player.id).resources.wood,
+    "standard policy must transfer a share of hourly production");
+  const harshPolicy = setVassalTributePolicy(policyFixture, player.id, hostile.id, "harsh");
+  assert.equal(harshPolicy.vassalRelations[0].tributeRate, 0.35, "harsh policy must set a 35% rate");
+  assert.equal(harshPolicy.vassalRelations[0].discontent, 39, "changing policy must not erase existing discontent");
+  const weakOverlordFixture = {
+    ...policyFixture,
+    factions: policyFixture.factions.map((f) => f.id === player.id
+      ? { ...f, units: { ...f.units, spearman: 10 } } : f),
+    vassalRelations: policyFixture.vassalRelations.map((r) => ({
+      ...r, tributePolicy: "harsh", tributeRate: 0.35, nextTributeAt: 0,
+    })),
+  };
+  const harshTick = tickAIFactions(weakOverlordFixture, 0);
+  assert.equal(harshTick.state.vassalRelations[0].discontent, 46,
+    "harsh policy adds 3 discontent and a weaker overlord adds 4 per game hour");
+  assert.equal(isGameState(harshTick.state), true, "policy and discontent fields must pass save validation");
+  const policyStore = createGameStore(policyFixture);
+  assert.equal(policyStore.dispatch({ type: "SetVassalTributePolicy",
+    overlordFactionId: player.id, vassalFactionId: hostile.id, policy: "generous" }).ok, true,
+    "store must expose vassal tribute policy changes");
+  assert.equal(policyStore.getSnapshot().vassalRelations[0].tributePolicy, "generous",
+    "store policy command must persist the selected policy");
+  const legacyRelationState = {
+    ...vassalState,
+    vassalRelations: vassalState.vassalRelations.map(({ tributePolicy, discontent, ...r }) => r),
+  };
+  assert.equal(isGameState(legacyRelationState), true,
+    "older vassal saves without policy/discontent must remain valid");
+
+  // Phase 6.4: deterministic refusal, independence and rebellion.
+  const roll = getVassalDecisionRoll("seed-alpha", hostile.id, 12, "independence");
+  assert.equal(roll, getVassalDecisionRoll("seed-alpha", hostile.id, 12, "independence"));
+  assert.notEqual(roll, getVassalDecisionRoll("seed-beta", hostile.id, 12, "independence"));
+  assert.ok(roll >= 0 && roll < 1);
+  const independenceSeed = Array.from({length:1000},(_,i)=>"independence-"+i)
+    .find(seed=>getVassalDecisionRoll(seed,hostile.id,1,"independence")<0.15);
+  const independenceFixture = {...policyFixture,worldSeed:independenceSeed,
+    factions:policyFixture.factions.map(f=>f.id===hostile.id?{...f,aiControlled:false}:f),
+    vassalRelations:policyFixture.vassalRelations.map(r=>({...r,tributePolicy:"harsh",discontent:67,nextTributeAt:3600}))};
+  const independent = tickAIFactions(independenceFixture,3600);
+  assert.equal(independent.state.vassalRelations.length,0);
+  assert.ok(independent.events.some(e=>e.kind==="vassal_independence"));
+  assert.equal(independent.state.factions.find(f=>f.id===hostile.id).units.spearman,20);
+
+  const rebellionFixture = {...policyFixture,vassalRelations:policyFixture.vassalRelations.map(r=>({
+    ...r,tributePolicy:"harsh",discontent:87,nextTributeAt:3600}))};
+  const rebelled = tickAIFactions(rebellionFixture,3600);
+  assert.equal(rebelled.state.vassalRelations.length,0);
+  assert.ok(rebelled.events.some(e=>e.kind==="vassal_rebellion"));
+  assert.ok(rebelled.state.marches.some(m=>m.id.startsWith("vassal-rebellion-")));
+  assert.ok(rebelled.state.factions.find(f=>f.id===hostile.id).units.spearman<20);
+
+  const refusalSeed = Array.from({length:1000},(_,i)=>"refusal-"+i)
+    .find(seed=>getVassalDecisionRoll(seed,hostile.id,0,"strike_refusal")<0.30);
+  const refusalFixture = {...policyFixture,worldSeed:refusalSeed,
+    factions:policyFixture.factions.map(f=>f.id===hostile.id?{...f,aiControlled:false}:f),
+    vassalRelations:policyFixture.vassalRelations.map(r=>({...r,tributePolicy:"standard",discontent:40,
+      pendingAttackTargetTerritoryId:target.id,nextTributeAt:7200}))};
+  const refused = tickAIFactions(refusalFixture,1);
+  assert.ok(refused.events.some(e=>e.kind==="vassal_strike_refused"));
+  assert.equal(refused.state.marches.some(m=>m.factionId===hostile.id),false);
+
+  // Grand-lord promotion: exact CORE SPEC thresholds, rank transition and legacy-save compatibility.
+  const promotionFaction = {
+    ...player,
+    prestige: 300,
+    legacyProgress: {
+      houseLegacyLevels: { house_01: 1, house_02: 2 },
+      imperialLegacyIds: [],
+    },
+  };
+  const promotionTerritories = [
+    { id: "promotion_capital", ownerFactionId: player.id, position: { x: 2, y: 2 }, kind: "capital" },
+    { id: "promotion_city", ownerFactionId: player.id, position: { x: 3, y: 2 }, kind: "city" },
+    { id: "promotion_village", ownerFactionId: player.id, position: { x: 4, y: 2 }, kind: "village" },
+  ];
+  const promotionState = {
+    ...initial,
+    factions: initial.factions.map((f) => f.id === player.id ? promotionFaction : f),
+    territories: promotionTerritories,
+  };
+  assert.equal(checkGrandLordPromotionEligibility(promotionState, player.id).eligible, true,
+    "exact grand-lord thresholds must permit promotion");
+  const promoted = performGrandLordPromotion(promotionState, player.id);
+  assert.equal(promoted.factions.find((f) => f.id === player.id).rank, "grand_lord",
+    "eligible faction must receive grand-lord rank");
+  assert.equal(promoted.factions.find((f) => f.id === player.id).resources.gold,
+    promotionFaction.resources.gold, "grand-lord promotion must not invent a resource cost");
+  assert.equal(isGameState(promoted), true, "grand-lord rank must pass save-state validation");
+
+  const belowPromotion = {
+    ...promotionState,
+    factions: promotionState.factions.map((f) => f.id === player.id
+      ? { ...f, prestige: 299 }
+      : f),
+  };
+  assert.equal(checkGrandLordPromotionEligibility(belowPromotion, player.id).eligible, false,
+    "one point below grand-lord prestige threshold must block promotion");
+  assert.throws(() => performGrandLordPromotion(belowPromotion, player.id), /requirements not met/,
+    "ineligible faction must not be promoted");
+  assert.throws(() => performGrandLordPromotion({
+    ...promotionState,
+    factions: promotionState.factions.map((f) => f.id === player.id ? { ...f, isKing: true, rank: "king" } : f),
+  }, player.id), /crowned king/,
+  "a crowned king must not be demoted through grand-lord promotion");
+
+  const store = createGameStore(promotionState);
+  const commandResult = store.dispatch({ type: "PromoteToGrandLord", factionId: player.id });
+  assert.equal(commandResult.ok, true, "store must expose the grand-lord promotion command");
+  assert.equal(store.getSnapshot().factions.find((f) => f.id === player.id).rank, "grand_lord",
+    "store command must persist the rank transition");
+
+  // Old saves omit rank; validation must continue to treat the field as optional.
+  const legacyRankState = {
+    ...initial,
+    factions: initial.factions.map(({ rank, ...f }) => f),
+  };
+  assert.equal(isGameState(legacyRankState), true, "legacy saves without rank must remain valid");
+
+  const world = generateWorld(initial.worldSeed);
+  const regionA = getWorldRegionId(1, 1, world.width, world.height);
+  const regionB = getWorldRegionId(world.width - 2, world.height - 2, world.width, world.height);
+  const coronationTerritories = Array.from({ length: 8 }, (_, index) => ({
+    id: "coronation_" + index,
+    ownerFactionId: player.id,
+    position: index < 4
+      ? { x: 1 + index, y: 1 }
+      : { x: world.width - 2 - (index - 4), y: world.height - 2 },
+    kind: index === 0 ? "capital" : "village",
+  }));
+  assert.notEqual(regionA, regionB, "coronation fixture must span two regions");
+  const coronationFaction = {
+    ...player,
+    prestige: 1200,
+    legacyProgress: {
+      houseLegacyLevels: Object.fromEntries(Array.from({ length: 5 }, (_, i) => ["house_" + String(i + 1).padStart(2, "0"), 1])),
+      imperialLegacyIds: ["imperial_legacy_01", "imperial_legacy_02"],
+    },
+  };
+  const coronationState = {
+    ...initial,
+    factions: initial.factions.map((f) => f.id === player.id ? coronationFaction : f),
+    territories: coronationTerritories,
+  };
+  const eligibility = checkCoronationEligibility(coronationState, player.id);
+  assert.equal(eligibility.eligible, true, "CORE SPEC thresholds must permit coronation at exact limits");
+  const crowned = performCoronation(coronationState, player.id);
+  assert.equal(crowned.factions.find((f) => f.id === player.id).isKing, true,
+    "eligible faction must be crowned");
+  assert.equal(crowned.factions.find((f) => f.id === player.id).resources.gold,
+    coronationFaction.resources.gold, "CORE SPEC coronation does not define an undocumented ceremony cost");
+  const belowPrestige = {
+    ...coronationState,
+    factions: coronationState.factions.map((f) => f.id === player.id ? { ...f, prestige: 1199 } : f),
+  };
+  assert.equal(checkCoronationEligibility(belowPrestige, player.id).eligible, false,
+    "one point below the prestige threshold must block coronation");
+  // Rank-based governance: lords cannot rule vassals; grand lords may hold three;
+  // kings retain the existing eight-vassal limit. Grand lords may issue joint attacks.
+  const grandLord = {
+    ...promotionFaction,
+    rank: "grand_lord",
+    isKing: false,
+    units: { ...promotionFaction.units, spearman: 100 },
+  };
+  const grandLordVassal = {
+    ...hostile,
+    units: { ...hostile.units, spearman: 20 },
+  };
+  const thirdFaction = initial.factions.find((f) => f.id !== player.id && f.id !== hostile.id);
+  assert.ok(thirdFaction, "fixture needs another faction for grand-lord vassalage");
+  const grandLordState = {
+    ...initial,
+    factions: initial.factions.map((f) => f.id === player.id ? grandLord
+      : f.id === hostile.id ? grandLordVassal : f),
+    territories: [
+      ...initial.territories.filter((t) => t.id !== hostileCapital.id),
+      { ...hostileCapital, position: { x: playerCapital.position.x + 1, y: playerCapital.position.y } },
+    ],
+  };
+  assert.ok(calculateVassalAcceptanceScore(grandLordState, player.id, hostile.id) >= 100,
+    "grand-lord rank bonus must contribute to acceptance score");
+  let grandLordWithVassal = establishVassalage(grandLordState, player.id, hostile.id);
+  assert.equal(grandLordWithVassal.vassalRelations.at(-1).overlordFactionId, player.id,
+    "grand lord must be allowed to establish a direct vassal");
+  assert.throws(() => establishVassalage(initial, player.id, hostile.id),
+    /grand lord or king/, "ordinary lord must not establish vassalage");
+  const grandLordAttackTarget = initial.territories.find((t) =>
+    t.ownerFactionId !== null && t.ownerFactionId !== player.id && t.ownerFactionId !== hostile.id);
+  assert.ok(grandLordAttackTarget, "fixture needs a hostile joint-attack target");
+  const grandLordOrder = requestJointAttack(grandLordWithVassal, player.id, grandLordAttackTarget.id);
+  assert.ok(grandLordOrder.vassalRelations.some((r) =>
+    r.overlordFactionId === player.id && r.pendingAttackTargetTerritoryId === grandLordAttackTarget.id),
+    "grand lord must be allowed to issue a joint-attack order");
+  assert.throws(() => requestJointAttack(initial, hostile.id, grandLordAttackTarget.id),
+    /grand lord or king/, "ordinary lord must not issue joint-attack orders");
+
+  const threeVassalRelations = Array.from({ length: 3 }, (_, index) => ({
+    overlordFactionId: player.id, vassalFactionId: "sub-vassal-" + index,
+    tributeRate: 0.1, tributeIntervalSeconds: 3600, nextTributeAt: 3600,
+  }));
+  const atGrandLordCap = { ...grandLordState, vassalRelations: threeVassalRelations };
+  assert.throws(() => establishVassalage(atGrandLordCap, player.id, hostile.id),
+    /at most 3 direct vassals/, "grand lord must be limited to three direct vassals");
+  assert.equal(isGameState(grandLordWithVassal), true,
+    "grand-lord direct vassal relation must remain serializable");
+
+  // Phase 7.4: deterministic cardinal routes and caller-supplied terrain-entry costs.
+  const landTerrain = (tile) => tile && tile.terrain !== "ocean" && tile.terrain !== "shallow_water";
+  let routeFixture = null;
+  for (let y = 0; y < initial.worldHeight - 1 && !routeFixture; y += 1) {
+    for (let x = 0; x < initial.worldWidth - 2; x += 1) {
+      if ([[x,y],[x+1,y],[x+2,y],[x,y+1],[x+1,y+1],[x+2,y+1]]
+        .every(([tx,ty]) => landTerrain(initial.worldTiles.find((tile) => tile.x === tx && tile.y === ty)))) {
+        routeFixture = { origin: { x, y }, destination: { x: x + 2, y }, expensive: { x: x + 1, y } };
+        break;
+      }
+    }
+  }
+  assert.ok(routeFixture, "continental map must contain a small traversable land route fixture");
+  const plainRoute = findMarchPath(initial, routeFixture.origin, routeFixture.destination);
+  assert.ok(plainRoute && plainRoute.length > 1, "land route must be found");
+  assert.equal(plainRoute[0], routeFixture.origin.x + "," + routeFixture.origin.y);
+  assert.equal(plainRoute.at(-1), routeFixture.destination.x + "," + routeFixture.destination.y);
+  assert.deepEqual(plainRoute, findMarchPath(initial, routeFixture.origin, routeFixture.destination), "march routes must be deterministic");
+  const weightedState = { ...initial, worldTiles: initial.worldTiles.map((tile) =>
+    tile.x === routeFixture.expensive.x && tile.y === routeFixture.expensive.y ? { ...tile, terrain: "desert" } : tile) };
+  const weightedRoute = findMarchPath(weightedState, routeFixture.origin, routeFixture.destination, { desert: 100 });
+  assert.ok(!weightedRoute.includes(routeFixture.expensive.x + "," + routeFixture.expensive.y),
+    "high-cost terrain must be avoided when a cheaper route exists");
+  const pathPlayer = initial.factions.find((faction) => faction.id === "player");
+  const pathTarget = initial.territories.find((territory) => territory.kind === "village");
+  const pathState = { ...initial, factions: initial.factions.map((faction) => faction.id === pathPlayer.id ? { ...faction, units: { ...faction.units, spearman: 100 } } : faction) };
+  const pathDispatched = dispatchMarch(pathState, { id: "pathfinding-test", factionId: pathPlayer.id, destination: pathTarget.position, units: { spearman: 1 } });
+  assert.ok(pathDispatched.marches[0].pathTileKeys.length > 0, "new marches must persist their tile route");
+  assert.equal(pathDispatched.marches[0].remainingSeconds,
+    (pathDispatched.marches[0].pathTileKeys.length - 1) / 4 * 3600,
+    "march duration must use cardinal tile-path distance and the slowest deployed unit speed");
+  const disconnectedPathState = { ...initial, worldTiles: initial.worldTiles.filter((tile) =>
+    tile.x === 0 && tile.y === 0 || tile.x === 2 && tile.y === 0) };
+  assert.equal(findMarchPath(disconnectedPathState, { x: 0, y: 0 }, { x: 2, y: 0 }), null,
+    "pathfinding must reject destinations disconnected from the tile graph");
+
+  // Phase 7.2: captured settlements update exactly their tile; connectivity is deterministic.
+  const neutralVillage = initial.territories.find((territory) => territory.kind === "village" && territory.ownerFactionId === null);
+  assert.ok(neutralVillage, "tile capture fixture needs a neutral village");
+  const capturedTileState = setTerritoryOwner(initial, neutralVillage.id, player.id);
+  assert.equal(capturedTileState.worldTiles.find((tile) => tile.x === neutralVillage.position.x && tile.y === neutralVillage.position.y).ownerFactionId,
+    player.id, "settlement capture must update the matching tile owner");
+  assert.equal(capturedTileState.worldTiles.filter((tile) => tile.ownerFactionId === player.id).length,
+    initial.worldTiles.filter((tile) => tile.ownerFactionId === player.id).length + 1,
+    "capture must not implicitly expand ownership to neighboring tiles");
+  const componentFixture = {
+    ...capturedTileState,
+    worldTiles: capturedTileState.worldTiles.map((tile) =>
+      tile.x === 0 && tile.y === 0 || tile.x === 1 && tile.y === 0 || tile.x === 4 && tile.y === 4
+        ? { ...tile, ownerFactionId: player.id } : tile),
+  };
+  const components = getTileControlComponents(componentFixture, player.id);
+  assert.deepEqual(components, getTileControlComponents(componentFixture, player.id),
+    "tile connectivity components must be deterministic");
+  assert.ok(components.some((component) => component.length === 2),
+    "cardinally adjacent owned tiles must form one component");
+  assert.ok(components.some((component) => component.length === 1),
+    "isolated owned tiles must remain a separate component without an invented penalty");
+  assert.equal(isGameState(capturedTileState), true, "tile ownership transition must remain save-valid");
+
+  console.log("PASS: AI, tribute, rank-based vassalage, grand-lord joint attack, promotion, coronation, tile capture and continuity");
+} finally {
+  await server.close();
+}

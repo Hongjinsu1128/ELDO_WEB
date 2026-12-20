@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="384" viewBox="0 0 512 384">
+<defs>
+ <linearGradient id="grass" x2=".15" y2="1"><stop stop-color="#a9b978"/><stop offset=".48" stop-color="#789b5d"/><stop offset="1" stop-color="#4e704b"/></linearGradient>
+ <linearGradient id="forest" x2=".1" y2="1"><stop stop-color="#7c9b63"/><stop offset="1" stop-color="#294b3b"/></linearGradient>
+ <linearGradient id="hill" x2=".1" y2="1"><stop stop-color="#c2b77c"/><stop offset="1" stop-color="#6e8154"/></linearGradient>
+ <linearGradient id="rock" x2=".15" y2="1"><stop stop-color="#c3c0aa"/><stop offset=".5" stop-color="#817e70"/><stop offset="1" stop-color="#4d514c"/></linearGradient>
+ <linearGradient id="snow" x2=".1" y2="1"><stop stop-color="#fffef2"/><stop offset=".55" stop-color="#dce8e8"/><stop offset="1" stop-color="#a8bdc4"/></linearGradient>
+ <linearGradient id="ice" x2=".1" y2="1"><stop stop-color="#d8e5e0"/><stop offset="1" stop-color="#7899a0"/></linearGradient>
+ <linearGradient id="sand" x2=".1" y2="1"><stop stop-color="#f1d49a"/><stop offset=".6" stop-color="#d2a96b"/><stop offset="1" stop-color="#a9784b"/></linearGradient>
+ <linearGradient id="redrock" x2=".1" y2="1"><stop stop-color="#e0b47b"/><stop offset="1" stop-color="#88583e"/></linearGradient>
+ <linearGradient id="lava" x2=".1" y2="1"><stop stop-color="#83756b"/><stop offset=".7" stop-color="#403d3b"/><stop offset="1" stop-color="#242c2b"/></linearGradient>
+ <linearGradient id="water" x2=".1" y2="1"><stop stop-color="#78b7c2"/><stop offset=".5" stop-color="#397d94"/><stop offset="1" stop-color="#20536c"/></linearGradient>
+ <linearGradient id="shallow" x2=".1" y2="1"><stop stop-color="#a5d2c5"/><stop offset=".55" stop-color="#5fa6ad"/><stop offset="1" stop-color="#397b8d"/></linearGradient>
+ <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 0.4 0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 .12 0"/><feBlend in="SourceGraphic" mode="soft-light"/></filter>
+ <g id="diamond"><path d="M64 5 124 48 64 91 4 48Z"/></g>
+ <g id="tree"><path d="M0 22 2 12 6 14 9 4 14 12 18 7 21 17 24 22Z" fill="#315b3d"/><path d="M9 20 11 9 15 12 18 5 22 15 24 21Z" fill="#668650"/><path d="M11 21h3v6h-3z" fill="#6c5035"/><path d="M5 14q7-8 13-1" fill="none" stroke="#b3bf80" stroke-width="1.5" opacity=".55"/></g>
+ <g id="peak"><path d="M0 54 25 16 35 29 52 0 83 54Z" fill="#817f73"/><path d="M35 29 52 0 83 54 52 45Z" fill="#515b59"/><path d="m25 16 10 13 17-29-7 27-11 6Z" fill="#d8d9cf"/><path d="m52 0 8 19-8 10-8-8Z" fill="#f2f1e7"/></g>
+ <g id="sandpeak"><path d="M0 54 24 18 39 30 55 4 83 54Z" fill="#c18b53"/><path d="M39 30 55 4 83 54 50 45Z" fill="#875d3f"/><path d="m24 18 15 12 16-26-7 28-16 4Z" fill="#f0c68c"/></g>
+</defs>
+<!-- 0 grassland -->
+<g transform="translate(0 0)"><use href="#diamond" fill="url(#grass)" stroke="#e0d19b" stroke-opacity=".24" stroke-width="2"/><path d="M22 50q16-18 32-8t28-3q14-8 25 6" fill="none" stroke="#d4d18e" stroke-width="5" opacity=".28"/><path d="M28 56q17-9 30-2t31-5" fill="none" stroke="#e9d59a" stroke-width="2" opacity=".65"/><g fill="#d8d18d"><circle cx="36" cy="42" r="1.6"/><circle cx="83" cy="56" r="1.5"/><circle cx="99" cy="42" r="1.3"/></g></g>
+<!-- 1 forest -->
+<g transform="translate(128 0)"><use href="#diamond" fill="url(#forest)" stroke="#c6ca91" stroke-opacity=".2" stroke-width="2"/><use href="#tree" transform="translate(22 29) scale(1.05)"/><use href="#tree" transform="translate(44 18) scale(1.35)"/><use href="#tree" transform="translate(67 35) scale(1.12)"/><use href="#tree" transform="translate(83 25) scale(.92)"/><path d="M18 60q25-13 45-4t39-6" fill="none" stroke="#b4bd7c" stroke-width="2" opacity=".3"/></g>
+<!-- 2 highland -->
+<g transform="translate(256 0)"><use href="#diamond" fill="url(#hill)" stroke="#e0d19b" stroke-opacity=".22" stroke-width="2"/><path d="M17 56q12-25 30-17 15-18 29-2 17-8 35 17" fill="#91a36b" stroke="#d5c68f" stroke-width="2"/><path d="M28 55q16-15 30-8t28-5" fill="none" stroke="#d8d39a" stroke-width="3" opacity=".65"/><g fill="#536c48"><circle cx="44" cy="47" r="2"/><circle cx="88" cy="52" r="2"/></g></g>
+<!-- 3 mountain -->
+<g transform="translate(384 0)"><use href="#diamond" fill="#747d70" stroke="#d5cbb0" stroke-opacity=".2" stroke-width="2"/><use href="#peak" transform="translate(19 15) scale(.88)"/><use href="#peak" transform="translate(57 28) scale(.63)"/><path d="M17 66q24-10 45-6t44-2" stroke="#b7aa8d" stroke-width="3" fill="none"/></g>
+<!-- 4 snowfield -->
+<g transform="translate(0 96)"><use href="#diamond" fill="url(#snow)" stroke="#fff" stroke-opacity=".4" stroke-width="2"/><path d="M18 52q20-16 39-6t40-4" fill="none" stroke="#fff" stroke-width="5" opacity=".7"/><path d="M26 62q23-8 42-3t30-4" fill="none" stroke="#9db9c3" stroke-width="2" opacity=".5"/><g fill="#fff"><circle cx="38" cy="42" r="2"/><circle cx="89" cy="54" r="2"/></g></g>
+<!-- 5 tundra -->
+<g transform="translate(128 96)"><use href="#diamond" fill="url(#ice)" stroke="#e7eee6" stroke-opacity=".35" stroke-width="2"/><path d="M20 57q15-15 30-7t30-4q12-7 25 6" fill="none" stroke="#d6e4d9" stroke-width="4" opacity=".6"/><use href="#tree" transform="translate(66 27) scale(.65)" opacity=".85"/><g stroke="#8ba9a8" stroke-width="1.5" opacity=".55"><path d="M25 62l12-8m-2 10 12-8"/></g></g>
+<!-- 6 snow mountain -->
+<g transform="translate(256 96)"><use href="#diamond" fill="#a8bac0" stroke="#f4f3e8" stroke-opacity=".4" stroke-width="2"/><use href="#peak" transform="translate(17 11) scale(.95)"/><use href="#peak" transform="translate(59 29) scale(.62)"/></g>
+<!-- 7 desert -->
+<g transform="translate(384 96)"><use href="#diamond" fill="url(#sand)" stroke="#f5d8a0" stroke-opacity=".35" stroke-width="2"/><path d="M15 53q20-17 42-6t49-3" fill="none" stroke="#f5dfad" stroke-width="4" opacity=".65"/><path d="M27 64q24-8 49-3" fill="none" stroke="#a77a4f" stroke-width="2" opacity=".4"/><g fill="#8a9a62"><path d="M88 42l-2-9 3 5 3-8 1 10Z"/><path d="M92 44l5-7 1 8Z"/></g></g>
+<!-- 8 desert mountain -->
+<g transform="translate(0 192)"><use href="#diamond" fill="#bd9568" stroke="#f2d1a1" stroke-opacity=".25" stroke-width="2"/><use href="#sandpeak" transform="translate(17 16) scale(.9)"/><use href="#sandpeak" transform="translate(59 31) scale(.58)"/></g>
+<!-- 9 volcanic -->
+<g transform="translate(128 192)"><use href="#diamond" fill="url(#lava)" stroke="#b47a55" stroke-opacity=".35" stroke-width="2"/><path d="M24 58 42 28 54 38 69 20 94 59Z" fill="#4a403a" stroke="#282e2c" stroke-width="2"/><path d="M53 38 69 20 94 59 65 53Z" fill="#2c302e"/><path d="M59 36q7-5 10-14 4 12 11 20-12 1-21-6Z" fill="#f18a3c"/><path d="M69 28q5 5 4 11" stroke="#ffd17c" stroke-width="2" fill="none"/><g fill="#c16a46" opacity=".65"><circle cx="34" cy="35" r="2"/><circle cx="96" cy="47" r="1.5"/></g></g>
+<!-- 10 jungle -->
+<g transform="translate(256 192)"><use href="#diamond" fill="#35674d" stroke="#a7bd80" stroke-opacity=".22" stroke-width="2"/><use href="#tree" transform="translate(19 31) scale(1.15)"/><use href="#tree" transform="translate(43 18) scale(1.45)"/><use href="#tree" transform="translate(69 32) scale(1.22)"/><use href="#tree" transform="translate(87 23) scale(1.08)"/><path d="M20 59q30-13 57-4t27-5" stroke="#6da276" stroke-width="4" fill="none" opacity=".45"/></g>
+<!-- 11 coast -->
+<g transform="translate(384 192)"><use href="#diamond" fill="url(#grass)" stroke="#e3d19a" stroke-opacity=".25" stroke-width="2"/><path d="M8 57q19-25 40-11t38-3q17-7 30 4v12H8Z" fill="#d8bf8a"/><path d="M9 57q19-25 40-11t38-3q17-7 30 4" stroke="#e6e1bd" stroke-width="3" fill="none"/><path d="M12 66q24-7 43-2t57-4" stroke="#4b9cad" stroke-width="5" fill="none" opacity=".8"/></g>
+<!-- 12 ocean -->
+<g transform="translate(0 288)"><use href="#diamond" fill="url(#water)" stroke="#a2d0cf" stroke-opacity=".22" stroke-width="2"/><path d="M18 43q15-7 30 0t30 0q15-7 30 0" stroke="#c1e0d7" stroke-width="2.5" fill="none" opacity=".55"/><path d="M29 58q14-5 28 0t28 0" stroke="#9ac9c9" stroke-width="2" fill="none" opacity=".38"/><g fill="#d7ece0" opacity=".45"><circle cx="47" cy="34" r="1.5"/><circle cx="91" cy="51" r="1.2"/></g></g>
+<!-- 13 shallow water -->
+<g transform="translate(128 288)"><use href="#diamond" fill="url(#shallow)" stroke="#d0e8d5" stroke-opacity=".4" stroke-width="2"/><path d="M12 44q18-8 34 0t33 0q17-7 37 0" stroke="#e1ead0" stroke-width="3" fill="none" opacity=".7"/><path d="M20 58q17-5 31 0t36 0" stroke="#b2d8c9" stroke-width="2" fill="none" opacity=".55"/></g>
+<!-- 14 rocky shore -->
+<g transform="translate(256 288)"><use href="#diamond" fill="#9caa87" stroke="#e3d3ac" stroke-opacity=".25" stroke-width="2"/><path d="M8 56q19-24 42-12t35-5q19-6 35 8v13H8Z" fill="#b9a17d"/><path d="M10 57q18-21 40-11t35-5" stroke="#e9e1c8" stroke-width="3" fill="none"/><g fill="#73796d"><path d="m25 54 8-12 8 13Z"/><path d="m86 54 9-13 8 14Z"/></g><path d="M11 68q26-7 47-3t55-5" stroke="#5796a2" stroke-width="4" fill="none"/></g>
+<!-- 15 river/clear water -->
+<g transform="translate(384 288)"><use href="#diamond" fill="url(#shallow)" stroke="#d9eee0" stroke-opacity=".35" stroke-width="2"/><path d="M14 34q18 9 29 18t36 8q15 0 31 9" fill="none" stroke="#e5f1d6" stroke-width="9" opacity=".55"/><path d="M14 34q18 9 29 18t36 8q15 0 31 9" fill="none" stroke="#6cb7c0" stroke-width="5" opacity=".95"/><path d="M14 34q18 9 29 18t36 8q15 0 31 9" fill="none" stroke="#d8f0e8" stroke-width="1.5" opacity=".8"/></g>
+</svg>

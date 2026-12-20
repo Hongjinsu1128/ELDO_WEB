@@ -1,0 +1,28 @@
+name: Phase 14 Strategic AI Reliability
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ai-reliability:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify long-run deterministic AI simulation
+        run: node scripts/phase14-ai-long-run.mjs
+      - name: TypeScript and production build
+        run: npm run build

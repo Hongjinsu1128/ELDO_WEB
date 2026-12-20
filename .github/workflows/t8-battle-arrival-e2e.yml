@@ -1,0 +1,47 @@
+name: T8 Battle Arrival Browser E2E
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  battle-arrival-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install project dependencies
+        run: npm ci
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Start Vite development server
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 > /tmp/eldoria-vite.log 2>&1 &
+          echo $! > /tmp/eldoria-vite.pid
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4173 > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/eldoria-vite.log
+          exit 1
+      - name: Verify 20x battle arrival behavior in Chromium
+        run: node scripts/t8-battle-arrival-e2e.mjs
+      - name: Stop Vite server
+        if: always()
+        run: |
+          if [ -f /tmp/eldoria-vite.pid ]; then
+            kill "$(cat /tmp/eldoria-vite.pid)" || true
+          fi
