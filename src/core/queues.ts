@@ -21,6 +21,16 @@ export const BUILDING_QUEUE_SLOTS_PER_SETTLEMENT = 1;
  * but does not yet define numerical prices or training/building durations.
  * Keep every value centralized here for later balancing.
  */
+/** Unity campaign work-hours mapped to the web clock: one work hour = 60 game seconds at 1x. */
+export const CAMPAIGN_WORK_HOUR_GAME_SECONDS = 60;
+export const BUILDING_WORK_HOURS_BY_LEVEL = [1, 2, 5, 10, 20] as const;
+
+export function getBuildingConstructionDurationSeconds(targetLevel: number): number {
+  assertPositiveInteger(targetLevel, "Building target level");
+  const hours = BUILDING_WORK_HOURS_BY_LEVEL[Math.min(targetLevel, BUILDING_WORK_HOURS_BY_LEVEL.length) - 1];
+  return hours * CAMPAIGN_WORK_HOUR_GAME_SECONDS;
+}
+
 export const BUILDING_QUEUE_RULES: Record<BuildingType, (targetLevel: number) => QueueItemDefinition> = {
   lumber_mill: (level) => ({ cost: { wood: 40 * level, stone: 10 * level }, durationSeconds: 60 * level }),
   quarry: (level) => ({ cost: { wood: 35 * level, stone: 15 * level }, durationSeconds: 60 * level }),
