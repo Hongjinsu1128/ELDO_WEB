@@ -20,6 +20,7 @@ const TERRAIN_LABELS: Record<TerrainType, string> = {
   snowfield: "설원", tundra: "빙원", snow_mountain: "만년설 산맥",
   desert: "사막", desert_mountain: "사암 산맥", volcanic: "화산지대",
   jungle: "열대림", coast: "해안", ocean: "바다", shallow_water: "연안 해역",
+  rocky_shore: "암석 해안", river: "강",
 };
 const FACTION_COLORS = [0xd85d52, 0x5b8bd9, 0xd4a84e, 0x9a72c7, 0x4ca69a, 0xc477a0, 0x8caa58];
 
