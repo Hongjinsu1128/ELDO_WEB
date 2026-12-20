@@ -65,7 +65,7 @@ function reduce(
       case "PromoteToGrandLord":
         return { state: performGrandLordPromotion(state, command.factionId) };
       case "EstablishVassalage":
-        return { state: establishVassalage(state, command.overlordFactionId, command.vassalFactionId) };
+        return { state: establishVassalage(state, command.overlordFactionId, command.vassalFactionId, command.warPressure ?? 0) };
       case "RequestJointAttack":
         return { state: requestJointAttack(state, command.overlordFactionId, command.targetTerritoryId) };
       case "SetVassalTributePolicy":
