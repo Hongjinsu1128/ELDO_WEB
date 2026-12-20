@@ -20,7 +20,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install project dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Install Playwright and Chromium
         run: |
           npm install --no-save --package-lock=false playwright
