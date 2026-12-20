@@ -20,6 +20,6 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Verify World Chronicle capture, persistence and migration
         run: node scripts/phase8-chronicle.mjs
