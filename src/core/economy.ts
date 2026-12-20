@@ -112,6 +112,57 @@ function getFactionRates(faction: FactionGameState, marches: readonly MarchState
   return rates;
 }
 
+/** D2 market exchange terms copied from the approved Unity balance reference. */
+export const MARKET_EXCHANGE_RULES = {
+  goldPerLot: 10,
+  woodPerLot: 15,
+  stonePerLot: 12,
+  ironPerLot: 8,
+  foodPerLot: 30,
+  lotsPerMarketLevel: 5,
+} as const;
+
+export type MarketResource = "wood" | "stone" | "iron" | "food";
+
+/** Executes one deterministic exchange against the faction treasury. */
+export function exchangeMarketResources(
+  state: GameState,
+  factionId: string,
+  resource: MarketResource,
+  lots: number,
+): GameState {
+  if (!Number.isSafeInteger(lots) || lots <= 0) {
+    throw new Error("Market lots must be a positive safe integer.");
+  }
+  const faction = state.factions.find((item) => item.id === factionId);
+  if (!faction) throw new Error(`Unknown faction: ${factionId}.`);
+  const marketLevel = faction.buildings?.trading_post ?? 0;
+  if (marketLevel < 1) throw new Error("A completed market is required for exchange.");
+  if (lots > marketLevel * MARKET_EXCHANGE_RULES.lotsPerMarketLevel) {
+    throw new Error("Requested lots exceed the market level limit.");
+  }
+  const goldCost = lots * MARKET_EXCHANGE_RULES.goldPerLot;
+  const received = lots * MARKET_EXCHANGE_RULES[`${resource}PerLot`];
+  if (!Number.isSafeInteger(goldCost) || !Number.isSafeInteger(received)) {
+    throw new Error("Market exchange amount is outside the safe integer range.");
+  }
+  if (faction.resources.gold < goldCost) throw new Error("Insufficient gold for market exchange.");
+  if (faction.resources[resource] > Number.MAX_SAFE_INTEGER - received) {
+    throw new Error("Market exchange would exceed the safe resource limit.");
+  }
+  return {
+    ...state,
+    factions: state.factions.map((item) => item.id !== factionId ? item : ({
+      ...item,
+      resources: {
+        ...item.resources,
+        gold: item.resources.gold - goldCost,
+        [resource]: item.resources[resource] + received,
+      },
+    })),
+  };
+}
+
 /** Calculates hourly net production/upkeep without mutating the supplied state. */
 export function calculateEconomyRates(state: GameState): FactionEconomyRates {
   const rates: FactionEconomyRates = {};
