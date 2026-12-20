@@ -20,7 +20,7 @@ function NewGameScreen({ onStart, onContinue }: { onStart: () => void; onContinu
   return (
     <main className="landing-screen">
       <header className="landing-brand">
-        <img src={`${import.meta.env.BASE_URL}assets/eldoria/brand-crest.svg`} alt="" />
+        <img src={`${import.meta.env.BASE_URL}assets/eldoria/faction-crest.png`} alt="" />
         <span><strong>ELDORIA</strong><small>THE AGE OF KINGDOMS</small></span>
       </header>
       <section className="landing-copy">
