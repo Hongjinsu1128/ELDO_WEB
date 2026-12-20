@@ -48,7 +48,7 @@ export function TopBar() {
   return (
     <header className="hud-top">
       <div className="hud-brand">
-        <span className="hud-brand-crest"><img src={`${import.meta.env.BASE_URL}assets/eldoria/brand-crest.svg`} alt="" /></span>
+        <span className="hud-brand-crest"><img src={`${import.meta.env.BASE_URL}assets/eldoria/faction-crest.png`} alt="" /></span>
         <span className="hud-brand-copy"><strong>ELDORIA</strong><small>{player?.name ?? "세력 없음"}</small></span>
       </div>
       <div className="hud-resource-bar" role="group" aria-label="보유 자원">
