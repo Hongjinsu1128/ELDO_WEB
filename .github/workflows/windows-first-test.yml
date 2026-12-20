@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - feat/windows-first-test-build
+  pull_request:
+    branches:
+      - fix/restore-eldoria-runtime-assets
   workflow_dispatch:
 
 permissions:
