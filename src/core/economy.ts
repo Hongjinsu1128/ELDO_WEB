@@ -22,7 +22,6 @@ export const RESOURCE_PRODUCTION_PER_LEVEL: Readonly<Partial<Record<BuildingType
   quarry: 8,
   iron_mine: 5,
   farm: 12,
-  trading_post: 4,
 };
 
 export const UNIT_UPKEEP_PER_HOUR: Readonly<Record<UnitType, { food: number; gold: number }>> = {
