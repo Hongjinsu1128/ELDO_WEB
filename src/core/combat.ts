@@ -18,8 +18,9 @@ export interface UnitCombatStats {
 export const UNIT_COMBAT_STATS: Readonly<Record<UnitType, UnitCombatStats>> = {
   spearman: { attack: 8, defense: 20, carryCapacity: 20 },
   archer: { attack: 18, defense: 8, carryCapacity: 15 },
-  heavy_cavalry: { attack: 30, defense: 15, carryCapacity: 40 },
-  siege_engine: { attack: 25, defense: 3, carryCapacity: 0 },
+  cavalry: { attack: 30, defense: 15, carryCapacity: 40 },
+  ram: { attack: 25, defense: 3, carryCapacity: 0 },
+  catapult: { attack: 30, defense: 2, carryCapacity: 0 },
 };
 
 /** Provisional stats shared by every house special unit until per-house units are specified. */
@@ -185,7 +186,7 @@ function effectiveWallBonus(
   }
   const siegeReduction = Math.min(
     1,
-    (attackerUnits.siege_engine ?? 0) * SIEGE_WALL_REDUCTION_PER_ENGINE
+    (attackerUnits.ram ?? 0) * SIEGE_WALL_REDUCTION_PER_ENGINE
       * (1 + relicBonus(attackerFaction, "siege_damage")),
   );
   return wallLevel * WALL_DEFENSE_BONUS_PER_LEVEL * (1 - siegeReduction);
