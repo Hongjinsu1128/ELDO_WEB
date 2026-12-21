@@ -6,6 +6,32 @@ try {
   const data = await server.ssrLoadModule("/src/core/balance/familyUnits.ts");
   const { ALL_FAMILY_SPECIAL_UNITS, FAMILY_UNIT_BASE_STATS, getFamilyRegionModifiers,
     validateFamilySpecialUnits } = data;
+  const { BASE_UNIT_ARCHETYPES } = await server.ssrLoadModule("/src/core/balance/unitArchetypes.ts");
+  const { COMBAT_PARAMETER_MANIFEST } = await server.ssrLoadModule("/src/core/combatV2/parameters.ts");
+  const { UNIT_QUEUE_RULES } = await server.ssrLoadModule("/src/core/queues.ts");
+  const { UNIT_MOVEMENT_SPEED } = await server.ssrLoadModule("/src/core/march.ts");
+  const { UNIT_DEFINITIONS } = await server.ssrLoadModule("/src/core/constants.ts");
+
+  // Every base-unit consumer must adapt one canonical archetype. This prevents
+  // recruitment, travel, family baselines and combat from silently drifting.
+  for (const [unitId, archetype] of Object.entries(BASE_UNIT_ARCHETYPES)) {
+    assert.deepEqual(FAMILY_UNIT_BASE_STATS[unitId], archetype.stats,
+      `family baseline must match the canonical ${unitId} archetype`);
+    assert.deepEqual(COMBAT_PARAMETER_MANIFEST.units[unitId], {
+      atk: String(archetype.stats.attack), defInf: String(archetype.stats.infantryDefense),
+      defCav: String(archetype.stats.cavalryDefense), spd: String(archetype.stats.speed),
+      carry: String(archetype.stats.carry), food: String(archetype.stats.foodUpkeep),
+    }, `Combat V2 must use canonical ${unitId} combat stats`);
+    assert.deepEqual(UNIT_QUEUE_RULES[unitId], {
+      cost: archetype.cost, durationSeconds: archetype.trainingDurationSeconds,
+    }, `recruitment must use canonical ${unitId} cost and training duration`);
+    assert.equal(UNIT_MOVEMENT_SPEED[unitId], archetype.movementSpeed,
+      `marching must use canonical ${unitId} movement speed`);
+    assert.equal(UNIT_DEFINITIONS[unitId].role, archetype.role,
+      `unit catalogue must use canonical ${unitId} role`);
+    assert.deepEqual(UNIT_DEFINITIONS[unitId].counters, [...archetype.counters],
+      `unit catalogue must use canonical ${unitId} counters`);
+  }
   const classIds = ["spearman", "archer", "cavalry", "ram", "catapult"];
   const counters = {
     spearman: { spearman:1, archer:1, cavalry:1.35, ram:1, catapult:1 },
