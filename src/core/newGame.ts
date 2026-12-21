@@ -78,7 +78,7 @@ export function createInitialState(options: NewGameOptions): GameState {
         : tile.terrain === "snowfield" || tile.terrain === "tundra"
           ? "snow"
           : "plains";
-    const localBuildings = {};
+    const localBuildings: Partial<Record<import("./types").BuildingType, number>> = {};
     return {
       ...territory,
       economyState: {
