@@ -33,8 +33,9 @@ export interface DispatchMarchOptions {
 export const UNIT_MOVEMENT_SPEED: Readonly<Record<UnitType, number>> = {
   spearman: 4,
   archer: 4,
-  heavy_cavalry: 6,
-  siege_engine: 2,
+  cavalry: 14,
+  ram: 4,
+  catapult: 3,
 };
 
 const VALID_SPEEDS = [1, 5, 20] as const;
