@@ -47,3 +47,8 @@ export {
 export type { CombatReplayRecord, CombatReportViewModel } from "./combatV2/consumers";
 
 export { dispatchResourceTransport, tickResourceTransports, RESOURCE_TRANSPORT_RULES } from "./resourceTransport";
+
+export { FAMILY_SPECIAL_UNITS, IMPERIAL_SPECIAL_UNITS, ALL_FAMILY_SPECIAL_UNITS, FAMILY_UNIT_BASE_STATS, validateFamilySpecialUnits, getFamilySpecialUnit, getFamilyRegionModifiers, getFamilyUnitModifierProduct } from "./balance/familyUnits";
+export type { FamilyUnitBaseClass, FamilyRegion, FamilyUnitStats, FamilyUnitSpecialRule, FamilySpecialUnitDefinition } from "./balance/familyUnits";
+export { AI_TEMPERAMENT_ENABLED, AI_TEMPERAMENT_RULES, getAiTemperament, getAiTemperaments, getAiTemperamentHooks, getTemperamentRoll } from "./aiTemperament";
+export type { TemperamentValue, AiTemperament, AiTemperamentRegion, AiFactionSeed, AiTemperamentHooks } from "./aiTemperament";
