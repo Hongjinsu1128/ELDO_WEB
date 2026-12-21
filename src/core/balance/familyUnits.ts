@@ -5,7 +5,6 @@ export type FamilyRegion = "north"|"south"|"west"|"east"|"northwest"|"northeast"
 export interface FamilyUnitStats { attack:number; infantryDefense:number; cavalryDefense:number; speed:number; carry:number; foodUpkeep:number }
 export type FamilyUnitSpecialRule =
  | {code:"S1";kind:"terrain_modifier";terrain:"plains"|"highland"|"forest"|"snow";stat:"attack"|"defense";multiplier:number}
- | {code:"S2";kind:"remove_cavalry_counter"}
  | {code:"S3";kind:"raid_loss_multiplier";multiplier:number}
  | {code:"S4";kind:"raid_carry_multiplier";multiplier:number}
  | {code:"S5";kind:"gold_upkeep_per_hour";amount:number}
@@ -37,7 +36,7 @@ export const FAMILY_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[
  F(4,"벨몬트","성채 수호 기사단","west","spearman","성채 방어",s(35,55,75,5,30,2),1.4,{code:"S9",kind:"wall_defense_per_level",from:.04,to:.08}),
  F(5,"하트포드","평원 질풍 기마궁수","west","archer","기동 사격",s(62,25,18,11,45,2),1.3,S1("plains","attack"),true),
  F(6,"스투르손","빙벽 철갑 방패병","north","spearman","최후방 방어병",s(25,60,80,5,20,2),1.4,S1("snow","defense")),
- F(7,"그림손","설원 광전 도끼병","north","spearman","보병 돌격",s(49,27,42,6,50,2),1.3,{code:"S2",kind:"remove_cavalry_counter"}),
+ F(7,"그림손","설원 광전 도끼병","north","spearman","보병 돌격",s(49,27,42,6,50,2),1.3,null),
  F(8,"울프하임","서리늑대 척후 기수","north","cavalry","정찰·급습",s(57,15,30,18,40,2),1,{code:"S7",kind:"ignore_terrain_movement_penalty",terrain:"snow"},true),
  F(9,"바스케스","황금수로 용병검객","south","spearman","용병 중보병",s(49,40,42,7,35,1),1.3,{code:"S5",kind:"gold_upkeep_per_hour",amount:.2}),
  F(10,"모랄레스","독안개 밀림 사수","south","archer","숲 매복",s(68,25,12,6,20,1),1.3,S1("forest","attack")),
@@ -129,7 +128,7 @@ export function validateFamilySpecialUnits(units:readonly FamilySpecialUnitDefin
   const weakness=(["attack","infantryDefense","cavalryDefense","speed","carry"] as const).some(k=>base[k]>0&&u.stats[k]<=base[k]*.85)
    ||u.stats.foodUpkeep>=base.foodUpkeep+1||u.costMultiplier>minCost+1e-9;
   if(!weakness)errors.push(`${u.unitId}: at least one measurable weakness is required.`);
-  if(u.specialRule&& !["S1","S2","S3","S4","S5","S6","S7","S8","S9"].includes(u.specialRule.code))errors.push(`${u.unitId}: special rule is outside the catalogue.`);
+  if(u.specialRule&& !["S1","S3","S4","S5","S6","S7","S8","S9"].includes(u.specialRule.code))errors.push(`${u.unitId}: special rule is outside the catalogue.`);
   if(getFamilyUnitModifierProduct(u)>1.25+1e-9)errors.push(`${u.unitId}: combined regional/special modifier exceeds the 1.25 cap.`);
  }
  return errors;
