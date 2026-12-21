@@ -304,8 +304,10 @@ function isSettlementEconomy(value: unknown): value is SettlementEconomyState {
     || !isBuildingQueue(value.buildingQueue)
     || !isUnitQueue(value.unitQueue)
     || value.buildingQueue.length > 1) return false;
-  return (Object.keys(value.resources) as Array<keyof ResourceAmounts>).every((key) =>
-    value.resources[key] <= value.storageCapacity[key]);
+  const resources = value.resources as ResourceAmounts;
+  const capacity = value.storageCapacity as ResourceAmounts;
+  return (Object.keys(resources) as Array<keyof ResourceAmounts>).every((key) =>
+    resources[key] <= capacity[key]);
 }
 
 function isTerritory(value: unknown): value is TerritoryState {
