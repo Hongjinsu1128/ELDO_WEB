@@ -1,7 +1,7 @@
 import { RESOURCE_TYPES, type ResourceType } from "../types";
 import type { GameState, TerritoryState } from "../storage";
 import { COMBAT_UNIT_IDS } from "./parameters";
-import { getHouseSpecialUnitDefinition, getSpecialUnitCombatProfile } from "../specialUnits";
+import { getSpecialUnitCombatProfile, getSpecialUnitCombatStats } from "../specialUnits";
 import { decimalToQ } from "./fixedPoint";
 import type {
   CanonicalBuildingId, TerritoryCombatState, UnitStack,
@@ -80,7 +80,7 @@ export function createCombatWorldFromGameState(state: GameState): CombatWorldSta
           ownerFactionId: stackOwnerId,
           unitId,
           sourceUnitId,
-          ...(getHouseSpecialUnitDefinition(sourceUnitId) ? { combatStats: getHouseSpecialUnitDefinition(sourceUnitId)!.stats } : {}),
+          ...(getSpecialUnitCombatStats(sourceUnitId) ? { combatStats: getSpecialUnitCombatStats(sourceUnitId)! } : {}),
           quantity: quantity ?? 0,
           sourceTerritoryId: territory.id,
           currentLocation: { ...territory.position },
