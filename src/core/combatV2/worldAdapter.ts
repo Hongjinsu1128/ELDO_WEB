@@ -55,7 +55,7 @@ export function createCombatWorldFromGameState(state: GameState): CombatWorldSta
   for (const territory of state.territories) {
     const local = localStateFor(territory);
     const localGarrison: UnitStack[] = [];
-    const stackOwnerId = territory.ownerFactionId ?? (territory.kind === "village" ? `neutral:${territory.id}` : null);
+    const stackOwnerId = territory.ownerFactionId ?? (territory.kind === "village" || territory.kind === "ruin" ? `neutral:${territory.id}` : null);
     if (stackOwnerId !== null && stackOwnerId.startsWith("neutral:")) {
       factions[stackOwnerId] = {
         factionId: stackOwnerId,
