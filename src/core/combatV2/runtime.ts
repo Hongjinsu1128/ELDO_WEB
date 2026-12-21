@@ -58,7 +58,9 @@ export function resolveMarchCombatV2(
   if (!march) throw new Error(`Unknown arriving march: ${marchId}`);
   const target = state.territories.find((item) => item.id === targetTerritoryId);
   if (!target) throw new Error(`Unknown combat target: ${targetTerritoryId}`);
-  if (target.kind === "ruin") throw new Error("Ancient ruin guardian conversion is not yet supported by the canonical five-unit Combat V2 roster.");
+  if (target.kind === "ruin" && target.ownerFactionId === null) {
+    throw new Error("Unclaimed ancient ruin guardian conversion is not yet supported by the canonical five-unit Combat V2 roster.");
+  }
   if (target.ownerFactionId === march.factionId) throw new Error("A march cannot attack its own settlement.");
   const attackerFaction = state.factions.find((item) => item.id === march.factionId);
   if (!attackerFaction) throw new Error(`Unknown attacking faction: ${march.factionId}`);
