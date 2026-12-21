@@ -69,6 +69,12 @@ export function chooseAICombatOrder(
   const attackCount = Object.values(committedUnits).reduce((sum, count) => sum + (count ?? 0), 0);
   const defenseCount = Object.values(target.combatState?.localGarrison ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
   const ratio = defenseCount === 0 ? Number.POSITIVE_INFINITY : attackCount / defenseCount;
+  const previous = [...(state.aiCombatAssessments ?? [])]
+    .filter((assessment) => assessment.factionId === factionId
+      && assessment.targetTerritoryId === targetTerritoryId)
+    .sort((a, b) => b.resolvedAtSeconds - a.resolvedAtSeconds || b.battleId.localeCompare(a.battleId))[0];
+  // A verified previous defeat with worse own losses makes the AI switch to a low-commitment raid.
+  if (previous && !previous.won && previous.ownLosses > previous.opposingLosses) return "raid";
   if (ratio < 0.65) return "raid";
   if (ratio < 1.15) return "skirmish";
   return "assault";
@@ -475,8 +481,15 @@ function dispatchAutonomousExpansion(
     && territory.ownerFactionId !== factionId
     && territory.ownerFactionId !== overlordId);
   const candidates = neutralTargets.length > 0 ? neutralTargets : hostileTargets;
-  const target = [...candidates].sort((a, b) => distance(a) - distance(b)
-    || a.id.localeCompare(b.id))[0];
+  const retryPenalty = (territoryId: string): number => {
+    const previous = [...(state.aiCombatAssessments ?? [])]
+      .filter((assessment) => assessment.factionId === factionId && assessment.targetTerritoryId === territoryId)
+      .sort((a, b) => b.resolvedAtSeconds - a.resolvedAtSeconds || b.battleId.localeCompare(a.battleId))[0];
+    if (!previous) return 0;
+    return previous.won ? 0 : 1000 + previous.ownLosses - previous.opposingLosses;
+  };
+  const target = [...candidates].sort((a, b) =>
+    retryPenalty(a.id) - retryPenalty(b.id) || distance(a) - distance(b) || a.id.localeCompare(b.id))[0];
   if (!target) return state;
 
   const units: Record<string, number> = {};
