@@ -261,7 +261,13 @@ function calculateDefensePower(
   const supportDefenseQ = sum(supportStacks.map(stackDefense));
   const localArcherDefenseQ = sum(localStacks.filter((stack) => stack.unitId === "archer").map(stackDefense));
   const archerBonusQ = mulQ(localArcherDefenseQ, parameterQ(manifest, "garrisonArcherDefense") - Q);
-  const wallBonusQ = mulQ(localDefenseQ, BigInt(wallLevel) * parameterQ(manifest, "wallDefensePerLevel"));
+  const stonehelmRule = localStacks
+    .map((stack) => getFamilySpecialUnit(stack.sourceUnitId ?? stack.unitId)?.specialRule)
+    .find((rule) => rule?.code === "S9" && rule.kind === "wall_defense_per_level");
+  const wallDefensePerLevelQ = stonehelmRule?.code === "S9" && stonehelmRule.kind === "wall_defense_per_level"
+    ? decimalToQ(String(stonehelmRule.to))
+    : parameterQ(manifest, "wallDefensePerLevel");
+  const wallBonusQ = mulQ(localDefenseQ, BigInt(wallLevel) * wallDefensePerLevelQ);
   return mulQ(localDefenseQ + supportDefenseQ + archerBonusQ + wallBonusQ,
     decimalToQ(manifest.terrain[terrain].defense));
 }
