@@ -233,6 +233,18 @@ export function calculateEconomyRates(state: GameState): FactionEconomyRates {
     if (!total) continue;
     for (const resource of RESOURCE_TYPES) total[resource] += local[resource];
   }
+  // Older in-memory fixtures without local settlement records retain their legacy calculation.
+  for (const faction of state.factions) {
+    const hasLocalSettlement = state.territories.some((territory) =>
+      territory.ownerFactionId === faction.id && territory.economyState !== undefined);
+    if (!hasLocalSettlement) {
+      rates[faction.id] = getFactionRates(
+        faction,
+        state.marches.filter((march) => march.factionId === faction.id),
+        state.territories,
+      );
+    }
+  }
   return rates;
 }
 
