@@ -19,7 +19,7 @@ export type BuildingType =
   | "wall"
   | "legacy_hall";
 
-export type UnitType = "spearman" | "archer" | "heavy_cavalry" | "siege_engine";
+export type UnitType = "spearman" | "archer" | "cavalry" | "ram" | "catapult";
 
 export interface ResourceDefinition {
   id: ResourceType;
