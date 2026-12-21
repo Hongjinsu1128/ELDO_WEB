@@ -131,8 +131,6 @@ export function dispatchResourceTransport(
     ...state,
     territories,
     resourceTransports: [...(state.resourceTransports ?? []), transport],
-    factions: state.factions.map((item) => item.id === factionId && origin.kind === "capital"
-      ? { ...item, resources: { ...originResources } } : item),
   };
 }
 
@@ -181,18 +179,5 @@ export function tickResourceTransports(state: GameState, dtSeconds: number): Gam
     }
   }
 
-  const capitalByFaction = new Map(territories
-    .filter((territory) => territory.kind === "capital" && territory.ownerFactionId)
-    .map((territory) => [territory.ownerFactionId!, territory]));
-  return {
-    ...state,
-    territories,
-    resourceTransports: remaining,
-    factions: state.factions.map((faction) => {
-      const capital = capitalByFaction.get(faction.id);
-      return capital?.economyState
-        ? { ...faction, resources: { ...capital.economyState.resources } }
-        : faction;
-    }),
-  };
+  return { ...state, territories, resourceTransports: remaining };
 }
