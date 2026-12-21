@@ -144,6 +144,14 @@ export function getSpecialUnitMovementSpeed(unitId: string): number | null {
   return getHouseSpecialUnitDefinition(unitId) ? Number(getHouseSpecialUnitDefinition(unitId)!.stats.spd) : null;
 }
 
+/** S7: only the named special unit ignores the configured snow movement penalty. */
+export function ignoresTerrainMovementPenalty(unitId: string, terrain: "snow"): boolean {
+  const rule = FAMILY_SPECIAL_UNITS.find((unit) => unit.unitId === unitId)?.specialRule;
+  return rule?.code === "S7"
+    && rule.kind === "ignore_terrain_movement_penalty"
+    && rule.terrain === terrain;
+}
+
 export function getSpecialUnitFoodUpkeep(unitId: string): number | null {
   return getHouseSpecialUnitDefinition(unitId) ? Number(getHouseSpecialUnitDefinition(unitId)!.stats.food) : null;
 }
