@@ -3,6 +3,7 @@ import type { FactionGameState, GameState, MarchState } from "./storage";
 import { findMarchPath } from "./pathfinding";
 import { getSpecialUnitMovementSpeed, ignoresTerrainMovementPenalty } from "./specialUnits";
 import { COMBAT_PARAMETER_MANIFEST } from "./combatV2/parameters";
+import { BASE_UNIT_ARCHETYPES } from "./balance/unitArchetypes";
 
 export type MarchSpeed = 1 | 5 | 20;
 export type MarchArrivalKind = "destination_reached" | "returned_home";
@@ -34,13 +35,9 @@ export interface DispatchMarchOptions {
  * Provisional base movement speeds in map tiles per game hour.
  * Centralized here because final numerical balance is not specified yet.
  */
-export const UNIT_MOVEMENT_SPEED: Readonly<Record<UnitType, number>> = {
-  spearman: 6,
-  archer: 6,
-  cavalry: 14,
-  ram: 4,
-  catapult: 3,
-};
+export const UNIT_MOVEMENT_SPEED: Readonly<Record<UnitType, number>> = Object.fromEntries(
+  Object.entries(BASE_UNIT_ARCHETYPES).map(([unitId, unit]) => [unitId, unit.movementSpeed]),
+) as Record<UnitType, number>;
 
 const VALID_SPEEDS = [1, 5, 20] as const;
 const RESOURCE_KEYS: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
