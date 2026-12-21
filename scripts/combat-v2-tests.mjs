@@ -91,7 +91,7 @@ try {
 
   // Settlement-local persisted state maps to a stable V2 world without inventing non-capital data.
   const adapterFixture = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     worldSeed: "adapter-fixture",
     worldWidth: 2,
     worldHeight: 1,
@@ -102,11 +102,8 @@ try {
     elapsedSeconds: 0,
     factions: [{
       id: "player", name: "Player",
-      resources: { wood: 100, stone: 100, iron: 100, food: 100, gold: 100 },
-      queues: { buildings: [{ id: "build-wall", buildingType: "wall", targetLevel: 1, remainingSeconds: 1 }],
-        units: [{ id: "train-archers", unitType: "archer", quantity: 2, remainingSeconds: 1 }] },
       legacyProgress: { houseLegacyLevels: {}, imperialLegacyIds: [] },
-      relicEffects: [], units: { spearman: 5 }, buildings: { barracks: 1 },
+      relicEffects: [],
     }],
     marches: [],
     territories: [
