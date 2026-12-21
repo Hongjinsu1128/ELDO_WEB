@@ -1,4 +1,5 @@
 import { FAMILY_SPECIAL_UNITS } from "./balance/familyUnits.js";
+import { BASE_UNIT_ARCHETYPES } from "./balance/unitArchetypes.js";
 import type {
   BuildingDefinition,
   BuildingType,
@@ -31,13 +32,15 @@ export const BUILDING_DEFINITIONS: Record<BuildingType, BuildingDefinition> = {
   legacy_hall: { id: "legacy_hall", name: "유산 전당", category: "legacy" },
 };
 
-export const UNIT_DEFINITIONS: Record<UnitType, UnitDefinition> = {
-  spearman: { id: "spearman", name: "창병", role: "infantry", counters: ["cavalry"] },
-  archer: { id: "archer", name: "궁수", role: "ranged", counters: ["ram"] },
-  cavalry: { id: "cavalry", name: "기병", role: "cavalry", counters: ["archer", "ram", "catapult"] },
-  ram: { id: "ram", name: "공성추", role: "siege" },
-  catapult: { id: "catapult", name: "투석기", role: "siege" },
+const UNIT_DISPLAY_NAMES: Readonly<Record<UnitType, string>> = {
+  spearman: "창병", archer: "궁수", cavalry: "기병", ram: "공성추", catapult: "투석기",
 };
+export const UNIT_DEFINITIONS: Record<UnitType, UnitDefinition> = Object.fromEntries(
+  Object.entries(BASE_UNIT_ARCHETYPES).map(([unitId, unit]) => [unitId, {
+    id: unit.id, name: UNIT_DISPLAY_NAMES[unit.id], role: unit.role,
+    counters: [...unit.counters], movementSpeed: unit.movementSpeed,
+  }]),
+) as Record<UnitType, UnitDefinition>;
 
 /**
  * The setting establishes 18 houses but does not yet name them or assign each
