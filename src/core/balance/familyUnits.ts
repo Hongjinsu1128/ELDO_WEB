@@ -51,8 +51,8 @@ export const FAMILY_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[
  F(18,"크로우웰","변방 그림자 추적자","southeast","archer","습격",s(65,20,15,10,35,1),1.3,{code:"S3",kind:"raid_loss_multiplier",multiplier:.8},true),
 ];
 export const IMPERIAL_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[
- {unitId:"imperial_aurelium_heavy_cavalry",familyId:"imperial_legacy_aurelium",familyName:"제국 유산",unitName:"아우렐리움 중장기갑병",region:"north",baseClass:"cavalry",role:"순수 정예 기병",stats:s(104,55,80,10,60,4),budgetLimit:1.35,costMultiplier:2.5,trainingTimeMultiplier:2.5,specialRule:null},
- {unitId:"imperial_ancient_repeating_ballista",familyId:"imperial_legacy_ballista",familyName:"제국 유산",unitName:"고대 연발 노포대",region:"east",baseClass:"archer",role:"공성 병기 저지 전용",stats:s(85,30,20,4,0,3),budgetLimit:1.35,costMultiplier:2.2,trainingTimeMultiplier:2.2,specialRule:{code:"SIEGE_COUNTER",kind:"counter_multiplier",targets:["ram","catapult"],multiplier:1.6}},
+ {unitId:"imperial_aurelium_heavy_cavalry",familyId:"imperial_legacy_aurelium",familyName:"제국 유산",unitName:"아우렐리움 중장기갑병",region:"north",baseClass:"cavalry",role:"순수 정예 기병",stats:s(126,28,63,10,60,4),budgetLimit:1.35,costMultiplier:2.5,trainingTimeMultiplier:2.5,specialRule:null},
+ {unitId:"imperial_ancient_repeating_ballista",familyId:"imperial_legacy_ballista",familyName:"제국 유산",unitName:"고대 연발 노포대",region:"east",baseClass:"archer",role:"공성 병기 저지 전용",stats:s(84,30,20,4,0,3),budgetLimit:1.35,costMultiplier:2.2,trainingTimeMultiplier:2.2,specialRule:{code:"SIEGE_COUNTER",kind:"counter_multiplier",targets:["ram","catapult"],multiplier:1.6}},
 ];
 export const ALL_FAMILY_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[...FAMILY_SPECIAL_UNITS,...IMPERIAL_SPECIAL_UNITS];
 export function getFamilySpecialUnit(unitId:string):FamilySpecialUnitDefinition|undefined{return ALL_FAMILY_SPECIAL_UNITS.find(unit=>unit.unitId===unitId);}
