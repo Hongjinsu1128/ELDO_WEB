@@ -56,6 +56,24 @@ export const VASSAL_ACCEPTANCE_RULES = {
 
 const RESOURCE_KEYS: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
 
+/** Deterministic AI order selection from local force ratio and target ownership. */
+export function chooseAICombatOrder(
+  state: GameState,
+  factionId: string,
+  targetTerritoryId: string,
+  committedUnits: Readonly<Record<string, number>>,
+): "raid" | "skirmish" | "assault" {
+  const target = state. territories.find((territory) => territory.id === targetTerritoryId);
+  if (!target || target.ownerFactionId === null) return "assault";
+  if (target.ownerFactionId === factionId) throw new Error("AI cannot select a combat order against its own settlement.");
+  const attackCount = Object.values(committedUnits).reduce((sum, count) => sum + (count ?? 0), 0);
+  const defenseCount = Object.values(target.combatState?.localGarrison ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
+  const ratio = defenseCount === 0 ? Number.POSITIVE_INFINITY : attackCount / defenseCount;
+  if (ratio < 0.65) return "raid";
+  if (ratio < 1.15) return "skirmish";
+  return "assault";
+}
+
 export type RulerRank = "lord" | "grand_lord" | "king";
 export const RANK_GOVERNANCE_RULES = {
   maxDirectVassals: { lord: 0, grand_lord: 3, king: 8 },
@@ -472,6 +490,7 @@ function dispatchAutonomousExpansion(
       factionId,
       targetTerritoryId: target.id,
       units,
+      combatOrder: chooseAICombatOrder(state, factionId, target.id, units),
     });
   } catch {
     return state;
@@ -521,6 +540,7 @@ export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTi
               factionId: vassal.id,
               targetTerritoryId: capital.id,
               units,
+              combatOrder: chooseAICombatOrder(next, vassal.id, capital.id, units),
             }); }
             catch { marchId = undefined; }
           }
