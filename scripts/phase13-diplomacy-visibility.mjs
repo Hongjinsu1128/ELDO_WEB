@@ -145,9 +145,11 @@ try {
   const capitalId = initial.territories.find((territory) =>
     territory.ownerFactionId === overlord.id && territory.kind === "capital")?.id;
   assert.ok(capitalId, "fixture requires a capital");
+  const capitalBefore = initial.territories.find((territory) => territory.id === capitalId);
   const capitalBuild = enqueueBuilding(initial, overlord.id, "lumber_mill", "capital-build-test", capitalId);
-  assert.equal(capitalBuild.factions.find((faction) => faction.id === overlord.id)?.queues.buildings[0]?.remainingSeconds,
-    60, "capital construction command must resolve against the capital");
+  assert.equal(capitalBuild.territories.find((territory) => territory.id === capitalId)
+    .economyState.buildingQueue[0]?.remainingSeconds,
+    60, "capital construction command must resolve against the capital-local queue");
 
   // D6: schema-v3 faction data is projected to the capital only. Other
   // settlements must not receive invented buildings, queues, or local stock.
@@ -172,7 +174,7 @@ try {
   const capitalAfterNonCapitalBuild = nonCapitalBuild.territories.find((territory) =>
     territory.ownerFactionId === overlord.id && territory.kind === "capital");
   assert.equal(capitalAfterNonCapitalBuild.economyState.resources.wood,
-    overlordCapital.economyState.resources.wood,
+    capitalBefore.economyState.resources.wood,
     "non-capital construction must not debit the capital settlement stockpile");
   const projectionState = {
     ...initial,
