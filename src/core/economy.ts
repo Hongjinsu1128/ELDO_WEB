@@ -141,57 +141,101 @@ export const MARKET_EXCHANGE_RULES = {
 
 export type MarketResource = "wood" | "stone" | "iron" | "food";
 
-/** Executes one deterministic exchange against the faction treasury. */
+/** Executes an exchange using only the selected settlement's stockpile and market. */
 export function exchangeMarketResources(
   state: GameState,
   factionId: string,
   resource: MarketResource,
   lots: number,
+  settlementId?: string,
 ): GameState {
-  if (!Number.isSafeInteger(lots) || lots <= 0) {
-    throw new Error("Market lots must be a positive safe integer.");
-  }
+  if (!Number.isSafeInteger(lots) || lots <= 0) throw new Error("Market lots must be a positive safe integer.");
   const faction = state.factions.find((item) => item.id === factionId);
   if (!faction) throw new Error(`Unknown faction: ${factionId}.`);
-  const marketLevel = faction.buildings?.trading_post ?? 0;
-  if (marketLevel < 1) throw new Error("A completed market is required for exchange.");
-  if (lots > marketLevel * MARKET_EXCHANGE_RULES.lotsPerMarketLevel) {
-    throw new Error("Requested lots exceed the market level limit.");
-  }
+  const settlement = settlementId === undefined
+    ? state.territories.find((territory) => territory.ownerFactionId === factionId && territory.kind === "capital")
+    : state.territories.find((territory) => territory.id === settlementId);
+  if (!settlement || settlement.ownerFactionId !== factionId) throw new Error("Market settlement is not owned by this faction.");
+  if (!settlement.economyState || !settlement.combatState) throw new Error("Settlement-local economy is not initialized.");
+  const local = settlement.economyState;
+  const marketLevel = settlement.combatState.localBuildings.trading_post ?? 0;
+  if (marketLevel < 1) throw new Error("A completed market is required in this settlement.");
+  if (lots > marketLevel * MARKET_EXCHANGE_RULES.lotsPerMarketLevel) throw new Error("Requested lots exceed the market level limit.");
   const goldCost = lots * MARKET_EXCHANGE_RULES.goldPerLot;
   const received = lots * MARKET_EXCHANGE_RULES[`${resource}PerLot`];
-  if (!Number.isSafeInteger(goldCost) || !Number.isSafeInteger(received)) {
-    throw new Error("Market exchange amount is outside the safe integer range.");
-  }
-  if (faction.resources.gold < goldCost) throw new Error("Insufficient gold for market exchange.");
-  if (faction.resources[resource] > Number.MAX_SAFE_INTEGER - received) {
-    throw new Error("Market exchange would exceed the safe resource limit.");
-  }
+  if (!Number.isSafeInteger(goldCost) || !Number.isSafeInteger(received)) throw new Error("Market exchange amount is outside the safe integer range.");
+  if (local.resources.gold < goldCost) throw new Error("Insufficient settlement gold for market exchange.");
+  if (local.resources[resource] + received > local.storageCapacity[resource]) throw new Error("Market exchange would exceed this settlement's storage capacity.");
+  const resources = { ...local.resources, gold: local.resources.gold - goldCost, [resource]: local.resources[resource] + received };
+  const territories = state.territories.map((territory) => territory.id === settlement.id
+    ? { ...territory, economyState: { ...local, resources } } : territory);
   return {
     ...state,
-    factions: state.factions.map((item) => item.id !== factionId ? item : ({
-      ...item,
-      resources: {
-        ...item.resources,
-        gold: item.resources.gold - goldCost,
-        [resource]: item.resources[resource] + received,
-      },
-    })),
+    territories,
+    factions: state.factions.map((item) => item.id === factionId && settlement.kind === "capital"
+      ? { ...item, resources } : item),
   };
 }
 
-/** Calculates hourly net production/upkeep without mutating the supplied state. */
-export function calculateEconomyRates(state: GameState): FactionEconomyRates {
-  const rates: FactionEconomyRates = {};
-  for (const faction of state.factions) {
-    rates[faction.id] = getFactionRates(
-      faction,
-      state.marches.filter((march) => march.factionId === faction.id),
-      state.territories,
-    );
+
+const GOLD_INCOME_RULES = {
+  populationPerGoldPerHour: 100,
+  lordCastleGoldPerLevelPerHour: 5,
+} as const;
+
+/** Local rates are derived independently for every owned settlement. */
+function getSettlementRates(state: GameState, territoryId: string): ResourceRates {
+  const territory = state.territories.find((item) => item.id === territoryId);
+  const rates: ResourceRates = { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 };
+  if (!territory?.ownerFactionId || !territory.economyState || !territory.combatState) return rates;
+  const faction = state.factions.find((item) => item.id === territory.ownerFactionId);
+  if (!faction) return rates;
+  let productionMultiplier = 1;
+  let foodUpkeepReduction = 0;
+  for (const effect of faction.relicEffects) {
+    if (effect.type === "resource_production") productionMultiplier *= 1 + Math.max(0, effect.value);
+    if (effect.type === "food_upkeep_reduction") foodUpkeepReduction = Math.min(1, foodUpkeepReduction + clampReduction(effect.value));
+  }
+  for (const [buildingType, level] of Object.entries(territory.combatState.localBuildings)) {
+    if (!level) continue;
+    const definition = BUILDING_DEFINITIONS[buildingType as BuildingType];
+    const production = RESOURCE_PRODUCTION_PER_LEVEL[buildingType as BuildingType];
+    if (definition?.produces && production !== undefined) rates[definition.produces] += level * production * productionMultiplier;
+  }
+  rates.gold += territory.economyState.population / GOLD_INCOME_RULES.populationPerGoldPerHour
+    + territory.economyState.lordCastleLevel * GOLD_INCOME_RULES.lordCastleGoldPerLevelPerHour;
+  const units = territory.combatState.localGarrison;
+  for (const [unitType, quantity] of Object.entries(units)) {
+    const upkeep = UNIT_UPKEEP_PER_HOUR[unitType as UnitType] ?? SPECIAL_UNIT_UPKEEP_PER_HOUR;
+    rates.food -= quantity * upkeep.food * (1 - foodUpkeepReduction);
+  }
+  for (const march of state.marches) {
+    if (march.factionId !== faction.id) continue;
+    const origin = state.territories.find((item) => item.ownerFactionId === faction.id
+      && item.position.x === march.origin.x && item.position.y === march.origin.y);
+    if (origin?.id !== territory.id) continue;
+    for (const [unitType, quantity] of Object.entries(march.units)) {
+      const upkeep = UNIT_UPKEEP_PER_HOUR[unitType as UnitType] ?? SPECIAL_UNIT_UPKEEP_PER_HOUR;
+      rates.food -= quantity * upkeep.food * (1 - foodUpkeepReduction);
+    }
   }
   return rates;
 }
+
+/** Hourly net rates aggregated for display; each settlement still owns its own stockpile. */
+export function calculateEconomyRates(state: GameState): FactionEconomyRates {
+  const rates: FactionEconomyRates = {};
+  for (const faction of state.factions) rates[faction.id] = { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 };
+  for (const territory of state.territories) {
+    if (!territory.ownerFactionId || !territory.economyState) continue;
+    const local = getSettlementRates(state, territory.id);
+    const total = rates[territory.ownerFactionId];
+    if (!total) continue;
+    for (const resource of RESOURCE_TYPES) total[resource] += local[resource];
+  }
+  return rates;
+}
+
 
 /**
  * Advances the economy by dtSeconds of real time at the selected game speed.
@@ -207,19 +251,32 @@ export function tickEconomy(
   const elapsedGameSeconds = dtSeconds * speed;
   const hours = elapsedGameSeconds / 3600;
   const rates = calculateEconomyRates(state);
-
-  const nextState: GameState = {
-    ...state,
-    elapsedSeconds: state.elapsedSeconds + elapsedGameSeconds,
-    factions: state.factions.map((faction) => {
-      const factionRates = rates[faction.id];
-      const resources = { ...faction.resources };
-      for (const resource of RESOURCE_TYPES) {
-        resources[resource] = Math.max(0, resources[resource] + factionRates[resource] * hours);
-      }
-      return { ...faction, resources };
-    }),
+  const territories = state.territories.map((territory) => {
+    if (!territory.ownerFactionId || !territory.economyState) return territory;
+    const localRates = getSettlementRates(state, territory.id);
+    const resources = { ...territory.economyState.resources };
+    for (const resource of RESOURCE_TYPES) {
+      resources[resource] = Math.min(
+        territory.economyState.storageCapacity[resource],
+        Math.max(0, resources[resource] + localRates[resource] * hours),
+      );
+    }
+    return { ...territory, economyState: { ...territory.economyState, resources } };
+  });
+  const capitalByFaction = new Map(territories
+    .filter((territory) => territory.ownerFactionId && territory.kind === "capital")
+    .map((territory) => [territory.ownerFactionId!, territory]));
+  const factions = state.factions.map((faction) => {
+    const capital = capitalByFaction.get(faction.id);
+    if (capital?.economyState) return { ...faction, resources: { ...capital.economyState.resources } };
+    // Legacy fallback is retained only for old states without settlement-local data.
+    const factionRates = rates[faction.id] ?? { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 };
+    const resources = { ...faction.resources };
+    for (const resource of RESOURCE_TYPES) resources[resource] = Math.max(0, resources[resource] + factionRates[resource] * hours);
+    return { ...faction, resources };
+  });
+  return {
+    state: { ...state, elapsedSeconds: state.elapsedSeconds + elapsedGameSeconds, territories, factions },
+    rates,
   };
-
-  return { state: nextState, rates };
 }
