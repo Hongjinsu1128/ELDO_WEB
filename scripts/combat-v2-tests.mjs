@@ -116,7 +116,7 @@ try {
     elapsedSeconds: 0,
     factions: [{
       id: "player", name: "Player",
-      legacyProgress: { houseLegacyLevels: { house_01: 1, house_02: 1 }, imperialLegacyIds: ["imperial_legacy_01"] },
+      legacyProgress: { houseLegacyLevels: { house_01: 1, house_02: 1 }, imperialLegacyIds: ["imperial_legacy_02"] },
       relicEffects: [],
     }],
     marches: [],
@@ -150,6 +150,8 @@ try {
   assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_guard_01"), "imperial_guard", "neutral guardian compatibility remains supported");
   assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_ancient_repeating_ballista"), "archer");
   assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_aurelium_heavy_cavalry"), "cavalry");
+  assert.equal(familyUnits.getImperialSpecialUnitForLegacyId("imperial_legacy_01").unitId, "imperial_aurelium_heavy_cavalry");
+  assert.equal(familyUnits.getImperialSpecialUnitForLegacyId("imperial_legacy_02").unitId, "imperial_ancient_repeating_ballista");
   const houseProfiles = specialUnits.HOUSE_SPECIAL_UNIT_DEFINITIONS;
   assert.equal(houseProfiles.length, 18, "all 18 houses require explicit special-unit definitions");
   assert.equal(new Set(houseProfiles.map((entry) => JSON.stringify(entry.stats))).size, 18,
