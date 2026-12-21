@@ -39,3 +39,5 @@ export type { ChronicleCategory, ChronicleEvent, ChronicleEventType, ChronicleQu
 
 export { projectSettlements, getSettlementProjection } from "./settlementModel";
 export type { SettlementProjection } from "./settlementModel";
+
+export { createCombatWorldFromGameState } from "./combatV2/worldAdapter";
