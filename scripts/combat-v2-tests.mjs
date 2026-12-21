@@ -134,7 +134,7 @@ try {
   assert.equal(adaptedWorldA.territories.capital_player.localBuildings.barracks, 1);
   assert.equal(adaptedWorldA.territories.neutral_village.localGarrison.length, 0,
     "neutral/non-capital settlements must not inherit faction garrison");
-  assert.equal(adaptedWorldA.territories.neutral_village.combatTerrain, "forest");
+  assert.equal(adaptedWorldA.territories.neutral_village.combatTerrainId, "forest");
   assert.equal(adaptedWorldA.factions.player.resourcesQ.wood, 100_000_000n);
 
   // New continental maps must use the final two painterly atlas cells and remain deterministic.
