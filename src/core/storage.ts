@@ -470,9 +470,7 @@ function hasValidGameStateReferences(value: Record<string, unknown>): boolean {
     return !factionIds.has(transport.factionId)
       || !origin || !destination
       || !origin.economyState || !destination.economyState
-      || (transport.status === "outbound" && origin.ownerFactionId !== transport.factionId)
-      || (transport.status === "returning" && destination.ownerFactionId === transport.factionId
-        && origin.ownerFactionId !== transport.factionId);
+      || (transport.status === "returning" && origin.ownerFactionId !== transport.factionId);
   })) return false;
 
   const marches = value.marches as MarchState[];
