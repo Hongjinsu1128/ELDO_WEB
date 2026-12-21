@@ -208,7 +208,7 @@ try {
     },
     fieldSupportStacks: defenderCount > 0 && supportDefender ? [makeStack("d-1", "defender", defenderUnit, defenderCount, "reserved")] : [],
     lootableResourcesQ,
-    rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/1",
+    rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/2",
   });
   const goldenStacks = (prefix, owner, state, entries) => entries.map(([unit, quantity], index) =>
     makeStack(`${prefix}-${index + 1}`, owner, unit, quantity, state));
@@ -227,7 +227,7 @@ try {
       occupation: null, visualTerrainId: "plain", combatTerrainId: "plains",
     },
     fieldSupportStacks: [], lootableResourcesQ: { wood: 0n, stone: 0n, iron: 0n, food: 0n, gold: 0n },
-    rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/1",
+    rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/2",
   });
   const g01 = resolver.resolveCombat(makeGoldenInput({
     commandType: "raid", attackers: [["spearman", 10], ["archer", 5]],
@@ -426,7 +426,7 @@ try {
     territory: reservedWorld.territories.target,
     fieldSupportStacks: [],
     lootableResourcesQ: fullResources,
-    rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/1",
+    rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/2",
   });
   const settlementResult = resolver.resolveCombat(settlementInput);
   assert.equal(settlementResult.resultCode, "attacker_win");
@@ -523,7 +523,7 @@ try {
     territory: captureReserved.territories.target,
     fieldSupportStacks: [],
     lootableResourcesQ: fullResources,
-    rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/1",
+    rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/2",
   });
   const captureResult = resolver.resolveCombat(captureInput);
   assert.equal(captureResult.captureEligible, true);
@@ -779,7 +779,7 @@ try {
     },
     fieldSupportStacks: [],
     lootableResourcesQ: { wood: 0n, stone: 0n, iron: 0n, food: 0n, gold: 0n },
-    rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/1",
+    rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/2",
   });
   const performanceStartedAt = performance.now();
   const performanceResult = resolver.resolveCombat(performanceInput);
