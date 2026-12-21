@@ -334,11 +334,11 @@ function siegeDamage(
   survivingCount: number,
   effectivenessQ: bigint,
   targetLevel: number,
-  divisor: bigint,
+  divisorQ: bigint,
 ): number {
   if (targetLevel === 0 || survivingCount === 0 || effectivenessQ === 0n) return 0;
   const numerator = BigInt(survivingCount) * effectivenessQ;
-  const denominator = Q * BigInt(targetLevel) * divisor;
+  const denominator = BigInt(targetLevel) * divisorQ;
   const damage = numerator / denominator;
   return Number(minBigInt(BigInt(targetLevel), damage));
 }
@@ -476,10 +476,27 @@ export function resolveCombat(
   const survivingCatapult = attackerCasualties.filter((stack) => stack.unitId === "catapult")
     .reduce((total, stack) => total + stack.survivors, 0);
   const buildingTarget = chooseBuilding(input.territory, input.command.targetBuildingId);
-  const wallDamage = siegeDamage(survivingRam, siegeEffectivenessQ, input.territory.wallLevel,
-    parameterQ(manifest, "ramWallDivisor") / Q);
+  const specialRamStacks = attackerCasualties.filter((stack) => {
+    if (stack.unitId !== "ram") return false;
+    const source = attacker.find((candidate) => candidate.stackId === stack.stackId);
+    const rule = getFamilySpecialUnit(source?.sourceUnitId ?? source?.unitId ?? stack.unitId)?.specialRule;
+    return rule?.code === "S6" && rule.kind === "wall_damage_divisor";
+  });
+  const specialRamIds = new Set(specialRamStacks.map((stack) => stack.stackId));
+  const ordinaryRamCount = attackerCasualties
+    .filter((stack) => stack.unitId === "ram" && !specialRamIds.has(stack.stackId))
+    .reduce((total, stack) => total + stack.survivors, 0);
+  const standardWallDamage = siegeDamage(ordinaryRamCount, siegeEffectivenessQ, input.territory.wallLevel,
+    parameterQ(manifest, "ramWallDivisor"));
+  const specialWallDamage = specialRamStacks.reduce((total, stack) => {
+    const source = attacker.find((candidate) => candidate.stackId === stack.stackId);
+    const rule = getFamilySpecialUnit(source?.sourceUnitId ?? source?.unitId ?? stack.unitId)?.specialRule;
+    if (rule?.code !== "S6" || rule.kind !== "wall_damage_divisor") return total;
+    return total + siegeDamage(stack.survivors, siegeEffectivenessQ, input.territory.wallLevel, decimalToQ(String(rule.to)));
+  }, 0);
+  const wallDamage = Math.min(input.territory.wallLevel, standardWallDamage + specialWallDamage);
   const buildingDamage = siegeDamage(survivingCatapult, siegeEffectivenessQ, buildingTarget.level,
-    parameterQ(manifest, "catapultBuildingDivisor") / Q);
+    parameterQ(manifest, "catapultBuildingDivisor"));
 
   let loyaltyDamage = 0;
   if ((commandType === "assault" || commandType === "vassal_strike")
