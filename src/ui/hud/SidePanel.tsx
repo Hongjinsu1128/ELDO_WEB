@@ -92,9 +92,8 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
       territory.position.x === selectedCoordinates[0] && territory.position.y === selectedCoordinates[1])
     : undefined;
   const selectedOwnedSettlement = selectedTerritory?.ownerFactionId === playerId ? selectedTerritory : undefined;
-  const activeSettlement = selectedOwnedSettlement
-    ?? ownedSettlements.find((territory) => territory.id === activeSettlementId)
-    ?? capitalTerritory ?? ownedSettlements[0];
+  const activeSettlement = ownedSettlements.find((territory) => territory.id === activeSettlementId)
+    ?? selectedOwnedSettlement ?? capitalTerritory ?? ownedSettlements[0];
   const localBuildingLevel = activeSettlement?.combatState?.localBuildings[buildingType] ?? 0;
   const localBuildingQueue = activeSettlement?.economyState?.buildingQueue ?? [];
   const localUnitQueue = activeSettlement?.economyState?.unitQueue ?? [];
