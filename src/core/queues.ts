@@ -144,13 +144,20 @@ export function enqueueBuilding(
     throw new Error(`Duplicate queue entry ID: ${queueId}.`);
   }
   const nextResources = deductCost(local.resources, rule.cost);
-  return {
+  const economyState = { ...local, resources: nextResources, buildingQueue: [...local.buildingQueue, {
+    id: queueId, buildingType, targetLevel, remainingSeconds: rule.durationSeconds,
+  }] };
+  const nextState = {
     ...state,
-    territories: state.territories.map((territory) => territory.id !== settlement.id ? territory : ({
-      ...territory,
-      economyState: { ...local, resources: nextResources, buildingQueue: [...local.buildingQueue, {
-        id: queueId, buildingType, targetLevel, remainingSeconds: rule.durationSeconds,
-      }] },
+    territories: state.territories.map((territory) => territory.id !== settlement.id
+      ? territory : { ...territory, economyState }),
+  };
+  return settlement.kind !== "capital" ? nextState : {
+    ...nextState,
+    factions: nextState.factions.map((item) => item.id !== factionId ? item : ({
+      ...item,
+      resources: { ...nextResources },
+      queues: { ...item.queues, buildings: economyState.buildingQueue.map((entry) => ({ ...entry })) },
     })),
   };
 }
@@ -194,13 +201,21 @@ export function enqueueUnitTraining(
     && [...territory.economyState.buildingQueue, ...territory.economyState.unitQueue].some((entry) => entry.id === queueId))) {
     throw new Error(`Duplicate queue entry ID: ${queueId}.`);
   }
-  return {
+  const nextResources = deductCost(local.resources, cost);
+  const economyState = { ...local, resources: nextResources, unitQueue: [...local.unitQueue, {
+    id: queueId, unitType, quantity, remainingSeconds: rule.durationSeconds * quantity,
+  }] };
+  const nextState = {
     ...state,
-    territories: state.territories.map((territory) => territory.id !== settlement.id ? territory : ({
-      ...territory,
-      economyState: { ...local, resources: deductCost(local.resources, cost), unitQueue: [...local.unitQueue, {
-        id: queueId, unitType, quantity, remainingSeconds: rule.durationSeconds * quantity,
-      }] },
+    territories: state.territories.map((territory) => territory.id !== settlement.id
+      ? territory : { ...territory, economyState }),
+  };
+  return settlement.kind !== "capital" ? nextState : {
+    ...nextState,
+    factions: nextState.factions.map((item) => item.id !== factionId ? item : ({
+      ...item,
+      resources: { ...nextResources },
+      queues: { ...item.queues, units: economyState.unitQueue.map((entry) => ({ ...entry })) },
     })),
   };
 }
