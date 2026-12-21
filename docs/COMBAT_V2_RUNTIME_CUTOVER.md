@@ -137,7 +137,7 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 - Economy ticks, market exchange, merchant convoy dispatch/arrival, construction/recruitment enqueue/completion, AI tribute and Combat V2 RAID loot no longer write capital values back into faction-wide resource/queue/unit/building mirrors.
 - Combat V2 adapter derives its internal resource account from the sum of local settlement stockpiles when local economy exists. Combat settlement does not publish faction-wallet updates.
 - Top resource bar and village presentation read the capital's local stockpile/buildings/garrison. AI status totals aggregate local settlement garrisons and queues.
-- Remaining compatibility surface: schema remains v3; faction-level `resources`, `units`, `buildings`, and `queues` still exist in the serialized type for older fixtures and a few legacy readers. New gameplay paths should not treat them as authoritative. Next tranche removes the remaining readers, makes local fields mandatory, and advances the save schema to v4.
+- At the end of the first authority tranche, schema v3 still allowed transitional faction-level fields. Those fields and readers were subsequently removed from valid runtime snapshots in the schema-v4 cutover below.
 
 
 ## Local runtime authority — second tranche
@@ -145,7 +145,7 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 - Economy rate aggregation and economy ticks now read local settlement buildings, garrisons, marches and stockpiles only. The deprecated faction-wallet economy fallback has been removed.
 - AI strategic army totals no longer fall back to faction-wide unit counts when local settlement data is absent; an uninitialized local settlement roster is treated as no available garrison.
 - Regression fixtures for queue completion now seed settlement-local queues explicitly.
-- Schema v3 still contains deprecated faction fields for transitional serialization/type compatibility. They are not a gameplay authority. Schema v4 and mandatory local-state validation remain the next migration step.
+- Superseded by the schema-v4 cutover section below: faction-wide fields are rejected by V4 validation and every territory must own local state.
 
 
 ## Schema v4 — settlement-local authority cutover
