@@ -89,6 +89,7 @@ try {
   const fixed = await import(pathToFileURL(path.join(output, "combatV2", "fixedPoint.js")).href);
   const parameters = await import(pathToFileURL(path.join(output, "combatV2", "parameters.js")).href);
   const resolver = await import(pathToFileURL(path.join(output, "combatV2", "resolver.js")).href);
+  const familyUnits = await import(pathToFileURL(path.join(output, "balance", "familyUnits.js")).href);
   const canonical = await import(pathToFileURL(path.join(output, "combatV2", "canonical.js")).href);
   const settlement = await import(pathToFileURL(path.join(output, "combatV2", "settlement.js")).href);
   const consumers = await import(pathToFileURL(path.join(output, "combatV2", "consumers.js")).href);
@@ -359,8 +360,7 @@ try {
     resolver.resolveCombat(matchupSpecialInput).attackPowerQ,
     "house attack resolution must remain deterministic for identical snapshots");
 
-  const { getFamilySpecialUnit } = await load("/src/core/balance/familyUnits.ts");
-  const ballistaDefinition = getFamilySpecialUnit("imperial_ancient_repeating_ballista");
+  const ballistaDefinition = familyUnits.getFamilySpecialUnit("imperial_ancient_repeating_ballista");
   assert.ok(ballistaDefinition, "imperial repeating ballista must have a canonical combat definition");
   const ballistaBaseInput = makeInput({
     commandType: "raid", attackerUnit: "archer", attackerCount: 10,
