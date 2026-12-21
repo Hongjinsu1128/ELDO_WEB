@@ -6,7 +6,6 @@ import type {
   CanonicalBuildingId, CombatTerrain, TerritoryCombatState, UnitStack,
 } from "./types";
 import type { CombatWorldState } from "./settlementTypes";
-import { NEUTRAL_VILLAGE_GARRISON } from "../legacy";
 
 const ZERO_RESOURCES_Q: Readonly<Record<ResourceType, bigint>> = {
   wood: 0n, stone: 0n, iron: 0n, food: 0n, gold: 0n,
@@ -20,37 +19,24 @@ function toCombatTerrain(terrain: string | undefined): CombatTerrain {
   return "plains";
 }
 
-function localStateFor(state: GameState, territory: TerritoryState) {
-  const faction = territory.ownerFactionId === null
-    ? undefined
-    : state.factions.find((entry) => entry.id === territory.ownerFactionId);
-  const tile = state.worldTiles.find((entry) =>
-    entry.x === territory.position.x && entry.y === territory.position.y);
-  const legacyCapital = territory.kind === "capital" ? faction : undefined;
+function localStateFor(territory: TerritoryState) {
+  const tileTerrain = territory.combatState.combatTerrain;
   return {
-    loyalty: territory.combatState?.loyalty ?? 100,
-    loyaltyRecoveryProgressSeconds: territory.combatState?.loyaltyRecoveryProgressSeconds ?? 0,
-    localGarrison: territory.combatState?.localGarrison ?? {
-      spearman: legacyCapital?.units.spearman ?? (territory.kind === "village" ? NEUTRAL_VILLAGE_GARRISON.spearman : 0),
-      archer: legacyCapital?.units.archer ?? (territory.kind === "village" ? NEUTRAL_VILLAGE_GARRISON.archer : 0),
-      cavalry: legacyCapital?.units.cavalry ?? 0,
-      ram: legacyCapital?.units.ram ?? 0,
-      catapult: legacyCapital?.units.catapult ?? 0,
-    },
-    localBuildings: territory.combatState?.localBuildings ?? (legacyCapital?.buildings ?? {}),
-    wallLevel: territory.combatState?.wallLevel ?? legacyCapital?.buildings?.wall ?? 0,
-    captureProtection: territory.combatState?.captureProtection
-      ?? { protected: false, reason: null, source: null },
-    occupation: territory.combatState?.occupation ?? null,
-    combatTerrain: territory.combatState?.combatTerrain ?? toCombatTerrain(tile?.terrain),
-    visualTerrainId: tile?.terrain ?? "unknown",
+    loyalty: territory.combatState.loyalty,
+    loyaltyRecoveryProgressSeconds: territory.combatState.loyaltyRecoveryProgressSeconds,
+    localGarrison: territory.combatState.localGarrison,
+    localBuildings: territory.combatState.localBuildings,
+    wallLevel: territory.combatState.wallLevel,
+    captureProtection: territory.combatState.captureProtection,
+    occupation: territory.combatState.occupation,
+    combatTerrain: tileTerrain,
+    visualTerrainId: tileTerrain,
   };
 }
 
 /**
  * Builds the canonical V2 combat world from the persisted settlement-local
- * GameState fields. Legacy schema-v3 snapshots are projected capital-only:
- * no non-capital garrison, building or faction wallet is fabricated.
+ * GameState fields. Schema v4 validation guarantees every territory has local data.
  *
  * This adapter is pure. It does not mutate GameState and produces stable IDs
  * and ordering so the same snapshot always yields the same combat world.
@@ -58,16 +44,10 @@ function localStateFor(state: GameState, territory: TerritoryState) {
 export function createCombatWorldFromGameState(state: GameState): CombatWorldState {
   const factions: Record<string, CombatWorldState["factions"][string]> = {};
   for (const faction of state.factions) {
-    const owned = state.territories.filter((territory) => territory.ownerFactionId === faction.id
-      && territory.economyState !== undefined);
+    const owned = state.territories.filter((territory) => territory.ownerFactionId === faction.id);
     const resources = { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 };
-    if (owned.length > 0) {
-      for (const territory of owned) {
-        for (const resource of RESOURCE_TYPES) resources[resource] += territory.economyState!.resources[resource];
-      }
-    } else {
-      // Read-only bridge for legacy snapshots that have not acquired local economy records.
-      Object.assign(resources, faction.resources);
+    for (const territory of owned) {
+      for (const resource of RESOURCE_TYPES) resources[resource] += territory.economyState.resources[resource];
     }
     const resourcesQ = Object.fromEntries(RESOURCE_TYPES.map((resource) =>
       [resource, decimalToQ(String(resources[resource]))])) as Record<ResourceType, bigint>;
@@ -81,7 +61,7 @@ export function createCombatWorldFromGameState(state: GameState): CombatWorldSta
   const unitStacks: Record<string, UnitStack> = {};
   const territories: Record<string, TerritoryCombatState> = {};
   for (const territory of state.territories) {
-    const local = localStateFor(state, territory);
+    const local = localStateFor(territory);
     const localGarrison: UnitStack[] = [];
     const stackOwnerId = territory.ownerFactionId ?? (territory.kind === "village" ? `neutral:${territory.id}` : null);
     if (stackOwnerId !== null && stackOwnerId.startsWith("neutral:")) {
