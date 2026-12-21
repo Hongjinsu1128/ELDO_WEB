@@ -3,21 +3,13 @@ import type { GameState, TerritoryState } from "../storage";
 import { COMBAT_UNIT_IDS } from "./parameters";
 import { decimalToQ } from "./fixedPoint";
 import type {
-  CanonicalBuildingId, CombatTerrain, TerritoryCombatState, UnitStack,
+  CanonicalBuildingId, TerritoryCombatState, UnitStack,
 } from "./types";
 import type { CombatWorldState } from "./settlementTypes";
 
 const ZERO_RESOURCES_Q: Readonly<Record<ResourceType, bigint>> = {
   wood: 0n, stone: 0n, iron: 0n, food: 0n, gold: 0n,
 };
-
-function toCombatTerrain(terrain: string | undefined): CombatTerrain {
-  if (terrain === "forest" || terrain === "jungle") return "forest";
-  if (terrain === "highland" || terrain === "mountain"
-    || terrain === "snow_mountain" || terrain === "desert_mountain") return "highland";
-  if (terrain === "snowfield" || terrain === "tundra") return "snow";
-  return "plains";
-}
 
 function localStateFor(territory: TerritoryState) {
   const tileTerrain = territory.combatState.combatTerrain;
