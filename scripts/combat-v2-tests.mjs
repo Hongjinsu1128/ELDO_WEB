@@ -70,7 +70,7 @@ try {
           .replaceAll('from "../specialUnits"', 'from "../specialUnits.js"')
           .replaceAll('from "./legacy"', 'from "./legacy.js"')
           .replaceAll('from "./specialUnits"', 'from "./specialUnits.js"')
-          .replaceAll('from "./balance/familyUnits"', 'from "./balance/familyUnits.js')
+          .replaceAll('from "./balance/familyUnits"', 'from "./balance/familyUnits.js"')
           .replaceAll('from "./combatV2/types"', 'from "./combatV2/types.js"')
           .replaceAll('from "./combat"', 'from "./combat.js"')
           .replaceAll('from "./tileTerritory"', 'from "./tileTerritory.js"')
