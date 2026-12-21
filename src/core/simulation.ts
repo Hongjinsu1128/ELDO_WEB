@@ -132,7 +132,7 @@ export function tickSimulation(
       state = appendChronicle(state, [
         {
           type: "battle_resolved", primaryFactionId: arrival.factionId, territoryId: territory.id, territoryName,
-          data: { winner: combat.winner, captured: false, attackerLosses: combat.attackerLosses, defenderLosses: combat.defenderLosses, excavationStarted: won, excavationSeconds },
+          data: { winner: combat.winner, captured: false, attackerLosses: combat.attackerLosses, defenderLosses: combat.defenderLosses },
         },
       ]);
       resolvedBattles.push({ marchId: arrival.marchId, territoryId: territory.id,
