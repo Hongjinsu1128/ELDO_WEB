@@ -58,8 +58,19 @@ function localStateFor(state: GameState, territory: TerritoryState) {
 export function createCombatWorldFromGameState(state: GameState): CombatWorldState {
   const factions: Record<string, CombatWorldState["factions"][string]> = {};
   for (const faction of state.factions) {
+    const owned = state.territories.filter((territory) => territory.ownerFactionId === faction.id
+      && territory.economyState !== undefined);
+    const resources = { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 };
+    if (owned.length > 0) {
+      for (const territory of owned) {
+        for (const resource of RESOURCE_TYPES) resources[resource] += territory.economyState!.resources[resource];
+      }
+    } else {
+      // Read-only bridge for legacy snapshots that have not acquired local economy records.
+      Object.assign(resources, faction.resources);
+    }
     const resourcesQ = Object.fromEntries(RESOURCE_TYPES.map((resource) =>
-      [resource, decimalToQ(String(faction.resources[resource]))])) as Record<ResourceType, bigint>;
+      [resource, decimalToQ(String(resources[resource]))])) as Record<ResourceType, bigint>;
     factions[faction.id] = {
       factionId: faction.id,
       resourcesQ,
