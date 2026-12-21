@@ -8,6 +8,7 @@ import type { AIFactionEvent } from "../../core";
 import { GovernancePanel } from "./GovernancePanel";
 import { ChroniclePanel } from "./ChroniclePanel";
 import { useUiState, useGameSnapshot } from "../hooks/useGame";
+import { CombatReplayPanel } from "./CombatReplayPanel";
 
 export type PanelTab = "economy" | "world" | "army" | "legacy" | "realm" | "chronicle";
 const UNIT_KEYS: UnitType[] = ["spearman", "archer", "cavalry", "ram", "catapult"];
@@ -279,6 +280,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
         {activeTab === "chronicle" && (
           <section>
             <ChroniclePanel snapshot={snapshot} />
+            <CombatReplayPanel snapshot={snapshot} />
             <h3>전투 및 행군 기록</h3>
             {snapshot.victory && <div className="hud-victory"><strong>패권 정복 달성</strong><span>승리 세력: {snapshot.victory.winnerFactionId}</span><span>점령 거점: {snapshot.victory.summary.controlledTerritoryCount}</span></div>}
             <h4>진행 중인 행군</h4>
