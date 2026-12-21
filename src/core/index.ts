@@ -41,3 +41,7 @@ export { projectSettlements, getSettlementProjection } from "./settlementModel";
 export type { SettlementProjection } from "./settlementModel";
 
 export { createCombatWorldFromGameState } from "./combatV2/worldAdapter";
+export {
+  deserializeCombatReplayRecord, verifyCombatReplayRecord, toCombatReportViewModel,
+} from "./combatV2/consumers";
+export type { CombatReplayRecord, CombatReportViewModel } from "./combatV2/consumers";
