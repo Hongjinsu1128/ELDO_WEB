@@ -35,7 +35,12 @@ export function getTemperamentRoll(input:string):number{
 function sampleAxis(seed:string,factionId:string,axis:typeof AXES[number],retry=0):TemperamentValue{
  const input=retry===0?`${seed}|${factionId}|temperament|${axis}`:`${seed}|${factionId}|temperament|${axis}|retry|${retry}`;
  const roll=getTemperamentRoll(input);
- if(roll<.1)return -2;if(roll<.3)return -1;if(roll<.7)return 0;if(roll<.9)return 1;return 2;
+ let cumulative=0;
+ for(const entry of AI_TEMPERAMENT_RULES.distribution){
+  cumulative+=entry.weight;
+  if(roll<cumulative)return entry.value;
+ }
+ return 2;
 }
 function applyRegion(value:AiTemperament,region?:AiTemperamentRegion):AiTemperament{
  let {ambition,means,virtue}=value;
@@ -64,7 +69,7 @@ export function getAiTemperament(worldSeed:string,factionId:string,region?:AiTem
 /** Assigns vectors in sorted faction-ID order and deterministically retries collisions. */
 export function getAiTemperaments(worldSeed:string,factions:readonly AiFactionSeed[]):Readonly<Record<string,AiTemperament>>{
  const result:Record<string,AiTemperament>={};const used=new Set<string>();
- for(const faction of [...factions].sort((a,b)=>a.factionId.localeCompare(b.factionId))){
+ for(const faction of [...factions].sort((a,b)=>a.factionId<b.factionId?-1:a.factionId>b.factionId?1:0)){
   let value=getAiTemperament(worldSeed,faction.factionId,faction.region);let key=JSON.stringify(value);let retry=0;
   while(used.has(key)&&retry<512){
    retry++;
