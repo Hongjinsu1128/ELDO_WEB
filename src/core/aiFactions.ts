@@ -9,7 +9,7 @@ import type { BuildingType, ResourceType } from "./types";
 import type { FactionGameState, GameState } from "./storage";
 import { appendChronicle } from "./chronicle";
 import { getUnlockedUnitTypes } from "./legacy";
-import { countGarrisonByCombatProfile, getSpecialUnitCombatProfile, getSpecialUnitMatchupModifier } from "./specialUnits";
+import { countGarrisonByCombatProfile, getSpecialUnitCombatProfile } from "./specialUnits";
 import { deserializeCombatReplayRecord, toCombatAIOutcome } from "./combatV2/consumers";
 
 export type TributePolicy = "generous" | "standard" | "harsh";
@@ -553,27 +553,15 @@ function queueAutonomousDecision(
           + Math.abs(b.position.y - refreshedCapital.position.y);
         return distanceA - distanceB || a.id.localeCompare(b.id);
       })[0];
-    const enemyComposition = Object.entries(nearestHostile?.combatState?.localGarrison ?? {})
-      .filter(([, quantity]) => (quantity ?? 0) > 0)
-      .map(([unitId, quantity]) => ({ profile: getSpecialUnitCombatProfile(unitId) ?? unitId, quantity: quantity ?? 0 }))
-      .filter((entry): entry is { profile: import("./combatV2/types").CombatUnitId; quantity: number } =>
-        ["spearman", "archer", "cavalry", "ram", "catapult", "imperial_guard"].includes(entry.profile));
-    const matchupScore = (unitId: string): number => {
-      if (enemyComposition.length === 0) return 1;
-      const total = enemyComposition.reduce((sum, entry) => sum + entry.quantity, 0);
-      return enemyComposition.reduce((sum, entry) =>
-        sum + entry.quantity * Number(getSpecialUnitMatchupModifier(unitId, entry.profile)), 0) / total;
-    };
     const trainingCandidates = (refreshedCapital.combatState.localBuildings.legacy_hall ?? 0) > 0
       ? unlockedSpecialUnits.sort((a, b) => {
-        const matchupDifference = matchupScore(b) - matchupScore(a);
         const exactCountA = refreshedCapital.combatState.localGarrison[a] ?? 0;
         const exactCountB = refreshedCapital.combatState.localGarrison[b] ?? 0;
         const profileA = getSpecialUnitCombatProfile(a);
         const profileB = getSpecialUnitCombatProfile(b);
         const roleCountA = profileA ? countGarrisonByCombatProfile(refreshedCapital.combatState.localGarrison, profileA) : 0;
         const roleCountB = profileB ? countGarrisonByCombatProfile(refreshedCapital.combatState.localGarrison, profileB) : 0;
-        return matchupDifference || exactCountA - exactCountB || roleCountA - roleCountB || a.localeCompare(b);
+        return exactCountA - exactCountB || roleCountA - roleCountB || a.localeCompare(b);
       }).concat("spearman")
       : ["spearman"];
     for (const unitType of trainingCandidates) {
