@@ -193,8 +193,9 @@ function validateTerritoryAndResources(input: CombatInputSnapshot, state: Combat
   if (!account) throw new Error(`Missing territory owner account: ${ownerId}`);
   for (const resource of RESOURCE_TYPES) {
     const available = account.resourcesQ[resource] - account.reservedResourcesQ[resource];
-    if (available < 0n || available !== input.lootableResourcesQ[resource]) {
-      throw new Error(`Lootable resource snapshot changed: ${resource}`);
+    if (available < 0n || input.lootableResourcesQ[resource] < 0n
+      || input.lootableResourcesQ[resource] > available) {
+      throw new Error(`Lootable resource snapshot exceeds the locked available balance: ${resource}`);
     }
   }
 }
