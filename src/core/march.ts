@@ -31,8 +31,8 @@ export interface DispatchMarchOptions {
  * Centralized here because final numerical balance is not specified yet.
  */
 export const UNIT_MOVEMENT_SPEED: Readonly<Record<UnitType, number>> = {
-  spearman: 4,
-  archer: 4,
+  spearman: 6,
+  archer: 6,
   cavalry: 14,
   ram: 4,
   catapult: 3,
