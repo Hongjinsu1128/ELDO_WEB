@@ -7,7 +7,7 @@ try {
   const { createInitialState } = await load("/src/core/newGame.ts");
   const { findMarchPath } = await load("/src/core/pathfinding.ts");
   const { tickSimulation } = await load("/src/core/simulation.ts");
-  const { isGameState } = await load("/src/core/storage.ts");
+  const { isGameState, getGameStateValidationReport } = await load("/src/core/storage.ts");
   const { chooseAICombatOrder } = await load("/src/core/aiFactions.ts");
   const { deserializeCombatReplayRecord } = await load("/src/core/combatV2/consumers.ts");
 
@@ -67,6 +67,7 @@ try {
   assert.equal(first.state.marches.find((march) => march.id === "phase12-report-march")
     .units.spearman, 30 - report.attackerLosses,
     "Combat V2 casualty totals must match the returning march stack");
+  if (!isGameState(first.state)) console.error("Battle report validation", getGameStateValidationReport(first.state), JSON.stringify({ target: first.state.territories.find((territory) => territory.id === target.id), marches: first.state.marches, assessments: first.state.aiCombatAssessments }));
   assert.equal(isGameState(first.state), true, "battle reporting must preserve GameState validity");
   const defenderAssessment = first.state.aiCombatAssessments?.find((assessment) =>
     assessment.factionId === defender.id && assessment.targetTerritoryId === target.id);
