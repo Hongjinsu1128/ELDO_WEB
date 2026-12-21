@@ -18,7 +18,7 @@ try {
     describeChronicleEvent, formatChronicleTime } = await load("/src/core/chronicle.ts");
 
   const initial = createInitialState({ seed: "phase8-chronicle" });
-  assert.equal(initial.schemaVersion, 3);
+  assert.equal(initial.schemaVersion, 4);
   assert.deepEqual(initial.chronicle, []);
   const player = initial.factions.find((f) => !f.aiControlled);
   const enemy = initial.factions.find((f) => f.aiControlled);
@@ -27,9 +27,7 @@ try {
   // ---- Fixtures ----
   const armed = {
     ...initial,
-    factions: initial.factions.map((f) => f.id === player.id
-      ? { ...f, units: { ...f.units, spearman: 200 } }
-      : { ...f, aiControlled: false, units: {} }),
+    factions: initial.factions.map((f) => ({ ...f, aiControlled: false })),
     territories: initial.territories.map((territory) => {
       if (territory.kind !== "capital" || !territory.combatState) return territory;
       if (territory.ownerFactionId === player.id) {
@@ -250,25 +248,14 @@ try {
   assert.equal(viaPersistence.kind, "loaded");
   assert.deepEqual(viaPersistence.state.chronicle, rich.chronicle);
 
-  const stripped = (s) => { const { chronicle, ...others } = s; return others; };
-  // 12. Legacy migration: v2 and v1 saves load with an empty chronicle; progress unchanged.
+  // 12. The approved V4 cutover intentionally rejects all prior save schemas.
   const { chronicle: _drop, ...rest } = battle.state;
-  const v2 = { ...rest, schemaVersion: 2 };
-  const migrated = migrateGameState(v2, 2);
-  assert.equal(migrated.schemaVersion, 3);
-  assert.deepEqual(migrated.chronicle, []);
-  assert.deepEqual(stripped({ ...migrated, schemaVersion: 2 }), JSON.parse(JSON.stringify(stripped(v2))), "legacy progress unchanged");
-  const v2Envelope = JSON.stringify({ format: "eldoria-save", version: 2, savedAt: "x", state: v2 });
-  assert.deepEqual(deserializeGameState(v2Envelope).chronicle, []);
-  const v2Loaded = await loadGame({ read: async () => ({ kind: "found", data: v2Envelope }), write: async () => ({ kind: "ok" }), clear: async () => ({ kind: "ok" }) });
-  assert.equal(v2Loaded.kind, "loaded");
-  assert.equal(v2Loaded.migratedFrom, 2);
-  const { chronicle: _c, worldTiles: _t, worldWidth: _w, worldHeight: _h, ...v1body } = rest;
-  const v1 = { ...v1body, schemaVersion: 1 };
-  const fromV1 = migrateGameState(v1, 1);
-  assert.equal(fromV1.schemaVersion, 3);
-  assert.deepEqual(fromV1.chronicle, []);
-  assert.throws(() => migrateGameState({ ...v2, chronicle: [] }, 2) && migrateGameState({ ...v2, factions: "bad" }, 2));
+  const v3 = { ...rest, schemaVersion: 3 };
+  assert.throws(() => migrateGameState(v3, 3), /incompatible with the settlement-local v4 runtime/);
+  const v3Envelope = JSON.stringify({ format: "eldoria-save", version: 3, savedAt: "x", state: v3 });
+  assert.throws(() => deserializeGameState(v3Envelope), /Unsupported save version/);
+  assert.throws(() => migrateGameState({ ...rest, schemaVersion: 2 }, 2), /incompatible with the settlement-local v4 runtime/);
+
 
   // 13. Invalid data is rejected and never corrupts a save.
   const ev = rich.chronicle[0];
@@ -292,7 +279,7 @@ try {
   assert.equal(isGameState({ ...rich, chronicle: undefined }), false, "v3 requires a chronicle");
   const legacyEventWithoutTerritoryName = { ...battleEvent }; delete legacyEventWithoutTerritoryName.territoryName;
   assert.equal(isChronicleList([legacyEventWithoutTerritoryName]), true, "legacy event without territory snapshot remains valid");
-  const corruptEnvelope = JSON.stringify({ format: "eldoria-save", version: 3, savedAt: "x", state: { ...rich, chronicle: [{ junk: true }] } });
+  const corruptEnvelope = JSON.stringify({ format: "eldoria-save", version: 4, savedAt: "x", state: { ...rich, chronicle: [{ junk: true }] } });
   assert.throws(() => deserializeGameState(corruptEnvelope));
   const corruptLoaded = await loadGame({ read: async () => ({ kind: "found", data: corruptEnvelope }), write: async () => ({ kind: "ok" }), clear: async () => ({ kind: "ok" }) });
   assert.equal(corruptLoaded.kind, "corrupt");
