@@ -26,6 +26,7 @@ try {
     "src/core/combatV2/worldAdapter.ts",
     "src/core/worldGen.ts",
     "src/core/constants.ts",
+    "src/core/balance/unitArchetypes.ts",
     "src/core/balance/familyUnits.ts",
     "src/core/specialUnits.ts",
     "src/core/types.ts",
@@ -69,6 +70,7 @@ try {
           .replaceAll('from "../storage"', 'from "../storage.js"')
           .replaceAll('from "../legacy"', 'from "../legacy.js"')
           .replaceAll('from "../specialUnits"', 'from "../specialUnits.js"')
+          .replaceAll('from "../balance/unitArchetypes"', 'from "../balance/unitArchetypes.js"')
           .replaceAll('from "../balance/familyUnits"', 'from "../balance/familyUnits.js"')
           .replaceAll('from "./legacy"', 'from "./legacy.js"')
           .replaceAll('from "./specialUnits"', 'from "./specialUnits.js"')
