@@ -22,6 +22,12 @@ async function runBattleArrival(speed) {
       factions: state.factions.map((faction) => faction.id === "player"
         ? { ...faction, units: { ...faction.units, spearman: 20 } }
         : faction),
+      territories: state.territories.map((territory) =>
+        territory.kind === "capital" && territory.ownerFactionId === "player"
+          ? { ...territory, combatState: { ...territory.combatState, localGarrison: {
+            ...territory.combatState.localGarrison, spearman: 20,
+          } } }
+          : territory),
     };
 
     const capital = state.territories.find((territory) =>
