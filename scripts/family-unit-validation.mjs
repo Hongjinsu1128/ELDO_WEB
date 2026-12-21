@@ -215,7 +215,7 @@ try {
     ...aiAfterFirstLegacyWithSecondRuin,
     factions: aiAfterImperialBattle.state.factions.map((faction) => faction.id !== aiFaction.id
       ? faction : { ...faction, nextAiDecisionAt: 0 }),
-    territories: aiAfterImperialBattle.state.territories.map((territory) =>
+    territories: aiAfterFirstLegacyWithSecondRuin.territories.map((territory) =>
       territory.id !== aiCapital.id ? territory : {
         ...territory,
         economyState: { ...territory.economyState,
