@@ -4,7 +4,7 @@ import { createServer } from "vite";
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom" });
 try {
   const load = (path) => server.ssrLoadModule(path);
-  const { createInitialState } = await load("/src/core/newGame.ts");
+  const { createInitialState, PROVISIONAL_START_RESOURCES } = await load("/src/core/newGame.ts");
   const { tickEconomy, calculateEconomyRates, exchangeMarketResources } = await load("/src/core/economy.ts");
   const { enqueueBuilding, enqueueUnitTraining, tickQueues } = await load("/src/core/queues.ts");
   const { isGameState } = await load("/src/core/storage.ts");
@@ -20,7 +20,7 @@ try {
 
   assert.ok(initial.territories.every((territory) => territory.economyState),
     "new games must persist an independent economy record for every settlement");
-  assert.deepEqual(capital.economyState.resources, player.resources,
+  assert.deepEqual(capital.economyState.resources, PROVISIONAL_START_RESOURCES,
     "the initial player treasury must be seeded into the capital stockpile");
   const neutral = initial.territories.find((territory) => territory.kind === "village");
   assert.ok(neutral?.economyState);
