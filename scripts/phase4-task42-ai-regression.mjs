@@ -5,7 +5,8 @@ const server = await createServer({ server: { middlewareMode: true }, appType: "
 try {
   const { createInitialState } = await server.ssrLoadModule("/src/core/newGame.ts");
   const { initializeAIFactions, establishVassalage, requestJointAttack, tickAIFactions,
-    calculateVassalAcceptanceScore, getVassalState, setVassalTributePolicy, getVassalDecisionRoll } =
+    calculateVassalAcceptanceScore, getVassalState, setVassalTributePolicy, getVassalDecisionRoll,
+    chooseAICombatOrder } =
     await server.ssrLoadModule("/src/core/aiFactions.ts");
   const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
   const { tickMarches, dispatchMarch, dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
@@ -122,6 +123,24 @@ try {
   const target = initial.territories.find((t) => t.ownerFactionId !== null
     && t.ownerFactionId !== player.id && t.ownerFactionId !== hostile.id);
   assert.ok(target, "fixture needs a third-party hostile territory");
+  const defendedTargetState = {
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id === target.id ? {
+      ...territory,
+      combatState: { ...territory.combatState, localGarrison: { spearman: 100 } },
+    } : territory),
+  };
+  assert.equal(chooseAICombatOrder(defendedTargetState, player.id, target.id, { spearman: 40 }), "raid",
+    "AI should raid when its committed force is materially weaker than local defenders");
+  assert.equal(chooseAICombatOrder(defendedTargetState, player.id, target.id, { spearman: 80 }), "skirmish",
+    "AI should skirmish when its committed force is near local defender strength");
+  assert.equal(chooseAICombatOrder(defendedTargetState, player.id, target.id, { spearman: 150 }), "assault",
+    "AI should assault when its committed force clearly exceeds local defenders");
+  const neutralTarget = initial.territories.find((territory) => territory.ownerFactionId === null
+    && territory.kind === "village");
+  assert.ok(neutralTarget, "fixture needs a neutral village for AI order selection");
+  assert.equal(chooseAICombatOrder(initial, player.id, neutralTarget.id, { spearman: 1 }), "assault",
+    "AI should use assault to capture neutral villages");
   const ordered = requestJointAttack(vassalState, player.id, target.id);
   const joint = tickAIFactions(ordered, 0);
   assert.ok(joint.events.some((event) => event.kind === "joint_attack_dispatched"),
