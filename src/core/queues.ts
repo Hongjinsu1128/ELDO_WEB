@@ -152,14 +152,7 @@ export function enqueueBuilding(
     territories: state.territories.map((territory) => territory.id !== settlement.id
       ? territory : { ...territory, economyState }),
   };
-  return settlement.kind !== "capital" ? nextState : {
-    ...nextState,
-    factions: nextState.factions.map((item) => item.id !== factionId ? item : ({
-      ...item,
-      resources: { ...nextResources },
-      queues: { ...item.queues, buildings: economyState.buildingQueue.map((entry) => ({ ...entry })) },
-    })),
-  };
+  return nextState;
 }
 
 /** Enqueues and pays for a unit batch; special units require their legacy unlock. */
@@ -210,14 +203,7 @@ export function enqueueUnitTraining(
     territories: state.territories.map((territory) => territory.id !== settlement.id
       ? territory : { ...territory, economyState }),
   };
-  return settlement.kind !== "capital" ? nextState : {
-    ...nextState,
-    factions: nextState.factions.map((item) => item.id !== factionId ? item : ({
-      ...item,
-      resources: { ...nextResources },
-      queues: { ...item.queues, units: economyState.unitQueue.map((entry) => ({ ...entry })) },
-    })),
-  };
+  return nextState;
 }
 
 /**
@@ -328,24 +314,8 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
       },
     };
   });
-  const capitalByFaction = new Map(territories.filter((territory) => territory.kind === "capital" && territory.ownerFactionId)
-    .map((territory) => [territory.ownerFactionId!, territory]));
-  const syncedFactions = factions.map((faction) => {
-    const capital = capitalByFaction.get(faction.id);
-    if (!capital?.combatState || !capital.economyState) return faction;
-    return {
-      ...faction,
-      resources: { ...capital.economyState.resources },
-      units: { ...capital.combatState.localGarrison },
-      buildings: { ...capital.combatState.localBuildings },
-      queues: {
-        buildings: capital.economyState.buildingQueue.map((entry) => ({ ...entry })),
-        units: capital.economyState.unitQueue.map((entry) => ({ ...entry })),
-      },
-    };
-  });
   return {
-    state: { ...state, factions: syncedFactions, territories },
+    state: { ...state, factions, territories },
     completions: [...completions, ...localCompletions],
   };
 }
