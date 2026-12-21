@@ -146,3 +146,14 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 - AI strategic army totals no longer fall back to faction-wide unit counts when local settlement data is absent; an uninitialized local settlement roster is treated as no available garrison.
 - Regression fixtures for queue completion now seed settlement-local queues explicitly.
 - Schema v3 still contains deprecated faction fields for transitional serialization/type compatibility. They are not a gameplay authority. Schema v4 and mandatory local-state validation remain the next migration step.
+
+
+## Schema v4 — settlement-local authority cutover
+- `GAME_STATE_SCHEMA_VERSION` is now 4 and the browser save key is `eldoria:save:v4`.
+- Every territory must persist both `economyState` and `combatState`; the TypeScript state contract and runtime validator both require them.
+- Faction-wide `resources`, `units`, `buildings`, and `queues` are rejected in schema-v4 snapshots. New campaigns no longer create those mirrors.
+- Initial resources, the player's five spearmen, neutral-village garrisons, and every building/recruitment queue are created directly on the corresponding settlement.
+- March dispatch requires a local garrison; Combat V2 world construction and settlement projections no longer synthesize capital data from faction fields.
+- The V1 battle applier now refuses faction-versus-faction settlement. Runtime faction battles already use Combat V2; the remaining V1 bridge is limited to neutral ancient ruins while their special guardian unit IDs remain outside the canonical five-unit roster.
+- Schema v1–v3 saves are intentionally rejected with an explicit new-campaign requirement. The approved project direction confirms there are no active saves that need preservation; no lossy automatic migration is attempted.
+- Phase 10 now checks V4 round-trip, rejection of missing local state, rejection of faction resource mirrors, and rejection of V3 saves.
