@@ -26,6 +26,7 @@ try {
     "src/core/combatV2/worldAdapter.ts",
     "src/core/worldGen.ts",
     "src/core/constants.ts",
+    "src/core/balance/familyUnits.ts",
     "src/core/specialUnits.ts",
     "src/core/types.ts",
     "src/core/storage.ts",
