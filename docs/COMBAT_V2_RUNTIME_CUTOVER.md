@@ -138,3 +138,11 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 - Combat V2 adapter derives its internal resource account from the sum of local settlement stockpiles when local economy exists. Combat settlement does not publish faction-wallet updates.
 - Top resource bar and village presentation read the capital's local stockpile/buildings/garrison. AI status totals aggregate local settlement garrisons and queues.
 - Remaining compatibility surface: schema remains v3; faction-level `resources`, `units`, `buildings`, and `queues` still exist in the serialized type for older fixtures and a few legacy readers. New gameplay paths should not treat them as authoritative. Next tranche removes the remaining readers, makes local fields mandatory, and advances the save schema to v4.
+
+
+## Local runtime authority — second tranche
+- Queue ticking now advances only settlement-owned construction and recruitment queues. The old faction-wide queue countdown and capital mirror synchronization path have been removed.
+- Economy rate aggregation and economy ticks now read local settlement buildings, garrisons, marches and stockpiles only. The deprecated faction-wallet economy fallback has been removed.
+- AI strategic army totals no longer fall back to faction-wide unit counts when local settlement data is absent; an uninitialized local settlement roster is treated as no available garrison.
+- Regression fixtures for queue completion now seed settlement-local queues explicitly.
+- Schema v3 still contains deprecated faction fields for transitional serialization/type compatibility. They are not a gameplay authority. Schema v4 and mandatory local-state validation remain the next migration step.
