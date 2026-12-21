@@ -4,6 +4,7 @@ import { tickQueues } from "./queues";
 import { tickMarches, type MarchArrivalEvent } from "./march";
 import { conquerNeutralTerritory } from "./legacy";
 import { resolveMarchBattle } from "./combat";
+import { resolveMarchCombatV2 } from "./combatV2/runtime";
 import { tickAIFactions, type AIFactionEvent } from "./aiFactions";
 import { recordHegemonyVictory } from "./victory";
 import { awardCapturePrestige } from "./kingdom";
@@ -90,20 +91,18 @@ export function tickSimulation(
       item.position.x === arrival.position.x && item.position.y === arrival.position.y);
     if (!territory) continue;
 
-    if (territory.ownerFactionId === null
-      && (territory.kind === "village" || territory.kind === "ruin")) {
-      if (territory.kind === "ruin"
-        && !options.imperialLegacies?.some((legacy) => legacy.id === territory.imperialLegacyId)) {
-        continue;
-      }
-      const result = conquerNeutralTerritory(state, {
+    if (territory.ownerFactionId === null && territory.kind === "ruin") {
+      // Ancient guardian unit IDs remain on the legacy bridge until their explicit
+      // canonical V2 roster mapping is approved; ordinary villages use V2 below.
+      if (!options.imperialLegacies?.some((legacy) => legacy.id === territory.imperialLegacyId)) continue;
+      const legacyResult = conquerNeutralTerritory(state, {
         marchId: arrival.marchId,
         imperialLegacies: options.imperialLegacies,
       });
-      state = result.claim ? awardCapturePrestige(result.state, arrival.factionId) : result.state;
+      state = legacyResult.claim ? awardCapturePrestige(legacyResult.state, arrival.factionId) : legacyResult.state;
       state = appendChronicle(state, [
-        battleDraft(result.report, territory.id, arrival.factionId, null, result.claim !== null, territorySnapshotName(territory.kind, territory.position)),
-        ...(result.claim ? [{
+        battleDraft(legacyResult.report, territory.id, arrival.factionId, null, legacyResult.claim !== null, territorySnapshotName(territory.kind, territory.position)),
+        ...(legacyResult.claim ? [{
           type: "territory_captured" as const,
           primaryFactionId: arrival.factionId,
           territoryId: territory.id,
@@ -112,47 +111,51 @@ export function tickSimulation(
         }] : []),
       ]);
       resolvedBattles.push({
-        marchId: arrival.marchId,
-        territoryId: territory.id,
-        attackerFactionId: arrival.factionId,
-        defenderFactionId: null,
-        winner: result.report.winner,
-        captured: result.claim !== null,
-        attackerLosses: sumLosses(result.report.attacker.losses),
-        defenderLosses: sumLosses(result.report.defender.losses),
+        marchId: arrival.marchId, territoryId: territory.id, attackerFactionId: arrival.factionId,
+        defenderFactionId: null, winner: legacyResult.report.winner, captured: legacyResult.claim !== null,
+        attackerLosses: sumLosses(legacyResult.report.attacker.losses),
+        defenderLosses: sumLosses(legacyResult.report.defender.losses),
       });
       continue;
     }
 
-    if (territory.ownerFactionId !== null
-      && territory.ownerFactionId !== arrival.factionId) {
-      const result = resolveMarchBattle(state, { marchId: arrival.marchId });
-      state = result.state;
-      const captured = result.report.winner === "attacker";
-      if (captured) {
-        state = awardCapturePrestige(state, arrival.factionId);
-        state = setTerritoryOwner(state, territory.id, arrival.factionId);
-      }
+    if ((territory.ownerFactionId === null && territory.kind === "village")
+      || (territory.ownerFactionId !== null && territory.ownerFactionId !== arrival.factionId)) {
+      const combat = resolveMarchCombatV2(state, arrival.marchId, territory.id);
+      state = combat.captured ? awardCapturePrestige(combat.state, arrival.factionId) : combat.state;
+      const territoryName = territorySnapshotName(territory.kind, territory.position);
       state = appendChronicle(state, [
-        battleDraft(result.report, territory.id, arrival.factionId, territory.ownerFactionId, captured, territorySnapshotName(territory.kind, territory.position)),
-        ...(captured ? [{
+        {
+          type: "battle_resolved",
+          primaryFactionId: arrival.factionId,
+          ...(combat.defenderFactionId ? { secondaryFactionId: combat.defenderFactionId } : {}),
+          territoryId: territory.id,
+          territoryName,
+          data: {
+            winner: combat.winner,
+            captured: combat.captured,
+            attackerLosses: combat.attackerLosses,
+            defenderLosses: combat.defenderLosses,
+          },
+        },
+        ...(combat.captured ? [{
           type: "territory_captured" as const,
           primaryFactionId: arrival.factionId,
-          secondaryFactionId: territory.ownerFactionId,
+          ...(combat.defenderFactionId ? { secondaryFactionId: combat.defenderFactionId } : {}),
           territoryId: territory.id,
-          territoryName: territorySnapshotName(territory.kind, territory.position),
-          data: { method: "conquest" as const },
+          territoryName,
+          data: { method: combat.defenderFactionId ? "conquest" as const : "neutral_claim" as const },
         }] : []),
       ]);
       resolvedBattles.push({
         marchId: arrival.marchId,
         territoryId: territory.id,
         attackerFactionId: arrival.factionId,
-        defenderFactionId: territory.ownerFactionId,
-        winner: result.report.winner,
-        captured,
-        attackerLosses: sumLosses(result.report.attacker.losses),
-        defenderLosses: sumLosses(result.report.defender.losses),
+        defenderFactionId: combat.defenderFactionId,
+        winner: combat.winner,
+        captured: combat.captured,
+        attackerLosses: combat.attackerLosses,
+        defenderLosses: combat.defenderLosses,
       });
     }
   }
