@@ -156,15 +156,33 @@ try {
   assert.ok(extraSettlement, "fixture requires an unowned village");
   const ownedVillageState = {
     ...initial,
-    territories: initial.territories.map((territory) => territory.id === extraSettlement.id
-      ? { ...territory, ownerFactionId: overlord.id } : territory),
+    territories: initial.territories.map((territory) => territory.id === extraSettlement.id ? {
+      ...territory,
+      ownerFactionId: overlord.id,
+      economyState: { ...territory.economyState, resources: {
+        ...territory.economyState.resources, wood: 500, stone: 500,
+      } },
+    } : territory),
   };
-  assert.throws(() => enqueueBuilding(ownedVillageState, overlord.id, "lumber_mill",
-    "non-capital-build-test", extraSettlement.id), /no independent queue in schema v3/);
+  const nonCapitalBuild = enqueueBuilding(ownedVillageState, overlord.id, "lumber_mill",
+    "non-capital-build-test", extraSettlement.id);
+  assert.equal(nonCapitalBuild.territories.find((territory) => territory.id === extraSettlement.id)
+    .economyState.buildingQueue.length, 1,
+    "owned non-capital settlements must have their own independent construction queue");
+  assert.equal(nonCapitalBuild.factions.find((faction) => faction.id === overlord.id).resources.wood,
+    overlord.resources.wood, "non-capital construction must not debit the capital compatibility wallet");
   const projectionState = {
     ...initial,
-    territories: initial.territories.map((territory) => territory.id === extraSettlement.id
-      ? { ...territory, ownerFactionId: overlord.id } : territory),
+    territories: initial.territories.map((territory) => {
+      if (territory.id === extraSettlement.id) return { ...territory, ownerFactionId: overlord.id };
+      if (territory.id === capitalId) return {
+        ...territory,
+        combatState: { ...territory.combatState, localBuildings: { ...territory.combatState.localBuildings, lumber_mill: 2 } },
+        economyState: { ...territory.economyState, buildingQueue: [{ id: "capital-build", buildingType: "farm",
+          targetLevel: 1, remainingSeconds: 30 }] },
+      };
+      return territory;
+    }),
     factions: initial.factions.map((faction) => faction.id === overlord.id ? {
       ...faction,
       buildings: { ...faction.buildings, lumber_mill: 2 },
@@ -176,11 +194,11 @@ try {
   const capitalProjection = projections.find((settlement) =>
     settlement.ownerFactionId === overlord.id && settlement.isCapital);
   const villageProjection = getSettlementProjection(projectionState, extraSettlement.id);
-  assert.equal(capitalProjection?.compatibilityMode, "capital_legacy_projection");
+  assert.equal(capitalProjection?.compatibilityMode, "settlement_local");
   assert.equal(capitalProjection?.buildingLevels.lumber_mill, 2);
   assert.equal(capitalProjection?.buildingQueue.length, 1);
   assert.equal(capitalProjection?.sharedFactionResources?.gold, overlord.resources.gold);
-  assert.equal(villageProjection?.compatibilityMode, "empty_non_capital_projection");
+  assert.equal(villageProjection?.compatibilityMode, "settlement_local");
   assert.deepEqual(villageProjection?.buildingLevels, {});
   assert.equal(villageProjection?.buildingQueue.length, 0);
   assert.equal(villageProjection?.sharedFactionResources, null);
