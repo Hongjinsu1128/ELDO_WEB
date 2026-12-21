@@ -133,6 +133,7 @@ try {
     }).map((territory) => territory.id !== aiCapital.id ? territory : {
       ...territory,
       economyState: { ...territory.economyState,
+        resources: { wood: 10000, stone: 10000, iron: 10000, food: 10000, gold: 10000 },
         buildingQueue: [{ id: "ai-ruin-building-hold", buildingType: "wall", targetLevel: 1, remainingSeconds: 7200 }],
         unitQueue: [{ id: "ai-ruin-training-hold", unitType: "spearman", quantity: 1, remainingSeconds: 3600 }],
       },
