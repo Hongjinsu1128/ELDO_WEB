@@ -3,7 +3,7 @@ export type {
   BattleResolvedEvent, Command, CommandReport, CommandResult, GameState, GameStore,
   VictoryState, LoadResult, SaveAdapter, SaveResult, StorageReadResult, StorageWriteResult,
 } from "./api";
-export type { FactionGameState, TerritoryState, VassalRelationState } from "./storage";
+export type { FactionGameState, TerritoryState, VassalRelationState, ResourceTransportState } from "./storage";
 export type { NewGameOptions } from "./newGame";
 export type { BuildingType, UnitType, ResourceType, WorldTileState, ClimateZone } from "./types";
 
@@ -45,3 +45,5 @@ export {
   deserializeCombatReplayRecord, verifyCombatReplayRecord, toCombatReportViewModel,
 } from "./combatV2/consumers";
 export type { CombatReplayRecord, CombatReportViewModel } from "./combatV2/consumers";
+
+export { dispatchResourceTransport, tickResourceTransports, RESOURCE_TRANSPORT_RULES } from "./resourceTransport";
