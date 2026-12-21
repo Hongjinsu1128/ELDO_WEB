@@ -257,6 +257,34 @@ try {
   assert.ok(aiSecondClaimedFaction.legacyProgress.imperialLegacyIds.includes(generatedRuin.imperialLegacy.id),
     "the AI must retain its first imperial legacy after claiming the second");
 
+  const firstAcquiredUnitId = generatedRuin.imperialLegacy.specialUnitId;
+  const secondAcquiredUnitId = secondGeneratedRuin.imperialLegacy.specialUnitId;
+  const aiSecondLegacyRecruitmentReady = {
+    ...aiSecondRuinClaim.state,
+    marches: aiSecondRuinClaim.state.marches.filter((march) => march.factionId !== aiFaction.id),
+    factions: aiSecondRuinClaim.state.factions.map((faction) => faction.id !== aiFaction.id
+      ? faction : { ...faction, nextAiDecisionAt: 0 }),
+    territories: aiSecondRuinClaim.state.territories.map((territory) =>
+      territory.id !== aiCapital.id ? territory : {
+        ...territory,
+        economyState: { ...territory.economyState,
+          resources: { wood: 10000, stone: 10000, iron: 10000, food: 10000, gold: 10000 },
+          unitQueue: [],
+        },
+        combatState: { ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings, legacy_hall: 1 },
+          localGarrison: { [firstAcquiredUnitId]: 10 },
+        },
+      }),
+  };
+  const aiSecondLegacyRecruitment = tickAIFactions(aiSecondLegacyRecruitmentReady, 0);
+  assert.ok(aiSecondLegacyRecruitment.events.some((event) => event.kind === "ai_training_queued"
+    && event.unitType === secondAcquiredUnitId),
+  "after acquiring a second imperial legacy, AI must queue its newly unlocked distinct unit");
+  assert.ok(aiSecondLegacyRecruitment.state.territories.find((territory) => territory.id === aiCapital.id)
+    .economyState.unitQueue.some((entry) => entry.unitType === secondAcquiredUnitId),
+  "the second imperial unit must enter the real settlement-local training queue");
+
   // Once both legacies are owned, both canonical units must coexist in one
   // settlement garrison, survive the V2 world adapter, and enter one real
   // Combat V2 battle together without tactical matchup multipliers.
