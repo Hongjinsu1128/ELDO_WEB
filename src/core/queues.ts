@@ -1,4 +1,5 @@
 import { BUILDING_DEFINITIONS, HOUSE_LEGACY_DEFINITIONS } from "./constants";
+import { getSpecialUnitTrainingRule } from "./specialUnits";
 import type { BuildingType, ResourceAmounts, UnitType } from "./types";
 import type {
   BuildingQueueEntry,
@@ -179,7 +180,7 @@ export function enqueueUnitTraining(
     if (!hasHouseUnitUnlock(faction, unitType) && !hasImperialUnitUnlock(faction, unitType)) {
       throw new Error(`Special unit is not unlocked: ${unitType}.`);
     }
-    rule = { cost: { wood: 25, iron: 15, food: 5, gold: 10 }, durationSeconds: 60 };
+    rule = getSpecialUnitTrainingRule(unitType) ?? { cost: { wood: 25, iron: 15, food: 5, gold: 10 }, durationSeconds: 60 };
   }
 
   const requiredBuilding = unitBuildingRequirement(unitType);
