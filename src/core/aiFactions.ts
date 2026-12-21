@@ -666,10 +666,10 @@ function dispatchAutonomousExpansion(
     return previous.won ? 0 : 1000 + Math.max(0, previous.ownLosses - previous.opposingLosses);
   };
   const target = [...candidates].sort((a, b) =>
-    (neutralTargets.length > 0
+    retryPenalty(a.id) - retryPenalty(b.id)
+    || (neutralTargets.length > 0
       ? unclaimedImperialRuinPriority(a) - unclaimedImperialRuinPriority(b)
       : 0)
-    || retryPenalty(a.id) - retryPenalty(b.id)
     || distance(a) - distance(b)
     || a.id.localeCompare(b.id))[0];
   if (!target) return state;
