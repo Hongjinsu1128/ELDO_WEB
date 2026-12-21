@@ -4,6 +4,7 @@ import { enqueueBuilding, enqueueUnitTraining } from "./queues";
 import type { BuildingType, ResourceType } from "./types";
 import type { FactionGameState, GameState } from "./storage";
 import { appendChronicle } from "./chronicle";
+import { deserializeCombatReplayRecord, toCombatAIOutcome } from "./combatV2/consumers";
 
 export type TributePolicy = "generous" | "standard" | "harsh";
 export type VassalState = "loyal" | "restless" | "disloyal" | "rebellion";
@@ -56,6 +57,41 @@ export const VASSAL_ACCEPTANCE_RULES = {
 
 const RESOURCE_KEYS: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
 
+/** Returns only an AI assessment that can be reproduced from its saved canonical replay. */
+function latestVerifiedAICombatAssessment(
+  state: GameState,
+  factionId: string,
+  targetTerritoryId: string,
+) {
+  const candidates = [...(state.aiCombatAssessments ?? [])]
+    .filter((assessment) => assessment.factionId === factionId
+      && assessment.targetTerritoryId === targetTerritoryId)
+    .sort((a, b) => b.resolvedAtSeconds - a.resolvedAtSeconds || b.battleId.localeCompare(a.battleId));
+  for (const assessment of candidates) {
+    const serialized = (state.combatReplays ?? []).find((entry) => {
+      try { return deserializeCombatReplayRecord(entry).battleId === assessment.battleId; }
+      catch { return false; }
+    });
+    if (!serialized) continue;
+    try {
+      const replay = deserializeCombatReplayRecord(serialized);
+      const outcome = toCombatAIOutcome(replay.input, replay.result, factionId);
+      if (assessment.snapshotHash === replay.snapshotHash
+        && assessment.canonicalOutputHash === replay.canonicalOutputHash
+        && assessment.won === outcome.won
+        && assessment.ownLosses === outcome.ownLosses
+        && assessment.friendlyLosses === outcome.friendlyLosses
+        && assessment.opposingLosses === outcome.opposingLosses
+        && assessment.isAttackerSide === outcome.isAttackerSide
+        && assessment.captureEligible === outcome.captureEligible
+        && assessment.resultCode === outcome.resultCode) return assessment;
+    } catch {
+      // A malformed or non-matching assessment is ignored; the AI falls back to current force ratios.
+    }
+  }
+  return undefined;
+}
+
 /** Deterministic AI order selection from local force ratio and target ownership. */
 export function chooseAICombatOrder(
   state: GameState,
@@ -69,10 +105,7 @@ export function chooseAICombatOrder(
   const attackCount = Object.values(committedUnits).reduce((sum, count) => sum + (count ?? 0), 0);
   const defenseCount = Object.values(target.combatState?.localGarrison ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
   const ratio = defenseCount === 0 ? Number.POSITIVE_INFINITY : attackCount / defenseCount;
-  const previous = [...(state.aiCombatAssessments ?? [])]
-    .filter((assessment) => assessment.factionId === factionId
-      && assessment.targetTerritoryId === targetTerritoryId)
-    .sort((a, b) => b.resolvedAtSeconds - a.resolvedAtSeconds || b.battleId.localeCompare(a.battleId))[0];
+  const previous = latestVerifiedAICombatAssessment(state, factionId, targetTerritoryId);
   // A verified previous defeat with worse own losses makes the AI switch to a low-commitment raid.
   if (previous && !previous.won && previous.ownLosses > previous.opposingLosses) return "raid";
   if (ratio < 0.65) return "raid";
@@ -482,11 +515,9 @@ function dispatchAutonomousExpansion(
     && territory.ownerFactionId !== overlordId);
   const candidates = neutralTargets.length > 0 ? neutralTargets : hostileTargets;
   const retryPenalty = (territoryId: string): number => {
-    const previous = [...(state.aiCombatAssessments ?? [])]
-      .filter((assessment) => assessment.factionId === factionId && assessment.targetTerritoryId === territoryId)
-      .sort((a, b) => b.resolvedAtSeconds - a.resolvedAtSeconds || b.battleId.localeCompare(a.battleId))[0];
+    const previous = latestVerifiedAICombatAssessment(state, factionId, territoryId);
     if (!previous) return 0;
-    return previous.won ? 0 : 1000 + previous.ownLosses - previous.opposingLosses;
+    return previous.won ? 0 : 1000 + Math.max(0, previous.ownLosses - previous.opposingLosses);
   };
   const target = [...candidates].sort((a, b) =>
     retryPenalty(a.id) - retryPenalty(b.id) || distance(a) - distance(b) || a.id.localeCompare(b.id))[0];
