@@ -97,10 +97,10 @@ try {
   const neutralTarget = initial.territories.find((territory) =>
     territory.kind === "village" && territory.ownerFactionId === null);
   assert.ok(neutralTarget, "fixture requires a neutral village");
-  assert.equal(neutralTarget.combatState.localGarrison.spearman, 15,
-    "new neutral villages must persist their canonical spearman garrison");
-  assert.equal(neutralTarget.combatState.localGarrison.archer, 10,
-    "new neutral villages must persist their canonical archer garrison");
+  assert.equal(neutralTarget.combatState.localGarrison.spearman, 0,
+    "new neutral villages start without a field or garrison army");
+  assert.equal(neutralTarget.combatState.localGarrison.archer, 0,
+    "new neutral villages start without an archer garrison");
   const neutralPath = findMarchPath(initial, origin.position, neutralTarget.position);
   assert.ok(neutralPath && neutralPath.length > 1, "neutral village must have a deterministic route");
   const neutralFixture = {
