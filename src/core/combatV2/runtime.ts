@@ -56,14 +56,16 @@ export function resolveMarchCombatV2(
   state: GameState,
   marchId: string,
   targetTerritoryId: string,
+  neutralGuardian?: { readonly unitId: string; readonly quantity: number },
 ): RuntimeCombatOutcome {
   const march = state.marches.find((item) => item.id === marchId);
   if (!march) throw new Error(`Unknown arriving march: ${marchId}`);
   const target = state.territories.find((item) => item.id === targetTerritoryId);
   if (!target) throw new Error(`Unknown combat target: ${targetTerritoryId}`);
-  if (target.kind === "ruin" && target.ownerFactionId === null) {
-    throw new Error("Unclaimed ancient ruin guardian conversion is not yet supported by the canonical five-unit Combat V2 roster.");
+  if (target.kind === "ruin" && target.ownerFactionId === null && !neutralGuardian) {
+    throw new Error("An unclaimed ancient ruin requires its canonical guardian profile.");
   }
+
   if (target.ownerFactionId === march.factionId) throw new Error("A march cannot attack its own settlement.");
   const attackerFaction = state.factions.find((item) => item.id === march.factionId);
   if (!attackerFaction) throw new Error(`Unknown attacking faction: ${march.factionId}`);
@@ -100,7 +102,32 @@ export function resolveMarchCombatV2(
   }
   if (attackerStackIds.length === 0) throw new Error("Arriving march contains no canonical combat units.");
   const defenderFactionId = target.ownerFactionId;
-  world = { ...world, unitStacks };
+  if (neutralGuardian) {
+    if (target.kind !== "ruin" || defenderFactionId !== null) throw new Error("Guardian defenders may only be injected into an unclaimed ancient ruin.");
+    if (!Number.isSafeInteger(neutralGuardian.quantity) || neutralGuardian.quantity <= 0) throw new RangeError("Ancient guardian quantity must be a positive integer.");
+    const guardianUnitId = "imperial_guard" as const;
+    const neutralId = `neutral:${target.id}`;
+    const guardianStackId = `garrison:${target.id}:${guardianUnitId}`;
+    if (unitStacks[guardianStackId]) throw new Error(`Combat stack already exists: ${guardianStackId}`);
+    unitStacks[guardianStackId] = {
+      stackId: guardianStackId, ownerFactionId: neutralId, unitId: guardianUnitId,
+      quantity: neutralGuardian.quantity, sourceTerritoryId: target.id,
+      currentLocation: { ...target.position }, state: "garrison",
+    };
+    const local = world.territories[target.id];
+    world = {
+      ...world,
+      factions: { ...world.factions, [neutralId]: {
+        factionId: neutralId,
+        resourcesQ: Object.fromEntries(RESOURCES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>,
+        reservedResourcesQ: Object.fromEntries(RESOURCES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>,
+      } },
+      territories: { ...world.territories, [target.id]: { ...local, localGarrison: [...local.localGarrison, unitStacks[guardianStackId]] } },
+      unitStacks,
+    };
+  } else {
+    world = { ...world, unitStacks };
+  }
 
   world = lockCombatTerritory(world, target.id, march.id).state;
   world = reserveCombatStacks(world, march.id, attackerStackIds);
