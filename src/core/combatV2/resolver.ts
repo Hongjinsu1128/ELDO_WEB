@@ -57,6 +57,12 @@ function normalizeStacks(stacks: readonly UnitStack[], label: string): UnitStack
       throw new RangeError(`Invalid location for stack ${stack.stackId}.`);
     }
     if (!UNIT_ORDER.includes(stack.unitId)) throw new TypeError(`Unknown canonical combat unit: ${stack.unitId}`);
+    if (stack.combatStats) {
+      for (const key of ["atk", "defInf", "defCav", "spd", "carry", "food"] as const) {
+        const value = decimalToQ(stack.combatStats[key]);
+        if ((key === "carry" || key === "food") ? value < 0n : value <= 0n) throw new RangeError(`Invalid ${label} stat override: ${stack.stackId}.${key}`);
+      }
+    }
     if (stack.quantity > 0) result.push(stack);
   }
   return result;
@@ -193,7 +199,8 @@ function calculateAttackPower(
     }
     const terrainRaw = unit === "cavalry" ? terrainRow.cavalryAttack
       : unit === "archer" ? terrainRow.archerAttack : "1";
-    const baseAttackQ = count * unitStatQ(manifest, unit, "atk");
+    const baseAttackQ = sum(attackerStacks.filter((stack) => stack.unitId === unit).map((stack) =>
+      BigInt(stack.quantity) * (stack.combatStats ? decimalToQ(stack.combatStats.atk) : unitStatQ(manifest, unit, "atk"))));
     attack += mulQ(mulQ(baseAttackQ, counterWeightQ), decimalToQ(terrainRaw));
   }
   return attack;
@@ -346,9 +353,9 @@ export function resolveCombat(
   const defenderCounts = aggregate(defenders);
   const localCounts = aggregate(localGarrison);
   const supportCounts = aggregate(support);
-  const attackPowerQ = calculateAttackPower(attackerCounts, defenderCounts,
+  const attackPowerQ = calculateAttackPower(attacker, attackerCounts, defenderCounts,
     input.territory.combatTerrainId, manifest);
-  const defensePowerQ = calculateDefensePower(attackerCounts, localCounts, supportCounts,
+  const defensePowerQ = calculateDefensePower(attackerCounts, localGarrison, support, localCounts, supportCounts,
     input.territory.wallLevel, input.territory.combatTerrainId, manifest);
   if (attackPowerQ <= 0n) throw new Error("Combat attack power must be positive.");
 
@@ -440,7 +447,7 @@ export function resolveCombat(
     || commandType === "assault" && resultCode === "unopposed";
   const captureAllowed = captureEligible && loyaltyAfter === 0 && !input.territory.captureProtection.protected;
   const lootQ = commandType === "raid" && (resultCode === "attacker_win" || resultCode === "unopposed")
-    ? allocateLoot(attackerCasualties, input.lootableResourcesQ, manifest)
+    ? allocateLoot(attackerCasualties, attacker, input.lootableResourcesQ, manifest)
     : Object.fromEntries(RESOURCE_TYPES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>;
 
   const participantCommandIds = [...new Set([input.command.commandId, ...input.command.participantCommandIds])]
