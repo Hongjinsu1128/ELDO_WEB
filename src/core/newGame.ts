@@ -20,7 +20,7 @@ export const PROVISIONAL_START_RESOURCES = {
   gold: 100,
 } as const;
 
-/** Builds a complete GameState from a seeded world: capitals, neutral villages and ruins. No units or buildings yet. */
+/** Builds a complete GameState from a seeded world: capitals, neutral villages and ruins. The player starts with five spearmen; AI factions start without troops or buildings. */
 export function createInitialState(options: NewGameOptions): GameState {
   const world = generateContinentalWorld(options.seed, { terrainRevision: "v3" });
 
@@ -33,7 +33,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     queues: { buildings: [], units: [] },
     legacyProgress: { houseLegacyLevels: {}, imperialLegacyIds: [] },
     relicEffects: [],
-    units: {},
+    units: spawn.isPlayer ? { spearman: 5 } : {},
     buildings: {},
   }));
 
