@@ -202,9 +202,13 @@ try {
   const policyRelation = policyTick.state.vassalRelations.find((r) => r.vassalFactionId === hostile.id);
   assert.equal(policyRelation.discontent, 39, "standard policy must preserve discontent when the overlord is strong");
   assert.equal(policyRelation.tributePolicy, "standard", "hourly tick must persist the active policy");
-  assert.ok(policyTick.state.factions.find((f) => f.id === player.id).resources.wood
-    > policyFixture.factions.find((f) => f.id === player.id).resources.wood,
-    "standard policy must transfer a share of hourly production");
+  const overlordStockpileBeforePolicy = policyFixture.territories.find((territory) =>
+    territory.ownerFactionId === player.id && territory.kind === "capital");
+  const overlordStockpileAfterPolicy = policyTick.state.territories.find((territory) =>
+    territory.ownerFactionId === player.id && territory.kind === "capital");
+  assert.ok(overlordStockpileAfterPolicy.economyState.resources.wood
+    > overlordStockpileBeforePolicy.economyState.resources.wood,
+    "standard policy must transfer a share of hourly production into the local stockpile");
   const harshPolicy = setVassalTributePolicy(policyFixture, player.id, hostile.id, "harsh");
   assert.equal(harshPolicy.vassalRelations[0].tributeRate, 0.35, "harsh policy must set a 35% rate");
   assert.equal(harshPolicy.vassalRelations[0].discontent, 39, "changing policy must not erase existing discontent");
