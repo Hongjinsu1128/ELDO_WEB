@@ -54,6 +54,7 @@ export const UNIT_QUEUE_RULES: Record<UnitType, QueueItemDefinition> = {
 
 export interface QueueCompletion {
   factionId: string;
+  settlementId?: string;
   completedBuildings: BuildingQueueEntry[];
   completedUnits: UnitQueueEntry[];
 }
@@ -102,14 +103,16 @@ function unitBuildingRequirement(unitType: string): BuildingType {
   return "barracks";
 }
 
-function assertSettlementCommandTarget(state: GameState, factionId: string, settlementId?: string): void {
-  if (settlementId === undefined) return; // Backward-compatible legacy command.
-  const settlement = state.territories.find((territory) => territory.id === settlementId);
-  if (!settlement) throw new Error(`Unknown settlement: ${settlementId}.`);
+function resolveSettlementTarget(state: GameState, factionId: string, settlementId?: string) {
+  const settlement = settlementId === undefined
+    ? state.territories.find((territory) => territory.ownerFactionId === factionId && territory.kind === "capital")
+    : state.territories.find((territory) => territory.id === settlementId);
+  if (!settlement) throw new Error(settlementId ? `Unknown settlement: ${settlementId}.` : "Faction has no capital settlement.");
   if (settlement.ownerFactionId !== factionId) throw new Error("Settlement is not owned by this faction.");
-  if (settlement.kind !== "capital") {
-    throw new Error("This settlement has no independent queue in schema v3; non-capital construction requires the gated schema-v4 migration.");
+  if (!settlement.economyState || !settlement.combatState) {
+    throw new Error("Settlement-local economy is not initialized; this legacy state must be restarted for the schema-v4 runtime.");
   }
+  return settlement;
 }
 
 /** Enqueues and immediately pays for one building level. */
@@ -120,39 +123,34 @@ export function enqueueBuilding(
   queueId: string,
   settlementId?: string,
 ): GameState {
-  assertSettlementCommandTarget(state, factionId, settlementId);
+  const settlement = resolveSettlementTarget(state, factionId, settlementId);
   if (!queueId.trim()) throw new Error("Queue entry ID must not be empty.");
   const faction = state.factions.find((item) => item.id === factionId);
   if (!faction) throw new Error(`Unknown faction: ${factionId}.`);
-  // In schema v3, faction-wide facilities/queues are projected onto the capital.
-  // Until settlement-local persistence exists, this single legacy queue is the
-  // capital's one construction slot; recruitment remains an independent queue.
-  if (faction.queues.buildings.length >= BUILDING_QUEUE_SLOTS_PER_SETTLEMENT) {
+  const local = settlement.economyState!;
+  const localBuildings = settlement.combatState!.localBuildings;
+  if (local.buildingQueue.length >= BUILDING_QUEUE_SLOTS_PER_SETTLEMENT) {
     throw new Error("This settlement already has an active building construction.");
   }
-  const currentLevel = faction.buildings?.[buildingType] ?? 0;
-  const alreadyQueued = faction.queues.buildings.filter((entry) => entry.buildingType === buildingType).length;
+  const currentLevel = localBuildings[buildingType] ?? 0;
+  const alreadyQueued = local.buildingQueue.filter((entry) => entry.buildingType === buildingType).length;
   const targetLevel = currentLevel + alreadyQueued + 1;
   const definition = BUILDING_DEFINITIONS[buildingType];
   if (!definition) throw new Error(`Unknown building: ${buildingType}.`);
   const rule = BUILDING_QUEUE_RULES[buildingType](targetLevel);
-  if (!canAfford(faction.resources, rule.cost)) throw new Error("Insufficient resources for building.");
-  if (faction.queues.buildings.some((entry) => entry.id === queueId)
-    || faction.queues.units.some((entry) => entry.id === queueId)) {
+  if (!canAfford(local.resources, rule.cost)) throw new Error("Insufficient settlement resources for building.");
+  if (state.territories.some((territory) => territory.economyState
+    && [...territory.economyState.buildingQueue, ...territory.economyState.unitQueue].some((entry) => entry.id === queueId))) {
     throw new Error(`Duplicate queue entry ID: ${queueId}.`);
   }
-
+  const nextResources = deductCost(local.resources, rule.cost);
   return {
     ...state,
-    factions: state.factions.map((item) => item.id !== factionId ? item : ({
-      ...item,
-      resources: deductCost(item.resources, rule.cost),
-      queues: {
-        ...item.queues,
-        buildings: [...item.queues.buildings, {
-          id: queueId, buildingType, targetLevel, remainingSeconds: rule.durationSeconds,
-        }],
-      },
+    territories: state.territories.map((territory) => territory.id !== settlement.id ? territory : ({
+      ...territory,
+      economyState: { ...local, resources: nextResources, buildingQueue: [...local.buildingQueue, {
+        id: queueId, buildingType, targetLevel, remainingSeconds: rule.durationSeconds,
+      }] },
     })),
   };
 }
@@ -166,11 +164,13 @@ export function enqueueUnitTraining(
   queueId: string,
   settlementId?: string,
 ): GameState {
-  assertSettlementCommandTarget(state, factionId, settlementId);
+  const settlement = resolveSettlementTarget(state, factionId, settlementId);
   assertPositiveInteger(quantity, "Training quantity");
   if (!queueId.trim()) throw new Error("Queue entry ID must not be empty.");
   const faction = state.factions.find((item) => item.id === factionId);
   if (!faction) throw new Error(`Unknown faction: ${factionId}.`);
+  const local = settlement.economyState!;
+  const localBuildings = settlement.combatState!.localBuildings;
   const isBasicUnit = Object.prototype.hasOwnProperty.call(UNIT_QUEUE_RULES, unitType);
   let rule: QueueItemDefinition;
   if (isBasicUnit) {
@@ -183,30 +183,24 @@ export function enqueueUnitTraining(
   }
 
   const requiredBuilding = unitBuildingRequirement(unitType);
-  if ((faction.buildings?.[requiredBuilding] ?? 0) < 1) {
-    throw new Error(`Required building is missing: ${requiredBuilding}.`);
+  if ((localBuildings[requiredBuilding] ?? 0) < 1) {
+    throw new Error(`Required building is missing in this settlement: ${requiredBuilding}.`);
   }
   const cost = Object.fromEntries(
     Object.entries(rule.cost).map(([resource, amount]) => [resource, (amount ?? 0) * quantity]),
   ) as QueueResourceCost;
-  if (!canAfford(faction.resources, cost)) throw new Error("Insufficient resources for unit training.");
-  if (faction.queues.units.some((entry) => entry.id === queueId)
-    || faction.queues.buildings.some((entry) => entry.id === queueId)) {
+  if (!canAfford(local.resources, cost)) throw new Error("Insufficient settlement resources for unit training.");
+  if (state.territories.some((territory) => territory.economyState
+    && [...territory.economyState.buildingQueue, ...territory.economyState.unitQueue].some((entry) => entry.id === queueId))) {
     throw new Error(`Duplicate queue entry ID: ${queueId}.`);
   }
-
   return {
     ...state,
-    factions: state.factions.map((item) => item.id !== factionId ? item : ({
-      ...item,
-      resources: deductCost(item.resources, cost),
-      queues: {
-        ...item.queues,
-        units: [...item.queues.units, {
-          id: queueId, unitType, quantity,
-          remainingSeconds: rule.durationSeconds * quantity,
-        }],
-      },
+    territories: state.territories.map((territory) => territory.id !== settlement.id ? territory : ({
+      ...territory,
+      economyState: { ...local, resources: deductCost(local.resources, cost), unitQueue: [...local.unitQueue, {
+        id: queueId, unitType, quantity, remainingSeconds: rule.durationSeconds * quantity,
+      }] },
     })),
   };
 }
@@ -255,7 +249,43 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
     };
   });
   const factionById = new Map(factions.map((faction) => [faction.id, faction]));
+  const localCompletions: QueueCompletion[] = [];
   const territories = state.territories.map((territory) => {
+    if (territory.ownerFactionId && territory.economyState && territory.combatState) {
+      const local = territory.economyState;
+      const combat = territory.combatState;
+      const localBuildings = { ...combat.localBuildings };
+      const localGarrison = { ...combat.localGarrison };
+      const completedBuildings: BuildingQueueEntry[] = [];
+      const completedUnits: UnitQueueEntry[] = [];
+      const buildingQueue = local.buildingQueue.flatMap((entry) => {
+        const remainingSeconds = Math.max(0, entry.remainingSeconds - dtSeconds);
+        if (remainingSeconds === 0) {
+          localBuildings[entry.buildingType] = Math.max(localBuildings[entry.buildingType] ?? 0, entry.targetLevel);
+          completedBuildings.push({ ...entry, remainingSeconds: 0 });
+          return [];
+        }
+        return [{ ...entry, remainingSeconds }];
+      });
+      const unitQueue = local.unitQueue.flatMap((entry) => {
+        const remainingSeconds = Math.max(0, entry.remainingSeconds - dtSeconds);
+        if (remainingSeconds === 0) {
+          localGarrison[entry.unitType as keyof typeof localGarrison] =
+            (localGarrison[entry.unitType as keyof typeof localGarrison] ?? 0) + entry.quantity;
+          completedUnits.push({ ...entry, remainingSeconds: 0 });
+          return [];
+        }
+        return [{ ...entry, remainingSeconds }];
+      });
+      if (completedBuildings.length || completedUnits.length) {
+        localCompletions.push({ factionId: territory.ownerFactionId, settlementId: territory.id, completedBuildings, completedUnits });
+      }
+      return {
+        ...territory,
+        economyState: { ...local, buildingQueue, unitQueue },
+        combatState: { ...combat, localBuildings, localGarrison, wallLevel: localBuildings.wall ?? 0 },
+      };
+    }
     if (territory.kind !== "capital" || territory.ownerFactionId === null || !territory.combatState) {
       return territory;
     }
@@ -277,8 +307,24 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
       },
     };
   });
+  const capitalByFaction = new Map(territories.filter((territory) => territory.kind === "capital" && territory.ownerFactionId)
+    .map((territory) => [territory.ownerFactionId!, territory]));
+  const syncedFactions = factions.map((faction) => {
+    const capital = capitalByFaction.get(faction.id);
+    if (!capital?.combatState || !capital.economyState) return faction;
+    return {
+      ...faction,
+      resources: { ...capital.economyState.resources },
+      units: { ...capital.combatState.localGarrison },
+      buildings: { ...capital.combatState.localBuildings },
+      queues: {
+        buildings: capital.economyState.buildingQueue.map((entry) => ({ ...entry })),
+        units: capital.economyState.unitQueue.map((entry) => ({ ...entry })),
+      },
+    };
+  });
   return {
-    state: { ...state, factions, territories },
-    completions,
+    state: { ...state, factions: syncedFactions, territories },
+    completions: [...completions, ...localCompletions],
   };
 }
