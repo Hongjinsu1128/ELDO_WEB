@@ -1,7 +1,7 @@
 import { RESOURCE_TYPES, type ResourceType } from "../types";
 import type { GameState, TerritoryState } from "../storage";
 import { COMBAT_UNIT_IDS } from "./parameters";
-import { getSpecialUnitCombatProfile } from "../specialUnits";
+import { getHouseSpecialUnitDefinition, getSpecialUnitCombatProfile } from "../specialUnits";
 import { decimalToQ } from "./fixedPoint";
 import type {
   CanonicalBuildingId, TerritoryCombatState, UnitStack,
