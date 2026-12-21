@@ -5,6 +5,7 @@
 import type { GameSpeed, MarketResource } from "./economy";
 import type { BuildingType, UnitType } from "./types";
 import type { GameState, VictoryState } from "./storage";
+import type { ResourceAmounts } from "./types";
 import type { AIFactionEvent } from "./aiFactions";
 
 export type { GameState, VictoryState };
@@ -17,6 +18,7 @@ export type Command =
   | { readonly type: "RequestJointAttack"; readonly overlordFactionId: string; readonly targetTerritoryId: string }
   | { readonly type: "SetVassalTributePolicy"; readonly overlordFactionId: string; readonly vassalFactionId: string; readonly policy: "generous" | "standard" | "harsh" }
   | { readonly type: "ExchangeMarketResources"; readonly factionId: string; readonly resource: MarketResource; readonly lots: number; readonly settlementId?: string }
+  | { readonly type: "DispatchResourceTransport"; readonly factionId: string; readonly originSettlementId: string; readonly destinationSettlementId: string; readonly cargo: Partial<ResourceAmounts>; readonly transportId: string }
   | { readonly type: "EnqueueBuilding"; readonly factionId: string; readonly buildingType: BuildingType; readonly queueId: string; readonly settlementId?: string }
   | { readonly type: "EnqueueUnitTraining"; readonly factionId: string; readonly unitType: UnitType; readonly quantity: number; readonly queueId: string; readonly settlementId?: string }
   | { readonly type: "DispatchMarch"; readonly factionId: string; readonly targetTerritoryId: string; readonly units: Partial<Record<UnitType, number>>; readonly marchId: string; readonly originTerritoryId?: string; readonly combatOrder?: "raid" | "skirmish" | "assault" };
