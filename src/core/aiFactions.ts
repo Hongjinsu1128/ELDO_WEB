@@ -1,5 +1,8 @@
 import { dispatchMarchToTerritory } from "./march";
-import { calculateSettlementEconomyRates } from "./economy";
+import { calculateSettlementEconomyRates, UNIT_UPKEEP_PER_HOUR } from "./economy";
+import { getSpecialUnitFoodUpkeep } from "./specialUnits";
+import { AI_TEMPERAMENT_ENABLED, getAiTemperament, getAiTemperamentHooks } from "./aiTemperament";
+import type { AiTemperament, AiTemperamentRegion } from "./aiTemperament";
 import { enqueueBuilding, enqueueUnitTraining } from "./queues";
 import { dispatchResourceTransport, RESOURCE_TRANSPORT_RULES } from "./resourceTransport";
 import type { BuildingType, ResourceType } from "./types";
@@ -60,6 +63,57 @@ export const VASSAL_ACCEPTANCE_RULES = {
 } as const;
 
 const RESOURCE_KEYS: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
+export interface AITemperamentRuntimeOptions {
+  /** Explicit opt-in for tests/controlled simulations. Production default remains disabled. */
+  readonly enabled?: boolean;
+  /** Deterministic fixture override; never persisted into GameState. */
+  readonly overrides?: Readonly<Record<string, AiTemperament>>;
+}
+
+function temperamentEnabled(options: AITemperamentRuntimeOptions): boolean {
+  return options.enabled ?? AI_TEMPERAMENT_ENABLED;
+}
+
+function factionTemperamentRegion(state: GameState, factionId: string): AiTemperamentRegion | undefined {
+  const capital = state.territories.find((territory) => territory.ownerFactionId === factionId
+    && territory.kind === "capital");
+  if (!capital) return undefined;
+  const tile = state.worldTiles.find((item) => item.x === capital.position.x && item.y === capital.position.y);
+  return tile && ["north", "south", "west", "east"].includes(tile.climateZone)
+    ? tile.climateZone as AiTemperamentRegion : undefined;
+}
+
+function resolveFactionTemperament(
+  state: GameState,
+  factionId: string,
+  options: AITemperamentRuntimeOptions,
+): AiTemperament {
+  return options.overrides?.[factionId]
+    ?? getAiTemperament(state.worldSeed, factionId, factionTemperamentRegion(state, factionId));
+}
+
+function isFactionInSurvivalMode(state: GameState, factionId: string): boolean {
+  const owned = state.territories.filter((territory) => territory.ownerFactionId === factionId);
+  const underIncomingMarch = state.marches.some((march) => march.factionId !== factionId
+    && owned.some((territory) => territory.position.x === march.destination.x
+      && territory.position.y === march.destination.y));
+  if (underIncomingMarch) return true;
+  const foodStockpile = owned.reduce((sum, territory) =>
+    sum + (territory.economyState?.resources.food ?? 0), 0);
+  const totals: Record<string, number> = factionLocalArmyTotals(state, factionId);
+  for (const march of state.marches.filter((item) => item.factionId === factionId)) {
+    for (const [unitId, quantity] of Object.entries(march.units)) {
+      totals[unitId] = (totals[unitId] ?? 0) + (quantity ?? 0);
+    }
+  }
+  const hourlyFoodUpkeep = Object.entries(totals).reduce((sum, [unitId, quantity]) => {
+    const base = UNIT_UPKEEP_PER_HOUR[unitId as keyof typeof UNIT_UPKEEP_PER_HOUR]?.food;
+    return sum + (quantity ?? 0) * (base ?? getSpecialUnitFoodUpkeep(unitId) ?? 1);
+  }, 0);
+  return hourlyFoodUpkeep > 0
+    && foodStockpile < hourlyFoodUpkeep * 6;
+}
+
 
 /** Returns only an AI assessment that can be reproduced from its saved canonical replay. */
 function latestVerifiedAICombatAssessment(
@@ -208,6 +262,7 @@ export function calculateVassalAcceptanceScore(
   state: GameState,
   overlordFactionId: string,
   vassalFactionId: string,
+  temperamentOptions: AITemperamentRuntimeOptions = {},
 ): number {
   const overlord = factionById(state, overlordFactionId);
   const vassal = factionById(state, vassalFactionId);
@@ -243,7 +298,10 @@ export function calculateVassalAcceptanceScore(
       ? -VASSAL_ACCEPTANCE_RULES.existingOverlordHigherPrestigePenalty
       : -VASSAL_ACCEPTANCE_RULES.existingOverlordPenalty
     : 0;
-  return Math.round(powerScore + rankBonus + geoScore + cappedWarPressure + overlordPenalty);
+  const temperamentAdjustment = temperamentEnabled(temperamentOptions) && vassal.aiControlled
+    ? getAiTemperamentHooks(resolveFactionTemperament(state, vassalFactionId, temperamentOptions)).vassalAcceptanceAdjustment
+    : 0;
+  return Math.round(powerScore + rankBonus + geoScore + cappedWarPressure + overlordPenalty + temperamentAdjustment);
 }
 
 /** Establishes a separate vassal faction; territory, troops and identity are not absorbed. */
@@ -251,6 +309,7 @@ export function establishVassalage(
   state: GameState,
   overlordFactionId: string,
   vassalFactionId: string,
+  temperamentOptions: AITemperamentRuntimeOptions = {},
 ): GameState {
   if (overlordFactionId === vassalFactionId) throw new Error("A faction cannot become its own vassal.");
   const overlord = factionById(state, overlordFactionId);
@@ -266,7 +325,7 @@ export function establishVassalage(
   if (relations.filter((relation) => relation.overlordFactionId === overlordFactionId).length >= maxDirectVassals) {
     throw new Error(`A ${overlordRank.replace("_", " ")} may have at most ${maxDirectVassals} direct vassals.`);
   }
-  const acceptanceScore = calculateVassalAcceptanceScore(state, overlordFactionId, vassalFactionId);
+  const acceptanceScore = calculateVassalAcceptanceScore(state, overlordFactionId, vassalFactionId, temperamentOptions);
   if (acceptanceScore < AI_FACTION_RULES.minimumAcceptanceScore) {
     throw new Error(`Vassal acceptance score ${acceptanceScore} is below the required ${AI_FACTION_RULES.minimumAcceptanceScore}.`);
   }
@@ -449,6 +508,7 @@ function queueAutonomousDecision(
   state: GameState,
   factionId: string,
   now: number,
+  trainingBatchSize = AI_FACTION_RULES.trainingBatchSize,
 ): { state: GameState; events: AIFactionEvent[] } {
   let next = state;
   const capital = next.territories.find((territory) =>
@@ -516,14 +576,14 @@ function queueAutonomousDecision(
     for (const unitType of trainingCandidates) {
       try {
         next = enqueueUnitTraining(
-          next, factionId, unitType, AI_FACTION_RULES.trainingBatchSize,
+          next, factionId, unitType, trainingBatchSize,
           `ai-training-${factionId}-${Math.floor(now)}`,
           refreshedCapital.id,
         );
         return {
           state: next,
           events: [{ kind: "ai_training_queued", factionId, unitType,
-            quantity: AI_FACTION_RULES.trainingBatchSize }],
+            quantity: trainingBatchSize }],
         };
       } catch {
         // Try the next unlocked unit through the same validated player recruitment path.
@@ -593,8 +653,10 @@ function dispatchAutonomousExpansion(
   state: GameState,
   factionId: string,
   now: number,
+  dispatchShare = AI_FACTION_RULES.jointAttackGarrisonShare,
+  survivalMode = false,
 ): GameState {
-  if (state.marches.some((march) => march.factionId === factionId)) return state;
+  if (survivalMode || state.marches.some((march) => march.factionId === factionId)) return state;
   const capital = state.territories.find((territory) =>
     territory.ownerFactionId === factionId && territory.kind === "capital");
   const origin = selectMilitaryOrigin(state, factionId);
@@ -623,7 +685,7 @@ function dispatchAutonomousExpansion(
   const units: Record<string, number> = {};
   for (const [unitType, garrison] of Object.entries(origin.combatState.localGarrison).sort(([a], [b]) => a.localeCompare(b))) {
     if (unitType === "imperial_guard") continue;
-    const amount = Math.floor((garrison ?? 0) * AI_FACTION_RULES.jointAttackGarrisonShare);
+    const amount = Math.floor((garrison ?? 0) * dispatchShare);
     if (amount > 0) units[unitType] = amount;
   }
   if (Object.values(units).reduce((sum, count) => sum + count, 0) < 5) return state;
@@ -720,7 +782,11 @@ export function dispatchAILogistics(
   }
 }
 
-export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTickResult {
+export function tickAIFactions(
+  state: GameState,
+  dtSeconds: number,
+  temperamentOptions: AITemperamentRuntimeOptions = {},
+): AIFactionTickResult {
   if (!Number.isFinite(dtSeconds) || dtSeconds < 0) {
     throw new Error("AI tick delta must be a finite, non-negative number of seconds.");
   }
@@ -777,8 +843,13 @@ export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTi
           secondaryFactionId: relation.vassalFactionId, data: { reason: "rebellion" } }]);
         ended = true; break;
       }
+      const vassalFaction = factionById(next, relation.vassalFactionId);
+      const vassalHooks = temperamentEnabled(temperamentOptions) && vassalFaction.aiControlled
+        ? getAiTemperamentHooks(resolveFactionTemperament(next, relation.vassalFactionId, temperamentOptions))
+        : null;
       if (vassalState === "disloyal"
-        && getVassalDecisionRoll(next.worldSeed, relation.vassalFactionId, hour, "independence") < 0.15) {
+        && getVassalDecisionRoll(next.worldSeed, relation.vassalFactionId, hour, "independence")
+          < (vassalHooks?.independenceProbability ?? 0.15)) {
         events.push({ kind: "vassal_independence", overlordFactionId: relation.overlordFactionId,
           vassalFactionId: relation.vassalFactionId, discontent });
         next = appendChronicle(next, [{ type: "vassalage_ended", primaryFactionId: relation.overlordFactionId,
@@ -791,7 +862,13 @@ export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTi
     if (relation.pendingAttackTargetTerritoryId) {
       const state = getVassalState(relation.discontent ?? 0);
       const hour = Math.floor(now / relation.tributeIntervalSeconds);
-      if (state === "restless" && getVassalDecisionRoll(next.worldSeed, relation.vassalFactionId, hour, "strike_refusal") < 0.30) {
+      const vassalFaction = factionById(next, relation.vassalFactionId);
+      const vassalHooks = temperamentEnabled(temperamentOptions) && vassalFaction.aiControlled
+        ? getAiTemperamentHooks(resolveFactionTemperament(next, relation.vassalFactionId, temperamentOptions))
+        : null;
+      if (state === "restless"
+        && getVassalDecisionRoll(next.worldSeed, relation.vassalFactionId, hour, "strike_refusal")
+          < (vassalHooks?.strikeRefusalProbability ?? 0.30)) {
         events.push({ kind: "vassal_strike_refused", overlordFactionId: relation.overlordFactionId,
           vassalFactionId: relation.vassalFactionId, targetTerritoryId: relation.pendingAttackTargetTerritoryId });
       } else {
@@ -808,14 +885,23 @@ export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTi
     if (!faction.aiControlled) continue;
     const lastDecision = faction.nextAiDecisionAt ?? 0;
     if (now < lastDecision) continue;
-    const result = queueAutonomousDecision(next, faction.id, now);
+    const personality = temperamentEnabled(temperamentOptions)
+      ? getAiTemperamentHooks(resolveFactionTemperament(next, faction.id, temperamentOptions))
+      : null;
+    const survivalMode = temperamentEnabled(temperamentOptions)
+      && isFactionInSurvivalMode(next, faction.id);
+    const trainingBatchSize = personality && !survivalMode
+      ? personality.trainingBatchSize : AI_FACTION_RULES.trainingBatchSize;
+    const result = queueAutonomousDecision(next, faction.id, now, trainingBatchSize);
     next = {
       ...result.state,
       factions: result.state.factions.map((item) => item.id === faction.id
         ? { ...item, nextAiDecisionAt: now + AI_FACTION_RULES.decisionIntervalSeconds }
         : item),
     };
-    next = dispatchAutonomousExpansion(next, faction.id, now);
+    next = dispatchAutonomousExpansion(next, faction.id, now,
+      personality && !survivalMode ? personality.expansionShare : AI_FACTION_RULES.jointAttackGarrisonShare,
+      survivalMode);
     const logistics = dispatchAILogistics(next, faction.id, now);
     next = logistics.state;
     if (logistics.event) events.push(logistics.event);
