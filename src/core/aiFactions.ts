@@ -1,5 +1,5 @@
 import { dispatchMarchToTerritory } from "./march";
-import { calculateEconomyRates } from "./economy";
+import { calculateEconomyRates, calculateSettlementEconomyRates } from "./economy";
 import { enqueueBuilding, enqueueUnitTraining } from "./queues";
 import type { BuildingType, ResourceType } from "./types";
 import type { FactionGameState, GameState } from "./storage";
@@ -374,6 +374,45 @@ function payTribute(
   const stateAtPayment = getVassalState(discontent);
   const stateMultiplier = stateAtPayment === "loyal" ? 1 : stateAtPayment === "restless" ? 0.75 : 0;
   const rate = VASSAL_POLICY_RULES.tributeRate[policy] * stateMultiplier;
+  const vassalCapital = state.territories.find((territory) =>
+    territory.ownerFactionId === vassal.id && territory.kind === "capital");
+  const overlordCapital = state.territories.find((territory) =>
+    territory.ownerFactionId === overlord.id && territory.kind === "capital");
+  if (vassalCapital?.economyState && overlordCapital?.economyState) {
+    const hourlyRates = calculateSettlementEconomyRates(state, vassalCapital.id);
+    const sourceResources = { ...vassalCapital.economyState.resources };
+    const destinationResources = { ...overlordCapital.economyState.resources };
+    const paid = {} as Record<ResourceType, number>;
+    for (const key of RESOURCE_KEYS) {
+      const producedPerHour = Math.max(0, hourlyRates[key]);
+      const destinationSpace = Math.max(0, overlordCapital.economyState.storageCapacity[key] - destinationResources[key]);
+      const amount = Math.min(sourceResources[key], destinationSpace, Math.floor(producedPerHour * rate));
+      paid[key] = amount;
+      sourceResources[key] -= amount;
+      destinationResources[key] += amount;
+    }
+    const territories = state.territories.map((territory) => {
+      if (territory.id === vassalCapital.id) return {
+        ...territory, economyState: { ...vassalCapital.economyState!, resources: sourceResources },
+      };
+      if (territory.id === overlordCapital.id) return {
+        ...territory, economyState: { ...overlordCapital.economyState!, resources: destinationResources },
+      };
+      return territory;
+    });
+    return {
+      state: {
+        ...state,
+        territories,
+        factions: state.factions.map((faction) => {
+          if (faction.id === vassal.id) return { ...faction, resources: sourceResources };
+          if (faction.id === overlord.id) return { ...faction, resources: destinationResources };
+          return faction;
+        }),
+      },
+      paid,
+    };
+  }
   const hourlyRates = calculateEconomyRates(state)[vassal.id];
   const paid = {} as Record<ResourceType, number>;
   const vassalResources = { ...vassal.resources };
