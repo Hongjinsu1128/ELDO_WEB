@@ -174,7 +174,7 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 
 
 ## Legacy special-unit archetypes and AI recruitment
-- House House special units retain their persistent IDs (for example, `house_special_01`) and now resolve through an explicit 18-entry balance sheet in `src/core/specialUnits.ts`. Every house has independent attack, infantry defense, cavalry defense, movement speed, carry capacity, food upkeep, recruitment cost and training duration. No numerical stat is inherited from the shared base-unit manifest.
+- House special units retain their persistent IDs (for example, `house_special_01`) and now resolve through an explicit 18-entry balance sheet in `src/core/specialUnits.ts`. Every house has independent attack, infantry defense, cavalry defense, movement speed, carry capacity, food upkeep, recruitment cost and training duration. No numerical stat is inherited from the shared base-unit manifest.
 - Combat V2 remains the only battle resolver. The stack's canonical unit class is used only for shared counter and terrain classification; its per-house numerical overrides are consumed by the same attack, defense and loot calculations.
 - The world adapter and march runtime attach the same house-specific stat sheet to garrison and marching stacks. Persistent source IDs remain intact through combat projection.
 - House-specific movement speed is used by march travel-time calculation; house-specific food upkeep is used by settlement and marching-army economy rates.
@@ -182,3 +182,12 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 - AI first prioritizes an unlocked house special unit that is not yet present in its garrison, then considers tactical-class representation, with stable ID ordering as a deterministic tie-break.
 - The 18 numerical sheets are first-pass provisional balance values because house names, lore and final faction identities have not been authored. They are independently tunable without changing the shared Combat V2 formulas.
 - Regression coverage verifies all 18 unique stat/training sheets, adapter preservation, and that Combat V2 attack power changes when a house-specific stat sheet is applied.
+
+
+## House-specific tactical roles and counter matchups
+- The 18 house special units now each have a distinct tactical role identity (for example, pike wall, longbow pressure, shock lancer, siege sapper and cataphract) and an explicit six-target matchup table.
+- Combat V2 applies the role matchup as a deterministic, defender-composition-weighted modifier to each attacking stack. Existing shared unit counters, terrain modifiers, casualty formulas and settlement resolution remain in the one canonical resolver.
+- Base units and special-unit IDs without a house role use a neutral matchup multiplier of 1.0; no fallback role bonus is invented.
+- AI recruitment evaluates the nearest hostile settlement's current garrison composition, ranks unlocked house specials by weighted matchup suitability, then uses local roster balance and stable unit-ID ordering as tie-breaks. If no hostile garrison is visible, matchup suitability is neutral.
+- Regression tests cover all 18 unique role and matchup tables, explicit anti-cavalry role behavior, neutral fallback, and deterministic identical-snapshot resolution.
+- Role names and matchup coefficients are first-pass design/balance values pending final house lore and playtest tuning.
