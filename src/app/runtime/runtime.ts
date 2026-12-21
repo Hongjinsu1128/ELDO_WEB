@@ -212,7 +212,10 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
   };
 
   const startNewGame = (): void => {
-    if (state.getSnapshot().screen !== "new-game") return;
+    const current = state.getSnapshot();
+    // A confirmed restart from the title screen is valid even when a save is already loaded.
+    if (current.screen !== "new-game" && current.screen !== "ready") return;
+    stopTimeLoop();
     state.set({
       screen: "ready",
       core: createGameStore(createInitialState({ seed: createWorldSeed() })),
