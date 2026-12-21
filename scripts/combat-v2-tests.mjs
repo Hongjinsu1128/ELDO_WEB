@@ -385,6 +385,44 @@ try {
   assert.equal(houseCarry.lootQ.wood, 600n * Q,
     "Combat V2 loot capacity must use house_special_03's canonical 60 carry stat");
 
+  const lawrenceStats = specialUnits.getHouseSpecialUnitDefinition("house_special_02").stats;
+  const lawrenceCarryInput = makeInput({
+    commandType: "raid", attackerUnit: "cavalry", attackerCount: 10,
+    defenderUnit: "spearman", defenderCount: 0,
+    attackerStacks: [{
+      ...makeStack("lawrence-carrier", "attacker", "cavalry", 10, "marching"),
+      sourceUnitId: "house_special_02",
+      combatStats: lawrenceStats,
+    }],
+    lootableResourcesQ: { wood: 5_000n * Q, stone: 0n, iron: 0n, food: 0n, gold: 0n },
+  });
+  const lawrenceCarry = resolver.resolveCombat(lawrenceCarryInput);
+  assert.equal(lawrenceCarry.lootQ.wood, 1_800n * Q,
+    "S4 must multiply Lawrence's 120 carry by 1.5 during raids");
+
+  const crowellStats = specialUnits.getHouseSpecialUnitDefinition("house_special_18").stats;
+  const crowellBaseInput = makeInput({
+    commandType: "raid", attackerUnit: "archer", attackerCount: 10,
+    defenderUnit: "spearman", defenderCount: 10,
+    attackerStacks: [{
+      ...makeStack("crowell-base", "attacker", "archer", 10, "marching"),
+      combatStats: crowellStats,
+    }],
+  });
+  const crowellRaidInput = withSnapshotHash({
+    ...crowellBaseInput,
+    attackerStacks: [{
+      ...crowellBaseInput.attackerStacks[0],
+      sourceUnitId: "house_special_18",
+    }],
+  });
+  const crowellBaseResult = resolver.resolveCombat(crowellBaseInput);
+  const crowellRaidResult = resolver.resolveCombat(crowellRaidInput);
+  const baseCrowellLosses = crowellBaseResult.casualties.find((entry) => entry.stackId === "crowell-base").losses;
+  const specialCrowellLosses = crowellRaidResult.casualties.find((entry) => entry.stackId === "crowell-base").losses;
+  assert.equal(specialCrowellLosses, Math.floor(baseCrowellLosses * 0.8),
+    "S3 must reduce Crowell raid casualties by 20% without changing other raid rules");
+
 
 
   const g02Input = makeGoldenInput({
