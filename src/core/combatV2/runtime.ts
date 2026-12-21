@@ -6,6 +6,8 @@ import { COMBAT_RULESET_VERSION, BALANCE_PARAMETER_VERSION } from "./versions";
 import { decimalToQ, qToDecimal } from "./fixedPoint";
 import { hashCombatInputSnapshot } from "./canonical";
 import { resolveCombat } from "./resolver";
+import { serializeCombatReplayRecord, createCombatReplayRecord } from "./consumers";
+import { GAME_STATE_SCHEMA_VERSION } from "../storage";
 import { applyCombatResult, lockCombatTerritory, reserveCombatStacks } from "./settlement";
 import { createCombatWorldFromGameState } from "./worldAdapter";
 import type { CombatCommandType, CombatInputSnapshot, UnitStack } from "./types";
@@ -168,8 +170,11 @@ export function resolveMarchCombatV2(
     resourcesByFaction.set(faction.id, Object.fromEntries(RESOURCES.map((resource) =>
       [resource, Number(qToDecimal(account.resourcesQ[resource]))])) as GameState["factions"][number]["resources"]);
   }
+  const replayRecord = createCombatReplayRecord(input, result, { saveSchemaVersion: GAME_STATE_SCHEMA_VERSION });
+  const serializedReplay = serializeCombatReplayRecord(replayRecord);
   let nextState: GameState = {
     ...state,
+    combatReplays: [...(state.combatReplays ?? []), serializedReplay],
     factions: state.factions.map((faction) => ({
       ...faction,
       resources: resourcesByFaction.get(faction.id) ?? faction.resources,
