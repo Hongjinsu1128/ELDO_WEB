@@ -52,3 +52,8 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - No field army, supply-line or field-ration system.
 - No active V1 fallback.
 - No production deployment or main-branch merge as part of this cutover.
+
+
+## Replay persistence
+
+- Canonical Combat V2 replay records are generated when an arriving march settles and persisted in `GameState.combatReplays` as verified JSON-safe serialized strings. Each record retains the input snapshot, ruleset/balance versions, snapshot hash, and canonical output hash.
