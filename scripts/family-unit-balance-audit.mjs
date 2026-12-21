@@ -15,6 +15,20 @@ try {
   // Every base-unit consumer must adapt one canonical archetype. This prevents
   // recruitment, travel, family baselines and combat from silently drifting.
   for (const [unitId, archetype] of Object.entries(BASE_UNIT_ARCHETYPES)) {
+    assert.equal(archetype.id, unitId, `archetype key and id must match for ${unitId}`);
+    assert.ok(archetype.stats.attack > 0 && archetype.stats.infantryDefense > 0
+      && archetype.stats.cavalryDefense > 0 && archetype.stats.speed > 0,
+    `combat stats and movement speed must be positive for ${unitId}`);
+    assert.ok(archetype.stats.carry >= 0 && archetype.stats.foodUpkeep >= 0,
+      `carry and food upkeep cannot be negative for ${unitId}`);
+    assert.ok(archetype.trainingDurationSeconds > 0,
+      `training duration must be positive for ${unitId}`);
+    assert.ok(Object.values(archetype.cost).every((amount) => Number.isFinite(amount) && amount > 0),
+      `all configured recruitment costs must be positive for ${unitId}`);
+    assert.ok(archetype.counters.every((target) => target in BASE_UNIT_ARCHETYPES),
+      `all counter targets must be canonical unit classes for ${unitId}`);
+    assert.ok(archetype.counters.every((target, index) => archetype.counters.indexOf(target) === index),
+      `counter targets must be unique for ${unitId}`);
     assert.deepEqual(FAMILY_UNIT_BASE_STATS[unitId], archetype.stats,
       `family baseline must match the canonical ${unitId} archetype`);
     assert.deepEqual(COMBAT_PARAMETER_MANIFEST.units[unitId], {
@@ -25,7 +39,7 @@ try {
     assert.deepEqual(UNIT_QUEUE_RULES[unitId], {
       cost: archetype.cost, durationSeconds: archetype.trainingDurationSeconds,
     }, `recruitment must use canonical ${unitId} cost and training duration`);
-    assert.equal(UNIT_MOVEMENT_SPEED[unitId], archetype.movementSpeed,
+    assert.equal(UNIT_MOVEMENT_SPEED[unitId], archetype.stats.speed,
       `marching must use canonical ${unitId} movement speed`);
     assert.equal(UNIT_DEFINITIONS[unitId].role, archetype.role,
       `unit catalogue must use canonical ${unitId} role`);
