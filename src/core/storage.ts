@@ -395,6 +395,10 @@ function hasValidGameStateReferences(value: Record<string, unknown>): boolean {
     territoryCoordinates.add(key);
   }
 
+  const assessments = (value.aiCombatAssessments ?? []) as AICombatAssessment[];
+  if (assessments.some((assessment) => !factionIds.has(assessment.factionId)
+    || !territoryIds.has(assessment.targetTerritoryId))) return false;
+
   const marches = value.marches as MarchState[];
   const marchIds = new Set<string>();
   const isValidPath = (keys: string[]): boolean => {
