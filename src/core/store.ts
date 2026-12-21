@@ -5,6 +5,7 @@ import { performCoronation, performGrandLordPromotion } from "./kingdom";
 import { dispatchMarchToTerritory } from "./march";
 import { enqueueBuilding, enqueueUnitTraining } from "./queues";
 import { exchangeMarketResources } from "./economy";
+import { dispatchResourceTransport } from "./resourceTransport";
 import { tickSimulation } from "./simulation";
 import { isGameState } from "./storage";
 import { isGameSpeed, MAX_ADVANCE_GAME_SECONDS, planSimulationSteps } from "./timeStep";
@@ -73,6 +74,9 @@ function reduce(
         return { state: setVassalTributePolicy(state, command.overlordFactionId, command.vassalFactionId, command.policy) };
       case "ExchangeMarketResources":
         return { state: exchangeMarketResources(state, command.factionId, command.resource, command.lots, command.settlementId) };
+      case "DispatchResourceTransport":
+        return { state: dispatchResourceTransport(state, command.factionId, command.originSettlementId,
+          command.destinationSettlementId, command.cargo, command.transportId) };
       case "EnqueueBuilding":
         return { state: enqueueBuilding(state, command.factionId, command.buildingType, command.queueId, command.settlementId) };
       case "EnqueueUnitTraining":
