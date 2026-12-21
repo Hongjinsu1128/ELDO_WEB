@@ -191,3 +191,10 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 - AI recruitment evaluates the nearest hostile settlement's current garrison composition, ranks unlocked house specials by weighted matchup suitability, then uses local roster balance and stable unit-ID ordering as tie-breaks. If no hostile garrison is visible, matchup suitability is neutral.
 - Regression tests cover all 18 unique role and matchup tables, explicit anti-cavalry role behavior, neutral fallback, and deterministic identical-snapshot resolution.
 - Role names and matchup coefficients are first-pass design/balance values pending final house lore and playtest tuning.
+
+
+## House role visibility in battle reports
+- The saved Combat V2 replay already preserves each stack's original `sourceUnitId`; report presentation now resolves that ID through the same 18-entry house-special definition table.
+- Battle reports show the attacker, local defender garrison and field-support composition with the house ID and Korean tactical-role label. Casualty rows join back to their original stack ID so a special unit is not mislabeled as only its shared canonical combat class.
+- No new role field is copied into simulation state or the save schema. The role label is a deterministic presentation projection from the verified replay input.
+- Phase 12 battle-report validation now checks that a special unit's original ID and role survive dispatch, Combat V2 resolution and saved replay serialization, and that casualty rows remain joinable to that stack.
