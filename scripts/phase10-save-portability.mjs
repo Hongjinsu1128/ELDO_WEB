@@ -48,11 +48,32 @@ try {
   assert.equal(restoredProgress.elapsedSeconds, initial.elapsedSeconds + 3600,
     "portable import must preserve progressed game time");
 
-  for (const invalid of ["", "{", "{}", JSON.stringify({ format: "other", version: 3, state: initial }),
+  const schemaV3Envelope = { format: "eldoria-save", version: 3, state: { ...initial, schemaVersion: 3 } };
+  assert.throws(() => importGameState(JSON.stringify(schemaV3Envelope)), /Unsupported save version/,
+    "schema v3 saves must be rejected explicitly after the approved v4 cutover");
+  const missingLocalEconomy = {
+    ...initial,
+    territories: initial.territories.map((territory, index) => {
+      if (index !== 0) return territory;
+      const { economyState: _economyState, ...withoutEconomy } = territory;
+      return withoutEconomy;
+    }),
+  };
+  assert.equal(isGameState(missingLocalEconomy), false,
+    "schema v4 must reject territories without local economy state");
+  const factionMirror = {
+    ...initial,
+    factions: initial.factions.map((faction, index) => index === 0
+      ? { ...faction, resources: { wood: 1, stone: 1, iron: 1, food: 1, gold: 1 } }
+      : faction),
+  };
+  assert.equal(isGameState(factionMirror), false,
+    "schema v4 must reject faction-wide resource mirrors");
+  for (const invalid of ["", "{", "{}", JSON.stringify({ format: "other", version: 4, state: initial }),
     JSON.stringify({ format: "eldoria-save", version: 99, state: initial }),
-    JSON.stringify({ format: "eldoria-save", version: 3, state: { ...initial, worldSeed: "" } }),
-    JSON.stringify({ format: "eldoria-save", version: 3, state: { ...initial, combatReplays: [{ malformed: true }] } }),
-    JSON.stringify({ format: "eldoria-save", version: 3, state: { ...initial, aiCombatAssessments: [{ factionId: "ai", ownLosses: -1 }] } })]) {
+    JSON.stringify({ format: "eldoria-save", version: 4, state: { ...initial, worldSeed: "" } }),
+    JSON.stringify({ format: "eldoria-save", version: 4, state: { ...initial, combatReplays: [{ malformed: true }] } }),
+    JSON.stringify({ format: "eldoria-save", version: 4, state: { ...initial, aiCombatAssessments: [{ factionId: "ai", ownLosses: -1 }] } })]) {
     assert.throws(() => importGameState(invalid), undefined, "invalid or unsupported files must be rejected");
   }
 
