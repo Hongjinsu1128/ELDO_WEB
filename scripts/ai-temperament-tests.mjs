@@ -78,7 +78,7 @@ try {
           combatState: { ...territory.combatState, localGarrison: { ...territory.combatState.localGarrison, spearman: 20 } },
         } : territory),
       };
-      assert.equal(isGameState(armed), true, `invalid AI scenario fixture for combo ${index}, seed ${seed}`);
+      assert.equal(isGameState(armed), true, `invalid AI scenario fixture for combo ${index}, seed ${seed}: ${JSON.stringify(getGameStateValidationReport(armed))}`);
       const options = { enabled: true, overrides: { [faction.id]: combinations[index] } };
       const runScenario = () => {
         let current = armed;
