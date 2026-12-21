@@ -1,6 +1,7 @@
 import type { ImperialLegacyDefinition } from "./types";
 import { tickEconomy, type GameSpeed } from "./economy";
 import { tickQueues } from "./queues";
+import { tickResourceTransports } from "./resourceTransport";
 import { tickMarches, type MarchArrivalEvent } from "./march";
 import { claimTerritoryLegacy, conquerNeutralTerritory } from "./legacy";
 import { resolveMarchCombatV2 } from "./combatV2/runtime";
@@ -75,7 +76,8 @@ export function tickSimulation(
 
   const economy = tickEconomy(initialState, options.dtSeconds, speed);
   const gameSeconds = options.dtSeconds * speed;
-  const queues = tickQueues(economy.state, gameSeconds);
+  const transportState = tickResourceTransports(economy.state, gameSeconds);
+  const queues = tickQueues(transportState, gameSeconds);
   const marches = tickMarches(queues.state, options.dtSeconds, speed);
 
   let state = marches.state;
