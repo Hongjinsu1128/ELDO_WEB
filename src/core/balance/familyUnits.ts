@@ -1,3 +1,4 @@
+import { BASE_UNIT_ARCHETYPES } from "./unitArchetypes";
 /** Canonical family/imperial special-unit definitions and balance validation. S1-S9 have runtime hooks. */
 export type FamilyUnitBaseClass = "spearman"|"archer"|"cavalry"|"ram"|"catapult";
 export type FamilyRegion = "north"|"south"|"west"|"east"|"northwest"|"northeast"|"southwest"|"southeast";
@@ -19,13 +20,12 @@ export interface FamilySpecialUnitDefinition {
  costMultiplier:number; trainingTimeMultiplier:number; scoutingSpeedException?:boolean;
  specialRule:FamilyUnitSpecialRule|null;
 }
-export const FAMILY_UNIT_BASE_STATS:Readonly<Record<FamilyUnitBaseClass,FamilyUnitStats>>={
- spearman:{attack:35,infantryDefense:45,cavalryDefense:70,speed:6,carry:40,foodUpkeep:1},
- archer:{attack:60,infantryDefense:35,cavalryDefense:20,speed:6,carry:25,foodUpkeep:1},
- cavalry:{attack:95,infantryDefense:20,cavalryDefense:45,speed:14,carry:80,foodUpkeep:2},
- ram:{attack:30,infantryDefense:20,cavalryDefense:20,speed:4,carry:0,foodUpkeep:2},
- catapult:{attack:55,infantryDefense:10,cavalryDefense:10,speed:3,carry:0,foodUpkeep:3},
-};
+export const FAMILY_UNIT_BASE_STATS:Readonly<Record<FamilyUnitBaseClass,FamilyUnitStats>> =
+ Object.fromEntries(Object.entries(BASE_UNIT_ARCHETYPES).map(([unitId, unit]) => [unitId, {
+  attack:unit.stats.attack,infantryDefense:unit.stats.infantryDefense,
+  cavalryDefense:unit.stats.cavalryDefense,speed:unit.stats.speed,
+  carry:unit.stats.carry,foodUpkeep:unit.stats.foodUpkeep,
+ }])) as Record<FamilyUnitBaseClass,FamilyUnitStats>;
 const s=(attack:number,infantryDefense:number,cavalryDefense:number,speed:number,carry:number,foodUpkeep:number):FamilyUnitStats=>({attack,infantryDefense,cavalryDefense,speed,carry,foodUpkeep});
 const S1=(terrain:"plains"|"highland"|"forest"|"snow",stat:"attack"|"defense",multiplier=1.1):FamilyUnitSpecialRule=>({code:"S1",kind:"terrain_modifier",terrain,stat,multiplier});
 const S4=(multiplier:number):FamilyUnitSpecialRule=>({code:"S4",kind:"raid_carry_multiplier",multiplier});
