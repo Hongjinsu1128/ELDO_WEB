@@ -9,7 +9,7 @@ import { tickAIFactions, type AIFactionEvent } from "./aiFactions";
 import { recordHegemonyVictory } from "./victory";
 import { awardCapturePrestige } from "./kingdom";
 import type { GameState } from "./storage";
-import { appendChronicle, territorySnapshotName, type ChronicleDraft } from "./chronicle";
+import { appendChronicle, territorySnapshotName } from "./chronicle";
 export interface SimulationTickOptions {
   dtSeconds: number;
   speed?: GameSpeed;
