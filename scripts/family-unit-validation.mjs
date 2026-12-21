@@ -121,13 +121,16 @@ try {
 
   // End-to-end AI path: expansion chooses the only neutral ruin, wins its
   // guardian battle, excavates it, and receives the canonical imperial legacy.
+  const neutralVillage = initialState.territories.find((territory) =>
+    territory.kind === "village" && territory.ownerFactionId === null);
+  assert.ok(neutralVillage, "the AI expansion fixture must also contain a neutral village");
   const aiRuinApproach = {
     ...initialState,
     factions: initialState.factions.map((faction) => faction.id !== aiFaction.id ? faction : {
       ...faction, nextAiDecisionAt: 0,
     }),
     territories: initialState.territories.map((territory) => {
-      if (territory.id === ruin.id) return territory;
+      if (territory.id === ruin.id || territory.id === neutralVillage.id) return territory;
       if (territory.ownerFactionId !== null) return territory;
       return { ...territory, ownerFactionId: aiFaction.id };
     }).map((territory) => territory.id !== aiCapital.id ? territory : {
