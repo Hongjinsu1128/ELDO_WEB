@@ -42,7 +42,7 @@ function stackLosses(result: ReturnType<typeof resolveCombat>, ownerFactionId: s
 
 function quantityByUnit(stacks: readonly UnitStack[]): Record<string, number> {
   const totals: Record<string, number> = {};
-  for (const stack of stacks) totals[stack.unitId] = (totals[stack.unitId] ?? 0) + stack.quantity;
+  for (const stack of stacks) { const sourceUnitId = stack.sourceUnitId ?? stack.unitId; totals[sourceUnitId] = (totals[sourceUnitId] ?? 0) + stack.quantity; }
   return totals;
 }
 
@@ -73,27 +73,35 @@ export function resolveMarchCombatV2(
   const commandType: CombatCommandType = march.combatOrder ?? "assault";
 
   let world = createCombatWorldFromGameState(state);
+  const canonicalUnitFor = (sourceUnitId: string) => {
+    if (COMBAT_UNIT_IDS.includes(sourceUnitId as typeof COMBAT_UNIT_IDS[number]) && sourceUnitId !== "imperial_guard") {
+      return sourceUnitId as typeof COMBAT_UNIT_IDS[number];
+    }
+    if (/^(house_special_\\d{2}|imperial_guard_\\d{2})$/.test(sourceUnitId)) return "imperial_guard" as const;
+    return null;
+  };
   const unsupportedUnits = Object.entries(march.units).filter(([unitId, quantity]) =>
-    (quantity ?? 0) > 0
-      && (unitId === "imperial_guard" || !COMBAT_UNIT_IDS.includes(unitId as typeof COMBAT_UNIT_IDS[number])));
+    (quantity ?? 0) > 0 && canonicalUnitFor(unitId) === null);
   if (unsupportedUnits.length > 0) {
     throw new Error(`March contains units not supported by Combat V2: ${unsupportedUnits.map(([unit]) => unit).sort().join(", ")}.`);
   }
   const unitStacks = { ...world.unitStacks };
   const attackerStackIds: string[] = [];
-  for (const unitId of COMBAT_UNIT_IDS) {
-    const quantity = march.units[unitId] ?? 0;
-    if (!Number.isSafeInteger(quantity) || quantity < 0) {
-      throw new RangeError(`Invalid arriving ${unitId} quantity.`);
+  for (const [sourceUnitId, quantity] of Object.entries(march.units)) {
+    if (!Number.isSafeInteger(quantity) || (quantity ?? 0) < 0) {
+      throw new RangeError(`Invalid arriving ${sourceUnitId} quantity.`);
     }
-    if (quantity === 0) continue;
-    const stackId = `march:${march.id}:${unitId}`;
+    if ((quantity ?? 0) === 0) continue;
+    const unitId = canonicalUnitFor(sourceUnitId);
+    if (!unitId) throw new Error(`Unsupported arriving unit: ${sourceUnitId}.`);
+    const stackId = `march:${march.id}:${sourceUnitId}`;
     if (unitStacks[stackId]) throw new Error(`Combat stack already exists: ${stackId}`);
     const stack: UnitStack = {
       stackId,
       ownerFactionId: march.factionId,
       unitId,
-      quantity,
+      sourceUnitId,
+      quantity: quantity ?? 0,
       sourceTerritoryId: origin.id,
       currentLocation: { ...target.position },
       state: "marching",
@@ -188,11 +196,7 @@ export function resolveMarchCombatV2(
     loyalty: resolvedTarget.loyalty,
     loyaltyRecoveryProgressSeconds: Number(qToDecimal(resolvedTarget.loyaltyRecoveryProgressSecondsQ)),
     localGarrison: {
-      spearman: defenderGarrison.spearman ?? 0,
-      archer: defenderGarrison.archer ?? 0,
-      cavalry: defenderGarrison.cavalry ?? 0,
-      ram: defenderGarrison.ram ?? 0,
-      catapult: defenderGarrison.catapult ?? 0,
+      ...defenderGarrison,
       // Neutral guardians are consumed when the ruin is successfully claimed;
       // they must never become recruitable player garrison units.
       imperial_guard: result.winnerFactionId === march.factionId ? 0 : defenderGarrison.imperial_guard ?? 0,
@@ -209,7 +213,7 @@ export function resolveMarchCombatV2(
   const survivorUnits: Partial<Record<UnitType | string, number>> = {};
   for (const stackId of attackerStackIds) {
     const stack = applied.state.unitStacks[stackId];
-    if (stack.quantity > 0) survivorUnits[stack.unitId] = (survivorUnits[stack.unitId] ?? 0) + stack.quantity;
+    if (stack.quantity > 0) { const sourceUnitId = stack.sourceUnitId ?? stack.unitId; survivorUnits[sourceUnitId] = (survivorUnits[sourceUnitId] ?? 0) + stack.quantity; }
   }
   const replayRecord = createCombatReplayRecord(input, result, { saveSchemaVersion: GAME_STATE_SCHEMA_VERSION });
   const serializedReplay = serializeCombatReplayRecord(replayRecord);
