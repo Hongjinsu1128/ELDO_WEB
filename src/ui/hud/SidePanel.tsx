@@ -69,6 +69,11 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
 
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
   const playerId = player?.id;
+  // Schema v3 stores faction-wide queues/resources; route the legacy UI explicitly
+  // to the owned capital until settlement-local schema v4 is approved and migrated.
+  const capitalTerritory = player
+    ? snapshot.territories.find((territory) => territory.ownerFactionId === player.id && territory.kind === "capital")
+    : undefined;
   const trainingBuilding: BuildingType = unitType === "heavy_cavalry"
     ? "stable"
     : unitType === "siege_engine" ? "siege_workshop" : "barracks";
@@ -102,12 +107,13 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const submitBuilding = () => {
     if (!playerId || !player) return;
     const queueId = `ui-building-${playerId}-${buildingType}-${Math.floor(snapshot.elapsedSeconds)}-${(player.buildings?.[buildingType] ?? 0)}-${player.queues.buildings.length}`;
-    runCommand({ type: "EnqueueBuilding", factionId: playerId, buildingType, queueId }, `${BUILDING_DEFINITIONS[buildingType].name} 건설 대기열에 추가했습니다.`);
+    if (!capitalTerritory) { setFeedback("소유한 수도 거점을 찾을 수 없습니다."); return; }
+    runCommand({ type: "EnqueueBuilding", factionId: playerId, buildingType, queueId, settlementId: capitalTerritory.id }, `${BUILDING_DEFINITIONS[buildingType].name} 건설 대기열에 추가했습니다.`);
   };
   const submitTraining = () => {
-    if (!playerId) return;
+    if (!playerId || !capitalTerritory) { setFeedback("소유한 수도 거점을 찾을 수 없습니다."); return; }
     const queueId = `ui-training-${playerId}-${unitType}-${Math.floor(snapshot.elapsedSeconds)}-${player?.queues.units.length}`;
-    runCommand({ type: "EnqueueUnitTraining", factionId: playerId, unitType, quantity: trainingQuantity, queueId }, `${UNIT_DEFINITIONS[unitType].name} ${trainingQuantity}명 훈련을 시작했습니다.`);
+    runCommand({ type: "EnqueueUnitTraining", factionId: playerId, unitType, quantity: trainingQuantity, queueId, settlementId: capitalTerritory.id }, `${UNIT_DEFINITIONS[unitType].name} ${trainingQuantity}명 훈련을 시작했습니다.`);
   };
   const submitMarch = () => {
     if (!playerId || !selectedTerritory) return;
@@ -129,10 +135,11 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
         {activeTab === "economy" && (
           <section>
             <h3>건물 건설</h3>
+            <p className="hud-muted">v3 호환 모드: 현재 건설·훈련 대기열은 수도에 귀속됩니다. 다른 거점의 독립 대기열은 저장 데이터 v4 전환 후 활성화됩니다.</p>
             <p className="hud-building-focus">{BUILDING_DEFINITIONS[buildingType].name} · 현재 레벨 {player.buildings?.[buildingType] ?? 0}</p>
             <p className="hud-cost">{formatCost(BUILDING_QUEUE_RULES[buildingType]((player.buildings?.[buildingType] ?? 0) + 1).cost)}</p>
             <p className="hud-muted">예상 건설 시간 {formatDuration(BUILDING_QUEUE_RULES[buildingType]((player.buildings?.[buildingType] ?? 0) + 1).durationSeconds)}</p>
-            <button type="button" className="hud-primary" onClick={submitBuilding}>{(player.buildings?.[buildingType] ?? 0) > 0 ? "레벨 업그레이드 예약" : "건설 대기열 추가"}</button>
+            <button type="button" className="hud-primary" onClick={submitBuilding} disabled={!capitalTerritory}>{(player.buildings?.[buildingType] ?? 0) > 0 ? "레벨 업그레이드 예약" : "건설 대기열 추가"}</button>
             <h3>건설 대기열</h3>
             {player.queues.buildings.length === 0 ? <p className="hud-muted">진행 중인 건설이 없습니다.</p> : (
               <ul className="hud-queue">{player.queues.buildings.map((entry) => <li key={entry.id}>
@@ -148,6 +155,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
         {activeTab === "army" && (
           <section>
             <h3>병력 훈련</h3>
+            <p className="hud-muted">현재 v3 호환 모드에서는 수도의 훈련 대기열을 사용합니다. 비수도별 훈련은 v4 저장 구조 전환 전까지 실행되지 않습니다.</p>
             <div className="army-unit-grid" aria-label="훈련할 병종 선택">
               {UNIT_KEYS.map((id) => (
                 <button type="button" key={id} className={`army-unit-card ${unitType === id ? "is-selected" : ""}`}
@@ -173,7 +181,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
             <p className="hud-muted">현재 자원 기준 최대 모집 가능 {maxTrainable}명 · 필요 시설 {BUILDING_DEFINITIONS[trainingBuilding].name}</p>
             <p className="hud-cost">{formatCost(Object.fromEntries(Object.entries(UNIT_QUEUE_RULES[unitType].cost).map(([key, value]) => [key, (value ?? 0) * trainingQuantity])) as Record<string, number>)}</p>
             <p className="hud-muted">예상 훈련 시간 {formatDuration(UNIT_QUEUE_RULES[unitType].durationSeconds * trainingQuantity)} · 병종별 건물 및 유산 해금 조건 적용</p>
-            <button type="button" className="hud-primary" onClick={submitTraining} disabled={maxTrainable === 0}>훈련 시작</button>
+            <button type="button" className="hud-primary" onClick={submitTraining} disabled={maxTrainable === 0 || !capitalTerritory}>훈련 시작</button>
             <h3>보유 병력</h3>
             <ul className="hud-stat-list army-owned-list">{UNIT_KEYS.map((id) => <li key={id}>
               <span className="army-owned-unit">
