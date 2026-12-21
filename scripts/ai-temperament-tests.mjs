@@ -152,7 +152,7 @@ try {
     "survival mode must suppress expansion when an enemy march targets an owned settlement");
 
   assert.equal(AI_TEMPERAMENT_RULES.survivalFoodHours, 6);
-  process.stdout.write("AI temperament tests passed: deterministic seed, uniqueness, 35 combinations × 2 seeds, zero parity and survival mode.\n");
+  process.stdout.write("AI temperament tests passed: deterministic seed, uniqueness, 35 combinations × 2 seeds × 20 simulation ticks, zero parity and survival mode.\n");
 } finally {
   await server.close();
 }
