@@ -118,6 +118,48 @@ try {
   assert.ok(generatedRuin, "the deterministic S8 fixture must contain an ancient ruin");
   const ruin = initialState.territories.find((territory) => territory.id === generatedRuin.id);
   assert.ok(ruin && ruin.kind === "ruin" && ruin.ownerFactionId === null);
+
+  // End-to-end AI path: expansion chooses the only neutral ruin, wins its
+  // guardian battle, excavates it, and receives the canonical imperial legacy.
+  const aiRuinApproach = {
+    ...initialState,
+    factions: initialState.factions.map((faction) => faction.id !== aiFaction.id ? faction : {
+      ...faction, nextAiDecisionAt: 0,
+    }),
+    territories: initialState.territories.map((territory) => {
+      if (territory.id === ruin.id) return territory;
+      if (territory.ownerFactionId !== null) return territory;
+      return { ...territory, ownerFactionId: aiFaction.id };
+    }).map((territory) => territory.id !== aiCapital.id ? territory : {
+      ...territory,
+      economyState: { ...territory.economyState,
+        buildingQueue: [{ id: "ai-ruin-building-hold", buildingType: "wall", targetLevel: 1, remainingSeconds: 7200 }],
+        unitQueue: [{ id: "ai-ruin-training-hold", unitType: "spearman", quantity: 1, remainingSeconds: 7200 }],
+      },
+      combatState: { ...territory.combatState, localGarrison: { spearman: 1000 } },
+    }),
+  };
+  const aiRuinDispatch = tickAIFactions(aiRuinApproach, 0);
+  const aiRuinMarch = aiRuinDispatch.state.marches.find((march) => march.factionId === aiFaction.id);
+  assert.ok(aiRuinMarch, "AI expansion must dispatch against its only available neutral ruin");
+  assert.deepEqual(aiRuinMarch.destination, ruin.position,
+    "AI expansion must select the neutral ruin as its target");
+  const imperialDefinitions = generatedWorld.ruins.map((entry) => entry.imperialLegacy);
+  const aiRuinArrival = tickSimulation(aiRuinDispatch.state, {
+    dtSeconds: aiRuinMarch.remainingSeconds, imperialLegacies: imperialDefinitions,
+  });
+  const aiExcavation = aiRuinArrival.state.territories.find((territory) => territory.id === ruin.id);
+  assert.equal(aiExcavation.relicExcavation?.factionId, aiFaction.id,
+    "AI victory at a ruin must start excavation for the attacking AI faction");
+  const aiRuinClaim = tickSimulation(aiRuinArrival.state, {
+    dtSeconds: aiExcavation.relicExcavation.remainingSeconds, imperialLegacies: imperialDefinitions,
+  });
+  assert.equal(aiRuinClaim.state.territories.find((territory) => territory.id === ruin.id).ownerFactionId,
+    aiFaction.id, "AI excavation completion must transfer ruin ownership to the AI");
+  assert.ok(aiRuinClaim.state.factions.find((faction) => faction.id === aiFaction.id)
+    .legacyProgress.imperialLegacyIds.includes(generatedRuin.imperialLegacy.id),
+  "AI ruin capture must grant the imperial legacy through the same claim path as the player");
+
   const player = initialState.factions.find((faction) => !faction.aiControlled);
   assert.ok(player);
   const baseExcavationState = {
