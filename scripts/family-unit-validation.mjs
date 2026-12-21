@@ -57,6 +57,42 @@ try {
     .economyState.unitQueue.some((entry) => entry.unitType === "imperial_ancient_repeating_ballista"),
   "AI imperial recruitment must use the same validated settlement training queue as player recruitment");
 
+  // With both imperial legacies unlocked, the AI must diversify by role instead
+  // of repeatedly filling the first lexically sorted special-unit slot.
+  const aiWithBothImperialLegacies = {
+    ...aiWithImperialLegacy,
+    factions: aiWithImperialLegacy.factions.map((faction) => faction.id !== aiFaction.id ? faction : {
+      ...faction,
+      nextAiDecisionAt: 0,
+      legacyProgress: { ...faction.legacyProgress,
+        imperialLegacyIds: ["imperial_legacy_01", "imperial_legacy_02"] },
+    }),
+  };
+  const firstImperialRecruitment = tickAIFactions(aiWithBothImperialLegacies, 0);
+  const firstImperialUnit = firstImperialRecruitment.events.find((event) =>
+    event.kind === "ai_training_queued")?.unitType;
+  assert.ok(firstImperialUnit === "imperial_aurelium_heavy_cavalry"
+    || firstImperialUnit === "imperial_ancient_repeating_ballista",
+  "AI with both legacies must select one of its two unlocked imperial units");
+  const secondImperialState = {
+    ...firstImperialRecruitment.state,
+    factions: firstImperialRecruitment.state.factions.map((faction) =>
+      faction.id === aiFaction.id ? { ...faction, nextAiDecisionAt: 0 } : faction),
+    territories: firstImperialRecruitment.state.territories.map((territory) =>
+      territory.id !== aiCapital.id ? territory : {
+        ...territory,
+        economyState: { ...territory.economyState, unitQueue: [] },
+        combatState: { ...territory.combatState,
+          localGarrison: { [firstImperialUnit]: 5 } },
+      }),
+  };
+  const secondImperialRecruitment = tickAIFactions(secondImperialState, 0);
+  const secondImperialUnit = secondImperialRecruitment.events.find((event) =>
+    event.kind === "ai_training_queued")?.unitType;
+  assert.ok(secondImperialUnit && secondImperialUnit !== firstImperialUnit
+    && ["imperial_aurelium_heavy_cavalry", "imperial_ancient_repeating_ballista"].includes(secondImperialUnit),
+  "after one imperial role is represented, AI must recruit the other unlocked imperial role");
+
   const aiWithImperialGarrison = {
     ...aiWithImperialLegacy,
     factions: aiWithImperialLegacy.factions.map((faction) => faction.id !== aiFaction.id ? faction : {
