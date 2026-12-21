@@ -177,10 +177,6 @@ export function resolveMarchCombatV2(
     marches: state.marches.map((item) => item.id === march.id ? {
       ...item,
       units: survivorUnits,
-      cargo: Object.fromEntries(RESOURCES.map((resource) => [
-        resource,
-        (item.cargo?.[resource] ?? 0) + Number(qToDecimal(result.lootQ[resource])),
-      ])),
     } : item),
   };
   if (target.ownerFactionId !== null && resolvedTarget.ownerFactionId !== target.ownerFactionId) {
