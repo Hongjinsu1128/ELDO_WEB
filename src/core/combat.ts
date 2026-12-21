@@ -327,28 +327,11 @@ export function applyBattleReport(state: GameState, report: BattleReport, marchI
       ? { ...item, units: nextMarchUnits, cargo: nextCargo }
       : item);
 
-  const defenderId = report.defender.factionId;
-  if (defenderId === null) return { ...state, marches };
-  const defender = state.factions.find((item) => item.id === defenderId);
-  if (!defender) throw new Error(`Unknown faction: ${defenderId}.`);
-  const units = { ...defender.units };
-  for (const [unitType, lost] of Object.entries(report.defender.losses)) {
-    const available = units[unitType] ?? 0;
-    if (available < lost) throw new Error(`Defender garrison lacks ${unitType} units for the reported losses.`);
-    units[unitType] = available - lost;
+  if (report.defender.factionId !== null) {
+    throw new Error("Legacy V1 faction-versus-faction settlement is disabled; use Combat V2.");
   }
-  const resources = { ...defender.resources };
-  for (const key of RESOURCE_KEYS) {
-    if (resources[key] < report.plunder[key]) {
-      throw new Error(`Defender lacks ${key} for the reported plunder.`);
-    }
-    resources[key] -= report.plunder[key];
-  }
-  return {
-    ...state,
-    marches,
-    factions: state.factions.map((item) => item.id === defenderId ? { ...defender, units, resources } : item),
-  };
+  return { ...state, marches };
+
 }
 
 /**
@@ -383,7 +366,7 @@ export function resolveMarchBattle(
   if (!defender && !options.defenderUnits) {
     throw new Error("Neutral defenders require explicit defender units.");
   }
-  const defenderUnits = options.defenderUnits ?? defender?.units ?? {};
+  const defenderUnits = options.defenderUnits ?? {};
   const wallLevel = options.wallLevel
     ?? (defender && territory?.ownerFactionId === defender.id
       && (WALLED_TERRITORY_KINDS as readonly string[]).includes(territory.kind)
