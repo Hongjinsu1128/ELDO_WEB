@@ -5,7 +5,8 @@ const server = await createServer({ server: { middlewareMode: true }, appType: "
 try {
   const temperament = await server.ssrLoadModule("/src/core/aiTemperament.ts");
   const { createInitialState } = await server.ssrLoadModule("/src/core/newGame.ts");
-  const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");\n  const { tickAIFactions } = await server.ssrLoadModule("/src/core/aiFactions.ts");
+  const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
+  const { tickAIFactions } = await server.ssrLoadModule("/src/core/aiFactions.ts");
   const { isGameState } = await server.ssrLoadModule("/src/core/storage.ts");
   const {
     AI_TEMPERAMENT_ENABLED, getAiTemperament, getAiTemperaments,
