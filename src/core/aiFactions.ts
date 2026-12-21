@@ -1,7 +1,7 @@
 import { dispatchMarchToTerritory } from "./march";
 import { calculateSettlementEconomyRates, UNIT_UPKEEP_PER_HOUR } from "./economy";
 import { getSpecialUnitFoodUpkeep } from "./specialUnits";
-import { AI_TEMPERAMENT_ENABLED, getAiTemperament, getAiTemperamentHooks } from "./aiTemperament";
+import { AI_TEMPERAMENT_ENABLED, getAiTemperaments, getAiTemperamentHooks } from "./aiTemperament";
 import type { AiTemperament, AiTemperamentRegion } from "./aiTemperament";
 import { enqueueBuilding, enqueueUnitTraining } from "./queues";
 import { dispatchResourceTransport, RESOURCE_TRANSPORT_RULES } from "./resourceTransport";
@@ -88,8 +88,11 @@ function resolveFactionTemperament(
   factionId: string,
   options: AITemperamentRuntimeOptions,
 ): AiTemperament {
-  return options.overrides?.[factionId]
-    ?? getAiTemperament(state.worldSeed, factionId, factionTemperamentRegion(state, factionId));
+  if (options.overrides?.[factionId]) return options.overrides[factionId];
+  const assigned = getAiTemperaments(state.worldSeed, state.factions
+    .filter((faction) => faction.aiControlled)
+    .map((faction) => ({ factionId: faction.id, region: factionTemperamentRegion(state, faction.id) })));
+  return assigned[factionId] ?? { ambition: 0, means: 0, virtue: 0 };
 }
 
 function isFactionInSurvivalMode(state: GameState, factionId: string): boolean {
