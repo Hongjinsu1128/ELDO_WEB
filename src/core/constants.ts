@@ -31,10 +31,11 @@ export const BUILDING_DEFINITIONS: Record<BuildingType, BuildingDefinition> = {
 };
 
 export const UNIT_DEFINITIONS: Record<UnitType, UnitDefinition> = {
-  spearman: { id: "spearman", name: "창병", role: "infantry", counters: ["heavy_cavalry"] },
-  archer: { id: "archer", name: "궁수", role: "ranged" },
-  heavy_cavalry: { id: "heavy_cavalry", name: "중기병", role: "cavalry", counters: ["archer"] },
-  siege_engine: { id: "siege_engine", name: "공성 병기", role: "siege" },
+  spearman: { id: "spearman", name: "창병", role: "infantry", counters: ["cavalry"] },
+  archer: { id: "archer", name: "궁수", role: "ranged", counters: ["ram"] },
+  cavalry: { id: "cavalry", name: "기병", role: "cavalry", counters: ["archer", "ram", "catapult"] },
+  ram: { id: "ram", name: "공성추", role: "siege" },
+  catapult: { id: "catapult", name: "투석기", role: "siege" },
 };
 
 /**
