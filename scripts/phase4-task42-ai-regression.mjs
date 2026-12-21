@@ -8,7 +8,7 @@ try {
     calculateVassalAcceptanceScore, getVassalState, setVassalTributePolicy, getVassalDecisionRoll } =
     await server.ssrLoadModule("/src/core/aiFactions.ts");
   const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
-  const { tickMarches, dispatchMarch } = await server.ssrLoadModule("/src/core/march.ts");
+  const { tickMarches, dispatchMarch, dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
   const { findMarchPath } = await server.ssrLoadModule("/src/core/pathfinding.ts");
   const { isGameState } = await server.ssrLoadModule("/src/core/storage.ts");
   const { checkCoronationEligibility, performCoronation, getWorldRegionId,
@@ -330,6 +330,24 @@ try {
   const pathTarget = initial.territories.find((territory) => territory.kind === "village");
   const pathState = { ...initial, factions: initial.factions.map((faction) => faction.id === pathPlayer.id ? { ...faction, units: { ...faction.units, spearman: 100 } } : faction) };
   const pathDispatched = dispatchMarch(pathState, { id: "pathfinding-test", factionId: pathPlayer.id, destination: pathTarget.position, units: { spearman: 1 } });
+  const canonicalDispatch = dispatchMarchToTerritory(pathState, {
+    id: "pathfinding-test",
+    factionId: pathPlayer.id,
+    targetTerritoryId: pathTarget.id,
+    units: { spearman: 1 },
+  });
+  assert.deepEqual(canonicalDispatch, pathDispatched,
+    "territory-targeted player/AI dispatch must produce the same validated state as the canonical march reducer");
+  const playerDispatchStore = createGameStore(pathState);
+  assert.equal(playerDispatchStore.dispatch({
+    type: "DispatchMarch",
+    factionId: pathPlayer.id,
+    targetTerritoryId: pathTarget.id,
+    units: { spearman: 1 },
+    marchId: "pathfinding-test",
+  }).ok, true, "player dispatch command must use the shared territory-targeted dispatcher");
+  assert.deepEqual(playerDispatchStore.getSnapshot(), canonicalDispatch,
+    "player store and AI command helper must produce byte-equivalent march state");
   assert.ok(pathDispatched.marches[0].pathTileKeys.length > 0, "new marches must persist their tile route");
   assert.equal(pathDispatched.marches[0].remainingSeconds,
     (pathDispatched.marches[0].pathTileKeys.length - 1) / 4 * 3600,
