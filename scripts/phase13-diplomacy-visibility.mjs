@@ -169,8 +169,11 @@ try {
   assert.equal(nonCapitalBuild.territories.find((territory) => territory.id === extraSettlement.id)
     .economyState.buildingQueue.length, 1,
     "owned non-capital settlements must have their own independent construction queue");
-  assert.equal(nonCapitalBuild.factions.find((faction) => faction.id === overlord.id).resources.wood,
-    overlord.resources.wood, "non-capital construction must not debit the capital compatibility wallet");
+  const capitalAfterNonCapitalBuild = nonCapitalBuild.territories.find((territory) =>
+    territory.ownerFactionId === overlord.id && territory.kind === "capital");
+  assert.equal(capitalAfterNonCapitalBuild.economyState.resources.wood,
+    overlordCapital.economyState.resources.wood,
+    "non-capital construction must not debit the capital settlement stockpile");
   const projectionState = {
     ...initial,
     territories: initial.territories.map((territory) => {
