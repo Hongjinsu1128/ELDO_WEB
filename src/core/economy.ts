@@ -2,6 +2,7 @@ import { BUILDING_DEFINITIONS } from "./constants";
 import type { BuildingType, ResourceAmounts, ResourceType, UnitType } from "./types";
 import type { GameState } from "./storage";
 import { getReservedTransportStorage } from "./resourceTransport";
+import { getSpecialUnitFoodUpkeep } from "./specialUnits";
 
 /** Simulation speed is a multiplier over real elapsed seconds. */
 export type GameSpeed = 1 | 5 | 20;
@@ -127,7 +128,7 @@ function getSettlementRates(state: GameState, territoryId: string): ResourceRate
     + territory.economyState.lordCastleLevel * GOLD_INCOME_RULES.lordCastleGoldPerLevelPerHour;
   const units = territory.combatState.localGarrison;
   for (const [unitType, quantity] of Object.entries(units)) {
-    const upkeep = UNIT_UPKEEP_PER_HOUR[unitType as UnitType] ?? SPECIAL_UNIT_UPKEEP_PER_HOUR;
+    const upkeep = UNIT_UPKEEP_PER_HOUR[unitType as UnitType] ?? { food: getSpecialUnitFoodUpkeep(unitType) ?? SPECIAL_UNIT_UPKEEP_PER_HOUR.food, gold: 0 };
     rates.food -= (quantity ?? 0) * upkeep.food * (1 - foodUpkeepReduction);
   }
   for (const march of state.marches) {
