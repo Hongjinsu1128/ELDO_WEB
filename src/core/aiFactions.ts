@@ -472,7 +472,6 @@ function queueAutonomousDecision(
   now: number,
 ): { state: GameState; events: AIFactionEvent[] } {
   let next = state;
-  const faction = factionById(next, factionId);
   const capital = next.territories.find((territory) =>
     territory.ownerFactionId === factionId && territory.kind === "capital");
   if (!capital) return { state: next, events: [] };
@@ -519,7 +518,6 @@ function dispatchVassalAttack(
   now: number,
   dispatchRate: number,
 ): { state: GameState; event: AIFactionEvent } {
-  const vassal = factionById(state, relation.vassalFactionId);
   if (state.marches.some((march) => march.factionId === relation.vassalFactionId)) {
     return { state, event: { kind: "joint_attack_unavailable", overlordFactionId: relation.overlordFactionId,
       vassalFactionId: relation.vassalFactionId, targetTerritoryId } };
