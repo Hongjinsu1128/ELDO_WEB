@@ -573,7 +573,18 @@ function dispatchAutonomousExpansion(
   }
   if (Object.values(units).reduce((sum, count) => sum + count, 0) < 5) return state;
   try {
-    return dispatchMar
+    return dispatchMarchToTerritory(state, {
+      id: `ai-expansion-${factionId}-${target.id}-${Math.floor(now)}`,
+      factionId,
+      targetTerritoryId: target.id,
+      units,
+      combatOrder: chooseAICombatOrder(state, factionId, target.id, units),
+    });
+  } catch {
+    return state;
+  }
+}
+
 /**
  * AI logistics is deliberately conservative: one active convoy per faction,
  * only completed origin markets can ship, and stockpiles retain a 25% reserve.
@@ -650,18 +661,6 @@ export function dispatchAILogistics(
   } catch {
     // Stale reservations or ownership changes cause a safe no-op; the next decision retries.
     return { state };
-  }
-}
-
-chToTerritory(state, {
-      id: `ai-expansion-${factionId}-${target.id}-${Math.floor(now)}`,
-      factionId,
-      targetTerritoryId: target.id,
-      units,
-      combatOrder: chooseAICombatOrder(state, factionId, target.id, units),
-    });
-  } catch {
-    return state;
   }
 }
 
