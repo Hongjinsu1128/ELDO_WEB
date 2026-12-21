@@ -62,7 +62,7 @@ export interface TerritoryCombatRuntimeState {
   /** Accumulated seconds toward the next deterministic loyalty recovery. */
   loyaltyRecoveryProgressSeconds: number;
   /** Settlement-local garrison quantities; canonical stack IDs are created at dispatch/arrival. */
-  localGarrison: Partial<Record<UnitType, number>>;
+  localGarrison: Partial<Record<UnitType | string, number>>;
   /** Settlement-local completed building levels. */
   localBuildings: Partial<Record<BuildingType, number>>;
   wallLevel: number;
