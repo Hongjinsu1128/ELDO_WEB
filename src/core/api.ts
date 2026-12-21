@@ -20,8 +20,8 @@ export type Command =
   | { readonly type: "ExchangeMarketResources"; readonly factionId: string; readonly resource: MarketResource; readonly lots: number; readonly settlementId?: string }
   | { readonly type: "DispatchResourceTransport"; readonly factionId: string; readonly originSettlementId: string; readonly destinationSettlementId: string; readonly cargo: Partial<ResourceAmounts>; readonly transportId: string }
   | { readonly type: "EnqueueBuilding"; readonly factionId: string; readonly buildingType: BuildingType; readonly queueId: string; readonly settlementId?: string }
-  | { readonly type: "EnqueueUnitTraining"; readonly factionId: string; readonly unitType: UnitType; readonly quantity: number; readonly queueId: string; readonly settlementId?: string }
-  | { readonly type: "DispatchMarch"; readonly factionId: string; readonly targetTerritoryId: string; readonly units: Partial<Record<UnitType, number>>; readonly marchId: string; readonly originTerritoryId?: string; readonly combatOrder?: "raid" | "skirmish" | "assault" };
+  | { readonly type: "EnqueueUnitTraining"; readonly factionId: string; readonly unitType: UnitType | string; readonly quantity: number; readonly queueId: string; readonly settlementId?: string }
+  | { readonly type: "DispatchMarch"; readonly factionId: string; readonly targetTerritoryId: string; readonly units: Partial<Record<UnitType | string, number>>; readonly marchId: string; readonly originTerritoryId?: string; readonly combatOrder?: "raid" | "skirmish" | "assault" };
 
 export interface BattleResolvedEvent {
   readonly type: "battle_resolved";
