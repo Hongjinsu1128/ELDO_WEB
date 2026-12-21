@@ -44,6 +44,7 @@ function describeAIEvent(event: AIFactionEvent, factions: readonly { id: string;
     case "vassal_strike_refused": return `${factionName}: 불만으로 합동 공격 거부`;
     case "vassal_independence": return `${factionName}: 독립 선언`;
     case "vassal_rebellion": return `${factionName}: 반란 발생`;
+    case "ai_resource_transport_dispatched": return `${factionName}: ${event.resource} ${event.amount} 자원 수송 출발`;
   }
 }
 
