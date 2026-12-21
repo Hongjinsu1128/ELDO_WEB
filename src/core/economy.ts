@@ -187,6 +187,7 @@ export function calculateEconomyRates(state: GameState): FactionEconomyRates {
     rates[faction.id] = getFactionRates(
       faction,
       state.marches.filter((march) => march.factionId === faction.id),
+      state.territories,
     );
   }
   return rates;
