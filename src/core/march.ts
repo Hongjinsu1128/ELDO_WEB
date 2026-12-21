@@ -150,9 +150,7 @@ export function dispatchMarch(state: GameState, options: DispatchMarchOptions): 
   if (originTerritory.ownerFactionId !== faction.id) {
     throw new Error("March origin settlement is not owned by this faction.");
   }
-  const isCapitalOrigin = originTerritory.kind === "capital";
-  const availableGarrison = originTerritory.combatState?.localGarrison
-    ?? (isCapitalOrigin ? faction.units : undefined);
+  const availableGarrison = originTerritory.combatState?.localGarrison;
   if (!availableGarrison) {
     throw new Error("March origin has no initialized settlement-local garrison.");
   }
