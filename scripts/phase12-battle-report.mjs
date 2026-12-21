@@ -164,6 +164,12 @@ try {
   const raidAttackerAfterArrival = raidArrival.state.factions.find((faction) => faction.id === attacker.id);
   assert.ok(raidAttackerAfterArrival.resources.wood > attacker.resources.wood,
     "successful V2 RAID must credit loot at settlement");
+  const raidOriginStockpile = raidArrival.state.territories.find((territory) => territory.id === origin.id);
+  const raidTargetStockpile = raidArrival.state.territories.find((territory) => territory.id === raidTarget.id);
+  assert.ok(raidOriginStockpile.economyState.resources.wood > origin.economyState.resources.wood,
+    "RAID loot must enter the attacking origin settlement's local stockpile");
+  assert.ok(raidTargetStockpile.economyState.resources.wood < raidTarget.economyState.resources.wood,
+    "RAID loot must be debited from the defending target settlement's local stockpile");
   const returningRaid = raidArrival.state.marches.find((march) => march.id === "phase12-raid-loot-march");
   const raidReturn = tickSimulation(raidArrival.state, { dtSeconds: returningRaid.remainingSeconds });
   const raidAttackerAfterReturn = raidReturn.state.factions.find((faction) => faction.id === attacker.id);
