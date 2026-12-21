@@ -353,8 +353,6 @@ export function resolveCombat(
   const { attacker, localGarrison, support, defenders } = validateSnapshot(input, manifest);
   const attackerCounts = aggregate(attacker);
   const defenderCounts = aggregate(defenders);
-  const localCounts = aggregate(localGarrison);
-  const supportCounts = aggregate(support);
   const attackPowerQ = calculateAttackPower(attacker, attackerCounts, defenderCounts,
     input.territory.combatTerrainId, manifest);
   const defensePowerQ = calculateDefensePower(attackerCounts, localGarrison, support,
