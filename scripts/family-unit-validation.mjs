@@ -200,6 +200,10 @@ try {
   // second ruin to neutral ownership before testing the follow-up expedition.
   const aiAfterFirstLegacyWithSecondRuin = {
     ...aiAfterImperialBattle.state,
+    // This target is a fresh expedition in this scenario. Do not carry over
+    // any prior verified defeat penalty that would correctly outrank ruin priority.
+    aiCombatAssessments: (aiAfterImperialBattle.state.aiCombatAssessments ?? [])
+      .filter((assessment) => assessment.targetTerritoryId !== secondGeneratedRuin.id),
     territories: aiAfterImperialBattle.state.territories.map((territory) =>
       territory.id !== secondGeneratedRuin.id ? territory : { ...territory, ownerFactionId: null }),
   };
