@@ -9,6 +9,7 @@ import type {
   WorldTileState,
 } from "./types";
 import { isChronicleList, type ChronicleEvent } from "./chronicle";
+import { generateContinentalWorld, generateWorld } from "./worldGen";
 
 export interface BuildingQueueEntry {
   id: string;
