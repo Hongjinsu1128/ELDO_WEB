@@ -28,6 +28,7 @@ try {
     "src/core/constants.ts",
     "src/core/types.ts",
     "src/core/storage.ts",
+    "src/core/queues.ts",
     "src/core/chronicle.ts",
   ];
   const compile = spawnSync(process.execPath, [path.join(root, "node_modules", "typescript", "bin", "tsc"),
@@ -79,6 +80,7 @@ try {
   const migrationApply = await import(pathToFileURL(path.join(output, "combatV2", "migrationApply.js")).href);
   const worldGen = await import(pathToFileURL(path.join(output, "worldGen.js")).href);
   const worldAdapter = await import(pathToFileURL(path.join(output, "combatV2", "worldAdapter.js")).href);
+  const queues = await import(pathToFileURL(path.join(output, "queues.js")).href);
 
   // Settlement-local persisted state maps to a stable V2 world without inventing non-capital data.
   const adapterFixture = {
@@ -94,13 +96,18 @@ try {
     factions: [{
       id: "player", name: "Player",
       resources: { wood: 100, stone: 100, iron: 100, food: 100, gold: 100 },
-      queues: { buildings: [], units: [] },
+      queues: { buildings: [{ id: "build-wall", buildingType: "wall", targetLevel: 1, remainingSeconds: 1 }],
+        units: [{ id: "train-archers", unitType: "archer", quantity: 2, remainingSeconds: 1 }] },
       legacyProgress: { houseLegacyLevels: {}, imperialLegacyIds: [] },
       relicEffects: [], units: { spearman: 5 }, buildings: { barracks: 1 },
     }],
     marches: [],
     territories: [
-      { id: "capital_player", ownerFactionId: "player", position: { x: 0, y: 0 }, kind: "capital" },
+      { id: "capital_player", ownerFactionId: "player", position: { x: 0, y: 0 }, kind: "capital",
+        combatState: { loyalty: 100, loyaltyRecoveryProgressSeconds: 0, localGarrison: { spearman: 5 },
+          localBuildings: { barracks: 1 }, wallLevel: 0,
+          captureProtection: { protected: false, reason: null, source: null },
+          occupation: null, combatTerrain: "plains" } },
       { id: "neutral_village", ownerFactionId: null, position: { x: 1, y: 0 }, kind: "village",
         combatState: { loyalty: 100, loyaltyRecoveryProgressSeconds: 0, localGarrison: {},
           localBuildings: {}, wallLevel: 0,
@@ -109,6 +116,15 @@ try {
     ],
     chronicle: [],
   };
+  const completedQueues = queues.tickQueues(adapterFixture, 1);
+  const syncedCapital = completedQueues.state.territories.find((entry) => entry.id === "capital_player");
+  assert.equal(syncedCapital.combatState.localGarrison.archer, 2,
+    "completed recruitment must update the capital-local V2 garrison");
+  assert.equal(syncedCapital.combatState.wallLevel, 1,
+    "completed wall construction must update the capital-local V2 wall level");
+  assert.equal(syncedCapital.combatState.localBuildings.wall, 1,
+    "completed building construction must update the capital-local V2 building ledger");
+
   const adaptedWorldA = worldAdapter.createCombatWorldFromGameState(adapterFixture);
   const adaptedWorldB = worldAdapter.createCombatWorldFromGameState(adapterFixture);
   assert.deepEqual(adaptedWorldA, adaptedWorldB, "GameState to Combat V2 world adapter must be deterministic");
