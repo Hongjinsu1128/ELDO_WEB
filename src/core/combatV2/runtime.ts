@@ -3,6 +3,7 @@ import type { GameState, MarchState, TerritoryState } from "../storage";
 import { getReservedTransportStorage } from "../resourceTransport";
 import { setTerritoryOwner } from "../tileTerritory";
 import { COMBAT_UNIT_IDS } from "./parameters";
+import { getSpecialUnitCombatProfile } from "../specialUnits";
 import { COMBAT_RULESET_VERSION, BALANCE_PARAMETER_VERSION } from "./versions";
 import { decimalToQ, qToDecimal } from "./fixedPoint";
 import { hashCombatInputSnapshot } from "./canonical";
@@ -77,8 +78,7 @@ export function resolveMarchCombatV2(
     if (COMBAT_UNIT_IDS.includes(sourceUnitId as typeof COMBAT_UNIT_IDS[number]) && sourceUnitId !== "imperial_guard") {
       return sourceUnitId as typeof COMBAT_UNIT_IDS[number];
     }
-    if (/^(house_special_\d{2}|imperial_guard_\d{2})$/.test(sourceUnitId)) return "imperial_guard" as const;
-    return null;
+    return getSpecialUnitCombatProfile(sourceUnitId);
   };
   const unsupportedUnits = Object.entries(march.units).filter(([unitId, quantity]) =>
     (quantity ?? 0) > 0 && canonicalUnitFor(unitId) === null);
