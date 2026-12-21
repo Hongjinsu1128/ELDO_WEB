@@ -34,15 +34,13 @@ try {
       canonicalOutputHash: "c".repeat(64),
     }],
   };
-  const neutralTerritory = initial.territories.find((territory) => territory.ownerFactionId === null);
-  assert.ok(neutralTerritory, "fixture must contain a neutral territory for relic excavation persistence");
+  const neutralTerritory = initial.territories.find((territory) => territory.kind === "ruin" && territory.ownerFactionId === null);
+  assert.ok(neutralTerritory, "fixture must contain a neutral ruin for relic excavation persistence");
   const activeExcavation = {
     ...initial,
     territories: initial.territories.map((territory) => territory.id === neutralTerritory.id
       ? {
         ...territory,
-        kind: "ruin",
-        imperialLegacyId: "imperial_legacy_01",
         relicExcavation: {
           factionId: initial.factions[0].id,
           remainingSeconds: 2880,
