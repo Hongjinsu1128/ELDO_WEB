@@ -30,6 +30,18 @@ try {
     factions: initial.factions.map((f) => f.id === player.id
       ? { ...f, units: { ...f.units, spearman: 200 } }
       : { ...f, aiControlled: false, units: {} }),
+    territories: initial.territories.map((territory) => {
+      if (territory.kind !== "capital" || !territory.combatState) return territory;
+      if (territory.ownerFactionId === player.id) {
+        return { ...territory, combatState: { ...territory.combatState,
+          localGarrison: { spearman: 200, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } };
+      }
+      if (territory.ownerFactionId === enemy.id) {
+        return { ...territory, combatState: { ...territory.combatState, loyalty: 0,
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } };
+      }
+      return territory;
+    }),
   };
   const enemyCapital = capitalOf(armed, enemy.id);
   function marchToArrival(state, id, factionId, destination, units) {
@@ -90,6 +102,18 @@ try {
     factions: initial.factions.map((f) => f.id === enemy.id
       ? { ...f, aiControlled: false, units: { spearman: 200 } }
       : { ...f, aiControlled: false, units: {} }),
+    territories: initial.territories.map((territory) => {
+      if (territory.kind !== "capital" || !territory.combatState) return territory;
+      if (territory.ownerFactionId === enemy.id) {
+        return { ...territory, combatState: { ...territory.combatState,
+          localGarrison: { spearman: 200, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } };
+      }
+      if (territory.ownerFactionId === player.id) {
+        return { ...territory, combatState: { ...territory.combatState, loyalty: 0,
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } };
+      }
+      return territory;
+    }),
   };
   const playerCapital = capitalOf(aiArmed, player.id);
   const aiBattle = tickSimulation(marchToArrival(aiArmed, "chr-ai", enemy.id, playerCapital.position, { spearman: 100 }), { dtSeconds: 1 });
