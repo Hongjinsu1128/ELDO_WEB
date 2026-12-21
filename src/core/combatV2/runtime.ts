@@ -183,7 +183,7 @@ export function resolveMarchCombatV2(
       ])),
     } : item),
   };
-  if (resolvedTarget.ownerFactionId !== target.ownerFactionId) {
+  if (target.ownerFactionId !== null && resolvedTarget.ownerFactionId !== target.ownerFactionId) {
     nextState = setTerritoryOwner(nextState, target.id, resolvedTarget.ownerFactionId);
   }
   const attackerLosses = stackLosses(result, march.factionId);
