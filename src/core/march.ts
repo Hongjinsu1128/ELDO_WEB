@@ -24,6 +24,7 @@ export interface DispatchMarchOptions {
   factionId: string;
   destination: { x: number; y: number };
   units: Partial<Record<UnitType | string, number>>;
+  originTerritoryId?: string;
 }
 
 /**
@@ -103,6 +104,7 @@ export function dispatchMarchToTerritory(
     factionId: string;
     targetTerritoryId: string;
     units: Partial<Record<UnitType | string, number>>;
+    originTerritoryId?: string;
   },
 ): GameState {
   const target = state.territories.find((territory) => territory.id === options.targetTerritoryId);
@@ -112,6 +114,7 @@ export function dispatchMarchToTerritory(
     factionId: options.factionId,
     destination: target.position,
     units: options.units,
+    originTerritoryId: options.originTerritoryId,
   });
 }
 
@@ -135,26 +138,57 @@ export function dispatchMarch(state: GameState, options: DispatchMarchOptions): 
   }
   if (Object.keys(units).length === 0) throw new Error("A march must contain at least one unit.");
 
-  const origin = state.territories.find((territory) =>
-    territory.ownerFactionId === faction.id && territory.kind === "capital",
-  )?.position;
-  if (!origin) throw new Error("Faction has no owned capital territory.");
+  const capital = state.territories.find((territory) =>
+    territory.ownerFactionId === faction.id && territory.kind === "capital");
+  const originTerritory = options.originTerritoryId
+    ? state.territories.find((territory) => territory.id === options.originTerritoryId)
+    : capital;
+  if (!originTerritory) throw new Error("March origin settlement does not exist.");
+  if (originTerritory.ownerFactionId !== faction.id) {
+    throw new Error("March origin settlement is not owned by this faction.");
+  }
+  const isCapitalOrigin = originTerritory.kind === "capital";
+  const availableGarrison = originTerritory.combatState?.localGarrison
+    ?? (isCapitalOrigin ? faction.units : undefined);
+  if (!availableGarrison) {
+    throw new Error("March origin has no initialized settlement-local garrison.");
+  }
+  const origin = originTerritory.position;
   const marchUnits = units as MarchState["units"];
   const pathTileKeys = findMarchPath(state, origin, options.destination);
   if (!pathTileKeys) throw new Error("March route is outside the generated tile map.");
-  // The deterministic tile route is now the distance source. Terrain-specific multipliers remain neutral (1.0)
-  // until the world-terrain mapping and balance values are explicitly specified.
   const remainingSeconds = travelSecondsForPath(pathTileKeys, marchUnits, faction);
 
-  const nextFaction: FactionGameState = {
-    ...faction,
-    units: { ...faction.units },
-  };
+  const nextGarrison = { ...availableGarrison };
+  const nextFactionUnits = { ...faction.units };
   for (const [unitType, count] of Object.entries(units)) {
-    const available = nextFaction.units[unitType] ?? 0;
-    if (available < count) throw new Error(`Insufficient ${unitType} units in garrison.`);
-    nextFaction.units[unitType] = available - count;
+    const available = nextGarrison[unitType as UnitType] ?? 0;
+    if (available < count) throw new Error(`Insufficient ${unitType} units in settlement garrison.`);
+    nextGarrison[unitType as UnitType] = available - count;
+    // Capital faction.units remains a temporary compatibility mirror only.
+    if (isCapitalOrigin) {
+      const legacyAvailable = nextFactionUnits[unitType] ?? 0;
+      if (legacyAvailable < count) throw new Error(`Capital compatibility garrison is out of sync for ${unitType}.`);
+      nextFactionUnits[unitType] = legacyAvailable - count;
+    }
   }
+
+  const nextFaction: FactionGameState = { ...faction, units: nextFactionUnits };
+  const territories = state.territories.map((territory) => territory.id !== originTerritory.id
+    ? territory
+    : {
+      ...territory,
+      combatState: territory.combatState ? {
+        ...territory.combatState,
+        localGarrison: {
+          spearman: nextGarrison.spearman ?? 0,
+          archer: nextGarrison.archer ?? 0,
+          cavalry: nextGarrison.cavalry ?? 0,
+          ram: nextGarrison.ram ?? 0,
+          catapult: nextGarrison.catapult ?? 0,
+        },
+      } : undefined,
+    });
 
   const march: MarchState = {
     id: options.id,
@@ -170,6 +204,7 @@ export function dispatchMarch(state: GameState, options: DispatchMarchOptions): 
 
   return {
     ...state,
+    territories,
     factions: state.factions.map((item) => item.id === faction.id ? nextFaction : item),
     marches: [...state.marches, march],
   };
@@ -193,6 +228,7 @@ export function tickMarches(
   const events: MarchArrivalEvent[] = [];
   const nextMarches: MarchState[] = [];
   const returnedUnits = new Map<string, Record<string, number>>();
+  const returnedSettlementUnits = new Map<string, Record<string, number>>();
   const returnedCargo = new Map<string, Partial<ResourceAmounts>>();
 
   const recordReturn = (march: MarchState): void => {
@@ -204,11 +240,24 @@ export function tickMarches(
       units: { ...march.units },
       cargo: cloneCargo(march.cargo),
     });
-    const units = returnedUnits.get(march.factionId) ?? {};
+    const originTerritory = state.territories.find((territory) =>
+      territory.position.x === march.origin.x && territory.position.y === march.origin.y
+      && territory.ownerFactionId === march.factionId)
+      ?? state.territories.find((territory) =>
+        territory.ownerFactionId === march.factionId && territory.kind === "capital");
+    if (!originTerritory) throw new Error(`No owned settlement available for returning march ${march.id}.`);
+    const settlementUnits = returnedSettlementUnits.get(originTerritory.id) ?? {};
     for (const [unitType, count] of Object.entries(march.units)) {
-      units[unitType] = (units[unitType] ?? 0) + (count ?? 0);
+      settlementUnits[unitType] = (settlementUnits[unitType] ?? 0) + (count ?? 0);
     }
-    returnedUnits.set(march.factionId, units);
+    returnedSettlementUnits.set(originTerritory.id, settlementUnits);
+    if (originTerritory.kind === "capital") {
+      const units = returnedUnits.get(march.factionId) ?? {};
+      for (const [unitType, count] of Object.entries(march.units)) {
+        units[unitType] = (units[unitType] ?? 0) + (count ?? 0);
+      }
+      returnedUnits.set(march.factionId, units);
+    }
     const cargo = returnedCargo.get(march.factionId) ?? {};
     for (const resource of RESOURCE_KEYS) {
       cargo[resource] = (cargo[resource] ?? 0) + (march.cargo?.[resource] ?? 0);
@@ -269,10 +318,32 @@ export function tickMarches(
     return { ...faction, units: nextUnits, resources };
   });
 
+  const territories = state.territories.map((territory) => {
+    const returned = returnedSettlementUnits.get(territory.id);
+    if (!returned || !territory.combatState) return territory;
+    const localGarrison = { ...territory.combatState.localGarrison };
+    for (const [unitType, count] of Object.entries(returned)) {
+      localGarrison[unitType as UnitType] = (localGarrison[unitType as UnitType] ?? 0) + count;
+    }
+    return {
+      ...territory,
+      combatState: {
+        ...territory.combatState,
+        localGarrison: {
+          spearman: localGarrison.spearman ?? 0,
+          archer: localGarrison.archer ?? 0,
+          cavalry: localGarrison.cavalry ?? 0,
+          ram: localGarrison.ram ?? 0,
+          catapult: localGarrison.catapult ?? 0,
+        },
+      },
+    };
+  });
+
   // elapsedSeconds is advanced by the central simulation clock (economy tick),
   // so this subsystem only advances its own timers.
   return {
-    state: { ...state, factions, marches: nextMarches },
+    state: { ...state, factions, territories, marches: nextMarches },
     events,
   };
 }
