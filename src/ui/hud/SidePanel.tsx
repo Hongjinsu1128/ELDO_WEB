@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  BUILDING_DEFINITIONS, BUILDING_QUEUE_RULES, UNIT_DEFINITIONS, UNIT_QUEUE_RULES,
+  BUILDING_DEFINITIONS, BUILDING_QUEUE_RULES, UNIT_DEFINITIONS, UNIT_QUEUE_RULES, RESOURCE_TRANSPORT_RULES,
   checkCoronationEligibility, type BuildingType, type UnitType, type Command,
 } from "../../core";
 import { useRuntime } from "../../app/runtime/RuntimeContext";
@@ -94,7 +94,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
     ?? transportDestinations[0];
   const transportMarketLevel = transportOrigin?.combatState?.localBuildings.trading_post ?? 0;
   const transportMaxAmount = transportOrigin?.economyState
-    ? Math.min(transportOrigin.economyState.resources[transportResource], transportMarketLevel * 500)
+    ? Math.min(transportOrigin.economyState.resources[transportResource], transportMarketLevel * RESOURCE_TRANSPORT_RULES.cargoCapacityPerMarketLevel)
     : 0;
   const activeTransports = snapshot.resourceTransports ?? [];
   const availableMarchUnits: Partial<Record<UnitType, number>> = marchOriginTerritory?.combatState?.localGarrison
@@ -201,7 +201,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
               </li>)}</ul>
             )}
             <h3>정착지 간 자원 수송</h3>
-            <p className="hud-muted">출발지 시장 레벨당 총 500 자원을 운반합니다. 이동 중 자원은 목적지 창고 공간을 예약합니다.</p>
+            <p className="hud-muted">출발지 시장 레벨당 총 {RESOURCE_TRANSPORT_RULES.cargoCapacityPerMarketLevel} 자원을 운반합니다. 이동 중 자원은 목적지 창고 공간을 예약합니다.</p>
             <label className="hud-field">출발 정착지
               <select value={transportOrigin?.id ?? ""} onChange={(event) => setTransportOriginId(event.target.value)}>
                 {ownedSettlements.map((territory) => <option key={territory.id} value={territory.id}>
