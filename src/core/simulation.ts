@@ -5,7 +5,7 @@ import { tickResourceTransports } from "./resourceTransport";
 import { tickMarches, type MarchArrivalEvent } from "./march";
 import { ANCIENT_GUARDIAN_COUNT, claimTerritoryLegacy } from "./legacy";
 import { resolveMarchCombatV2 } from "./combatV2/runtime";
-import { tickAIFactions, type AIFactionEvent } from "./aiFactions";
+import { tickAIFactions, type AIFactionEvent, type AITemperamentRuntimeOptions } from "./aiFactions";
 import { recordHegemonyVictory } from "./victory";
 import { awardCapturePrestige } from "./kingdom";
 import type { GameState } from "./storage";
@@ -13,7 +13,7 @@ import { appendChronicle, territorySnapshotName } from "./chronicle";
 export interface SimulationTickOptions {
   dtSeconds: number;
   speed?: GameSpeed;
-  imperialLegacies?: readonly ImperialLegacyDefinition[];
+  imperialLegacies?: readonly ImperialLegacyDefinition[];\n  /** Opt-in deterministic AI personality settings; omitted in normal play until D-T1(B). */\n  aiTemperament?: AITemperamentRuntimeOptions;
 }
 
 export interface SimulationTickResult {
@@ -134,7 +134,7 @@ export function tickSimulation(
     }
   }
 
-  const ai = tickAIFactions(state, 0);
+  const ai = tickAIFactions(state, 0, options.aiTemperament);
   return {
     state: recordHegemonyVictory(ai.state),
     aiEvents: ai.events,
