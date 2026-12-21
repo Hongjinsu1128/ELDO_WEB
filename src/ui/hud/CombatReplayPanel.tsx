@@ -1,8 +1,18 @@
 import { useMemo } from "react";
 import { deserializeCombatReplayRecord, type GameState } from "../../core";
+import { getHouseSpecialUnitDefinition } from "../../core/specialUnits";
 
 const UNIT_NAMES: Record<string, string> = {
   spearman: "창병", archer: "궁병", cavalry: "기병", ram: "공성추", catapult: "투석기",
+  imperial_guard: "수호병",
+};
+const ROLE_NAMES: Record<string, string> = {
+  pike_wall: "장창 방진", longbow_pressure: "장궁 압박", shock_lancer: "충격 창기병",
+  siege_ram: "공성추 선봉", bombard_engine: "폭격 공성대", shield_vanguard: "방패 선봉",
+  skirmish_archer: "산개 궁수", raiding_cavalry: "약탈 기병", breach_guard: "돌파 수비대",
+  field_artillery: "야전 포격대", mountain_pike: "산악 장창병", marksman: "정밀 사수",
+  steppe_horse: "초원 기마궁수", siege_sapper: "공성 공병", heavy_trebuchet: "중형 투석대",
+  mobile_guard: "기동 수비대", volley_hunter: "연속 사격대", cataphract: "중장 철갑기병",
 };
 const ORDER_NAMES: Record<string, string> = {
   raid: "약탈", skirmish: "교전", assault: "점령 공격",
@@ -11,6 +21,15 @@ const ORDER_NAMES: Record<string, string> = {
 
 interface CombatReplayPanelProps {
   snapshot: GameState;
+}
+
+function unitLabel(sourceUnitId: string | undefined, combatUnitId: string): string {
+  const sourceId = sourceUnitId ?? combatUnitId;
+  const special = getHouseSpecialUnitDefinition(sourceId);
+  if (special) {
+    return `${special.houseId.replace("house_", "가문 ")} · ${ROLE_NAMES[special.role] ?? special.role}`;
+  }
+  return UNIT_NAMES[sourceId] ?? UNIT_NAMES[combatUnitId] ?? sourceId;
 }
 
 /** Displays only verified canonical Combat V2 replays; malformed records remain visible as warnings. */
@@ -44,6 +63,16 @@ export function CombatReplayPanel({ snapshot }: CombatReplayPanelProps) {
               : "승자 없음";
             const timeSeconds = Number(input.command.arrivalGameSecondQ) / 1_000_000;
             const losses = result.casualties.filter((row) => row.losses > 0);
+            const stackById = new Map([
+              ...input.attackerStacks,
+              ...input.territory.localGarrison,
+              ...input.fieldSupportStacks,
+            ].map((stack) => [stack.stackId, stack]));
+            const forces = [
+              ...input.attackerStacks.map((stack) => ({ ...stack, side: "공격" })),
+              ...input.territory.localGarrison.map((stack) => ({ ...stack, side: "수비" })),
+              ...input.fieldSupportStacks.map((stack) => ({ ...stack, side: "지원" })),
+            ].filter((stack) => stack.quantity > 0);
             return (
               <li key={key} className="combat-replay-entry">
                 <details>
@@ -55,14 +84,25 @@ export function CombatReplayPanel({ snapshot }: CombatReplayPanelProps) {
                   <div className="combat-replay-details">
                     <p>결과: {result.resultCode} · 점령 판정 {result.captureEligible ? "가능" : "불가"} · 실제 소유권 변경은 연대기 기록 기준</p>
                     <p>공격력 {Number(result.attackPowerQ) / 1_000_000} · 방어력 {Number(result.defensePowerQ) / 1_000_000}</p>
-                    <h4>병력 손실</h4>
-                    {losses.length === 0 ? <p>손실 없음</p> : (
-                      <ul>{losses.map((row) => (
-                        <li key={row.stackId}>
-                          {snapshot.factions.find((faction) => faction.id === row.ownerFactionId)?.name ?? row.ownerFactionId}
-                          {" · "}{UNIT_NAMES[row.unitId] ?? row.unitId}: {row.losses}/{row.initial}명
+                    <h4>전투 편성 및 가문별 특수 역할</h4>
+                    {forces.length === 0 ? <p>기록된 병력 없음</p> : (
+                      <ul>{forces.map((stack) => (
+                        <li key={stack.stackId}>
+                          {stack.side} · {unitLabel(stack.sourceUnitId, stack.unitId)}: {stack.quantity.toLocaleString()}명
                         </li>
                       ))}</ul>
+                    )}
+                    <h4>병력 손실</h4>
+                    {losses.length === 0 ? <p>손실 없음</p> : (
+                      <ul>{losses.map((row) => {
+                        const sourceStack = stackById.get(row.stackId);
+                        return (
+                          <li key={row.stackId}>
+                            {snapshot.factions.find((faction) => faction.id === row.ownerFactionId)?.name ?? row.ownerFactionId}
+                            {" · "}{unitLabel(sourceStack?.sourceUnitId, row.unitId)}: {row.losses}/{row.initial}명
+                          </li>
+                        );
+                      })}</ul>
                     )}
                     <p>성벽 피해 {result.wallDamage} · 건물 피해 {result.buildingDamage}
                       {result.selectedBuildingId ? ` (${result.selectedBuildingId})` : ""}</p>
