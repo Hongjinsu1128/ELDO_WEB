@@ -11,6 +11,7 @@ try {
   const { tickMarches, dispatchMarch, dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
   const { findMarchPath } = await server.ssrLoadModule("/src/core/pathfinding.ts");
   const { enqueueBuilding, enqueueUnitTraining } = await server.ssrLoadModule("/src/core/queues.ts");
+  const { calculateEconomyRates } = await server.ssrLoadModule("/src/core/economy.ts");
   const { isGameState } = await server.ssrLoadModule("/src/core/storage.ts");
   const { checkCoronationEligibility, performCoronation, getWorldRegionId,
     checkGrandLordPromotionEligibility, performGrandLordPromotion } = await server.ssrLoadModule("/src/core/kingdom.ts");
@@ -399,6 +400,42 @@ try {
   assert.equal(pathDispatched.marches[0].remainingSeconds,
     (pathDispatched.marches[0].pathTileKeys.length - 1) / 6 * 3600,
     "march duration must use cardinal tile-path distance and the slowest deployed unit speed");
+  // Settlement-local garrisons are the source for dispatch, return and food upkeep.
+  const ownedOutpost = initial.territories.find((territory) => territory.kind === "village");
+  const secondTarget = initial.territories.find((territory) =>
+    territory.kind === "village" && territory.id !== ownedOutpost.id);
+  assert.ok(ownedOutpost && secondTarget, "settlement-local march test needs two villages");
+  const localGarrisonState = {
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id === ownedOutpost.id
+      ? { ...territory, ownerFactionId: pathPlayer.id,
+        combatState: { ...territory.combatState, localGarrison: { spearman: 7 } } }
+      : territory),
+  };
+  assert.equal(calculateEconomyRates(localGarrisonState)[pathPlayer.id].food, -12,
+    "upkeep must include capital and non-capital local garrisons exactly once");
+  const outpostDispatch = dispatchMarchToTerritory(localGarrisonState, {
+    id: "outpost-origin-march",
+    factionId: pathPlayer.id,
+    targetTerritoryId: secondTarget.id,
+    originTerritoryId: ownedOutpost.id,
+    units: { spearman: 2 },
+  });
+  assert.equal(outpostDispatch.territories.find((territory) => territory.id === ownedOutpost.id)
+    .combatState.localGarrison.spearman, 5,
+  "dispatch must debit the selected settlement's local garrison");
+  assert.equal(outpostDispatch.factions.find((faction) => faction.id === pathPlayer.id).units.spearman, 5,
+    "non-capital dispatch must not mutate the capital compatibility mirror");
+  assert.equal(calculateEconomyRates(outpostDispatch)[pathPlayer.id].food, -12,
+    "marching troops must remain included in upkeep without double-counting the capital mirror");
+  const outboundTick = tickMarches(outpostDispatch, outpostDispatch.marches[0].remainingSeconds);
+  const returnTick = tickMarches(outboundTick.state, outboundTick.state.marches[0].remainingSeconds);
+  assert.equal(returnTick.state.territories.find((territory) => territory.id === ownedOutpost.id)
+    .combatState.localGarrison.spearman, 7,
+  "surviving troops must return to the same origin settlement");
+  assert.equal(returnTick.state.factions.find((faction) => faction.id === pathPlayer.id).units.spearman, 5,
+    "non-capital return must not credit the capital compatibility mirror");
+
   const disconnectedPathState = { ...initial, worldTiles: initial.worldTiles.filter((tile) =>
     tile.x === 0 && tile.y === 0 || tile.x === 2 && tile.y === 0) };
   assert.equal(findMarchPath(disconnectedPathState, { x: 0, y: 0 }, { x: 2, y: 0 }), null,
