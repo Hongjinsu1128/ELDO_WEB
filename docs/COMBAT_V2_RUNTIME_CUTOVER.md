@@ -93,3 +93,4 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - Before any AI strategic reaction, the assessment must match a serialized replay for the same battle.
 - The AI deserializes and replays the canonical record, then compares snapshot/output hashes, participant-side result, win/loss, casualty totals, capture eligibility and result code. Missing, malformed or mismatched records are ignored; the AI falls back to current local force ratios.
 - This prevents an edited or stale summary field from steering AI strategy without a matching canonical Combat V2 result.
+- GameState cross-reference validation also rejects AI assessments that refer to an unknown faction or settlement.
