@@ -1,4 +1,4 @@
-import { FAMILY_SPECIAL_UNITS } from "./balance/familyUnits";
+import { FAMILY_SPECIAL_UNITS } from "./balance/familyUnits.js";
 import type {
   BuildingDefinition,
   BuildingType,
