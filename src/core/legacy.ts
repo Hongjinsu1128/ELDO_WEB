@@ -41,10 +41,9 @@ function findFaction(state: GameState, factionId: string): FactionGameState {
   return faction;
 }
 
-/** Mirrors the queue rule that maps imperial_legacy_NN to imperial_guard_NN. */
+/** Resolves an acquired imperial legacy to its canonical special-unit identity. */
 function deriveImperialUnitId(legacyId: string): string | null {
-  const match = /^imperial_legacy_(\d+)$/.exec(legacyId);
-  return match ? `imperial_guard_${match[1]}` : null;
+  return getImperialSpecialUnitForLegacyId(legacyId)?.unitId ?? null;
 }
 
 /** Base units plus every special unit unlocked by the faction's inherited legacies. */
