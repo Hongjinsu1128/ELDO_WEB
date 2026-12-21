@@ -6,6 +6,7 @@ import type {
   CanonicalBuildingId, CombatTerrain, TerritoryCombatState, UnitStack,
 } from "./types";
 import type { CombatWorldState } from "./settlementTypes";
+import { NEUTRAL_VILLAGE_GARRISON } from "../legacy";
 
 const ZERO_RESOURCES_Q: Readonly<Record<ResourceType, bigint>> = {
   wood: 0n, stone: 0n, iron: 0n, food: 0n, gold: 0n,
@@ -30,8 +31,8 @@ function localStateFor(state: GameState, territory: TerritoryState) {
     loyalty: territory.combatState?.loyalty ?? 100,
     loyaltyRecoveryProgressSeconds: territory.combatState?.loyaltyRecoveryProgressSeconds ?? 0,
     localGarrison: territory.combatState?.localGarrison ?? {
-      spearman: legacyCapital?.units.spearman ?? 0,
-      archer: legacyCapital?.units.archer ?? 0,
+      spearman: legacyCapital?.units.spearman ?? (territory.kind === "village" ? NEUTRAL_VILLAGE_GARRISON.spearman : 0),
+      archer: legacyCapital?.units.archer ?? (territory.kind === "village" ? NEUTRAL_VILLAGE_GARRISON.archer : 0),
       cavalry: legacyCapital?.units.cavalry ?? 0,
       ram: legacyCapital?.units.ram ?? 0,
       catapult: legacyCapital?.units.catapult ?? 0,
@@ -71,7 +72,15 @@ export function createCombatWorldFromGameState(state: GameState): CombatWorldSta
   for (const territory of state.territories) {
     const local = localStateFor(state, territory);
     const localGarrison: UnitStack[] = [];
-    if (territory.ownerFactionId !== null) {
+    const stackOwnerId = territory.ownerFactionId ?? (territory.kind === "village" ? `neutral:${territory.id}` : null);
+    if (stackOwnerId !== null && stackOwnerId.startsWith("neutral:")) {
+      factions[stackOwnerId] = {
+        factionId: stackOwnerId,
+        resourcesQ: { ...ZERO_RESOURCES_Q },
+        reservedResourcesQ: { ...ZERO_RESOURCES_Q },
+      };
+    }
+    if (stackOwnerId !== null) {
       for (const unitId of COMBAT_UNIT_IDS) {
         const quantity = local.localGarrison[unitId] ?? 0;
         if (!Number.isSafeInteger(quantity) || quantity < 0) {
@@ -81,7 +90,7 @@ export function createCombatWorldFromGameState(state: GameState): CombatWorldSta
         const stackId = `garrison:${territory.id}:${unitId}`;
         const stack: UnitStack = {
           stackId,
-          ownerFactionId: territory.ownerFactionId,
+          ownerFactionId: stackOwnerId,
           unitId,
           quantity,
           sourceTerritoryId: territory.id,
