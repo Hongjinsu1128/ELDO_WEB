@@ -172,13 +172,6 @@ export function resolveMarchCombatV2(
     const stack = applied.state.unitStacks[stackId];
     if (stack.quantity > 0) survivorUnits[stack.unitId] = (survivorUnits[stack.unitId] ?? 0) + stack.quantity;
   }
-  const resourcesByFaction = new Map<string, GameState["factions"][number]["resources"]>();
-  for (const faction of state.factions) {
-    const account = applied.state.factions[faction.id];
-    if (!account) continue;
-    resourcesByFaction.set(faction.id, Object.fromEntries(RESOURCES.map((resource) =>
-      [resource, Number(qToDecimal(account.resourcesQ[resource]))])) as GameState["factions"][number]["resources"]);
-  }
   const replayRecord = createCombatReplayRecord(input, result, { saveSchemaVersion: GAME_STATE_SCHEMA_VERSION });
   const serializedReplay = serializeCombatReplayRecord(replayRecord);
   const aiAssessments = state.factions.filter((faction) => faction.aiControlled).flatMap((faction) => {
@@ -227,19 +220,10 @@ export function resolveMarchCombatV2(
     }
     return territory;
   });
-  const capitalByFaction = new Map(territoriesAfterLoot
-    .filter((territory) => territory.ownerFactionId && territory.kind === "capital")
-    .map((territory) => [territory.ownerFactionId!, territory]));
   let nextState: GameState = {
     ...state,
     combatReplays: [...(state.combatReplays ?? []), serializedReplay],
     aiCombatAssessments: [...(state.aiCombatAssessments ?? []), ...aiAssessments].slice(-500),
-    factions: state.factions.map((faction) => ({
-      ...faction,
-      resources: capitalByFaction.get(faction.id)?.economyState
-        ? { ...capitalByFaction.get(faction.id)!.economyState!.resources }
-        : resourcesByFaction.get(faction.id) ?? faction.resources,
-    })),
     territories: territoriesAfterLoot,
     marches: state.marches.map((item) => item.id === march.id ? {
       ...item,
