@@ -30,12 +30,8 @@ export function createInitialState(options: NewGameOptions): GameState {
     // House names are undefined in the setting doc; use the ID until they are defined.
     name: spawn.factionId,
     prestige: 0,
-    resources: { ...PROVISIONAL_START_RESOURCES },
-    queues: { buildings: [], units: [] },
     legacyProgress: { houseLegacyLevels: {}, imperialLegacyIds: [] },
     relicEffects: [],
-    units: spawn.isPlayer ? { spearman: 5 } : {},
-    buildings: {},
   }));
 
   const territories: TerritoryState[] = [
@@ -65,8 +61,7 @@ export function createInitialState(options: NewGameOptions): GameState {
   if (!playerSpawn) throw new Error("Generated world has no player spawn.");
 
   // Every generated settlement now receives an explicit local Combat V2 state.
-  // During the cutover bridge, capital values mirror the legacy faction wallet/units;
-  // non-capitals start with their own local garrisons; no faction-wide data is inherited.
+  // All economic and military state is born directly on each settlement in schema v4.
   const territoriesWithCombatState = territories.map((territory): TerritoryState => {
     const isCapital = territory.kind === "capital" && territory.ownerFactionId !== null;
     const faction = isCapital
