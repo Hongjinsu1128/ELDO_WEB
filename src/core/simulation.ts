@@ -9,7 +9,6 @@ import { tickAIFactions, type AIFactionEvent } from "./aiFactions";
 import { recordHegemonyVictory } from "./victory";
 import { awardCapturePrestige } from "./kingdom";
 import type { GameState } from "./storage";
-import { setTerritoryOwner } from "./tileTerritory";
 import { appendChronicle, territorySnapshotName, type ChronicleDraft } from "./chronicle";
 import type { BattleReport } from "./combat";
 
