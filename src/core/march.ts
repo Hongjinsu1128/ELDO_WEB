@@ -90,6 +90,30 @@ function cloneCargo(cargo?: Partial<ResourceAmounts>): Partial<ResourceAmounts> 
   return cargo ? { ...cargo } : {};
 }
 
+/**
+ * Canonical territory-targeted dispatch entry point shared by player commands
+ * and autonomous AI. Both sides resolve the same territory ID and pass through
+ * the same route, ownership, unit-availability and march validation.
+ */
+export function dispatchMarchToTerritory(
+  state: GameState,
+  options: {
+    id: string;
+    factionId: string;
+    targetTerritoryId: string;
+    units: Partial<Record<UnitType | string, number>>;
+  },
+): GameState {
+  const target = state.territories.find((territory) => territory.id === options.targetTerritoryId);
+  if (!target) throw new Error(`Unknown target territory: ${options.targetTerritoryId}.`);
+  return dispatchMarch(state, {
+    id: options.id,
+    factionId: options.factionId,
+    destination: target.position,
+    units: options.units,
+  });
+}
+
 /** Removes units from the garrison and creates an outbound march. */
 export function dispatchMarch(state: GameState, options: DispatchMarchOptions): GameState {
   if (!options.id.trim()) throw new Error("March ID must not be empty.");
