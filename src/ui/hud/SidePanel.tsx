@@ -66,6 +66,8 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const [marchUnits, setMarchUnits] = useState<Record<UnitType, number>>({
     spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0,
   });
+  const [marchOriginId, setMarchOriginId] = useState("");
+  const [combatOrder, setCombatOrder] = useState<"raid" | "skirmish" | "assault">("assault");
   const [feedback, setFeedback] = useState("");
 
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
@@ -75,6 +77,13 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const capitalTerritory = player
     ? snapshot.territories.find((territory) => territory.ownerFactionId === player.id && territory.kind === "capital")
     : undefined;
+  const ownedSettlements = player
+    ? snapshot.territories.filter((territory) => territory.ownerFactionId === player.id)
+    : [];
+  const marchOriginTerritory = ownedSettlements.find((territory) => territory.id === marchOriginId)
+    ?? capitalTerritory ?? ownedSettlements[0];
+  const availableMarchUnits = marchOriginTerritory?.combatState?.localGarrison
+    ?? (marchOriginTerritory?.kind === "capital" ? player?.units ?? {} : {});
   const trainingBuilding: BuildingType = unitType === "cavalry"
     ? "stable"
     : unitType === "ram" || unitType === "catapult" ? "siege_workshop" : "barracks";
@@ -117,11 +126,14 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
     runCommand({ type: "EnqueueUnitTraining", factionId: playerId, unitType, quantity: trainingQuantity, queueId, settlementId: capitalTerritory.id }, `${UNIT_DEFINITIONS[unitType].name} ${trainingQuantity}명 훈련을 시작했습니다.`);
   };
   const submitMarch = () => {
-    if (!playerId || !selectedTerritory) return;
+    if (!playerId || !selectedTerritory || !marchOriginTerritory) return;
+    if (selectedTerritory.ownerFactionId === playerId) { setFeedback("아군 거점에는 공격 출정을 할 수 없습니다."); return; }
     const total = Object.values(marchUnits).reduce((sum, value) => sum + value, 0);
     if (total < 1) { setFeedback("출정할 병력을 1명 이상 지정하세요."); return; }
     const marchId = `ui-march-${playerId}-${selectedTerritory.id}-${Math.floor(snapshot.elapsedSeconds)}-${snapshot.marches.length}`;
-    runCommand({ type: "DispatchMarch", factionId: playerId, targetTerritoryId: selectedTerritory.id, units: marchUnits, marchId }, `${selectedTerritory.id} 방향으로 출정했습니다.`);
+    runCommand({ type: "DispatchMarch", factionId: playerId, targetTerritoryId: selectedTerritory.id,
+      originTerritoryId: marchOriginTerritory.id, combatOrder, units: marchUnits, marchId },
+      `${selectedTerritory.id} 방향으로 ${combatOrder.toUpperCase()} 출정했습니다.`);
   };
 
   if (!player) return <aside className="hud-side"><h2>세력 정보 없음</h2></aside>;
@@ -199,14 +211,34 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
               </li>)}</ul>
             )}
             <h3>선택 거점 출정</h3>
+            <label className="hud-field">출발 정착지
+              <select value={marchOriginTerritory?.id ?? ""} onChange={(event) => {
+                setMarchOriginId(event.target.value);
+                setMarchUnits({ spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 });
+              }}>
+                {ownedSettlements.map((territory) => <option key={territory.id} value={territory.id}>
+                  {territory.id} · {territory.kind === "capital" ? "수도" : territory.kind === "city" ? "도시" : "마을"}
+                </option>)}
+              </select>
+            </label>
             <p className="hud-muted">{selectedTileText} {selectedTerritory ? `· ${selectedTerritory.id}` : ""}</p>
-            {selectedTerritory && <p className="hud-muted">소유: {snapshot.factions.find((f) => f.id === selectedTerritory.ownerFactionId)?.name ?? "중립"}</p>}
+            {selectedTerritory && <p className="hud-muted">목표 소유: {snapshot.factions.find((f) => f.id === selectedTerritory.ownerFactionId)?.name ?? "중립"}</p>}
+            <label className="hud-field">출정 명령
+              <select value={combatOrder} onChange={(event) => setCombatOrder(event.target.value as "raid" | "skirmish" | "assault")}>
+                <option value="raid">약탈 (RAID)</option>
+                <option value="skirmish">교전 (SKIRMISH)</option>
+                <option value="assault">점령 공격 (ASSAULT)</option>
+              </select>
+            </label>
             {UNIT_KEYS.map((id) => <label className="hud-number-row" key={id}>
-              <span>{UNIT_DEFINITIONS[id].name} (보유 {player.units[id] ?? 0})</span>
-              <input type="number" min="0" max={player.units[id] ?? 0} value={marchUnits[id]}
-                onChange={(event) => setMarchUnits((current) => ({ ...current, [id]: Math.max(0, Math.min(player.units[id] ?? 0, Number(event.target.value) || 0)) }))} />
+              <span>{UNIT_DEFINITIONS[id].name} (출발 거점 {availableMarchUnits[id] ?? 0})</span>
+              <input type="number" min="0" max={availableMarchUnits[id] ?? 0} value={marchUnits[id]}
+                onChange={(event) => setMarchUnits((current) => ({ ...current,
+                  [id]: Math.max(0, Math.min(availableMarchUnits[id] ?? 0, Number(event.target.value) || 0)) }))} />
             </label>)}
-            <button type="button" className="hud-primary" disabled={!selectedTerritory || selectedTerritory.kind === "capital"} onClick={submitMarch}>선택 거점으로 출정</button>
+            <button type="button" className="hud-primary"
+              disabled={!selectedTerritory || !marchOriginTerritory || selectedTerritory.ownerFactionId === playerId}
+              onClick={submitMarch}>선택 정착지에서 출정</button>
           </section>
         )}
         {activeTab === "legacy" && (
