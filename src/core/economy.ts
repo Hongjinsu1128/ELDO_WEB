@@ -65,8 +65,23 @@ function sumUnitCounts(
   return totals;
 }
 
-function factionUnitTotals(faction: FactionGameState, marches: readonly MarchState[]): Record<string, number> {
-  const totals = sumUnitCounts(faction.units);
+function factionUnitTotals(
+  faction: FactionGameState,
+  marches: readonly MarchState[],
+  territories: GameState["territories"],
+): Record<string, number> {
+  const ownedSettlements = territories.filter((territory) =>
+    territory.ownerFactionId === faction.id && territory.combatState !== undefined);
+  const totals: Record<string, number> = {};
+  if (ownedSettlements.length > 0) {
+    for (const settlement of ownedSettlements) {
+      for (const [unitType, quantity] of Object.entries(settlement.combatState?.localGarrison ?? {})) {
+        totals[unitType] = (totals[unitType] ?? 0) + (quantity ?? 0);
+      }
+    }
+  } else {
+    Object.assign(totals, sumUnitCounts(faction.units));
+  }
   for (const march of marches) {
     if (march.factionId !== faction.id) continue;
     for (const [unitType, quantity] of Object.entries(march.units)) {
@@ -80,7 +95,7 @@ function factionUnitTotals(faction: FactionGameState, marches: readonly MarchSta
   return totals;
 }
 
-function getFactionRates(faction: FactionGameState, marches: readonly MarchState[]): ResourceRates {
+function getFactionRates(faction: FactionGameState, marches: readonly MarchState[], territories: GameState["territories"]): ResourceRates {
   const rates: ResourceRates = { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 };
   let productionMultiplier = 1;
   let foodUpkeepReduction = 0;
@@ -105,7 +120,7 @@ function getFactionRates(faction: FactionGameState, marches: readonly MarchState
     rates[definition.produces] += level * production * productionMultiplier;
   }
 
-  const unitTotals = factionUnitTotals(faction, marches);
+  const unitTotals = factionUnitTotals(faction, marches, territories);
   for (const [unitType, quantity] of Object.entries(unitTotals)) {
     const upkeep = UNIT_UPKEEP_PER_HOUR[unitType as UnitType] ?? SPECIAL_UNIT_UPKEEP_PER_HOUR;
     rates.food -= quantity * upkeep.food * (1 - foodUpkeepReduction);
