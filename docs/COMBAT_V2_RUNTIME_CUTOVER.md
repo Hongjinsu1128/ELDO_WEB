@@ -33,19 +33,19 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - [x] Phase 12 regression now exercises a real V2 hostile arrival and neutral-village assault/capture, deterministic casualty totals, persisted garrison changes, returning survivors, Chronicle consistency, house-legacy reward, one-time prestige award, RAID loot and no double-credit on return, and GameState validity.
 - [x] Neutral garrison stacks use a deterministic synthetic neutral defender account; resolver validation explicitly permits that account only for the matching neutral territory.
 - [ ] C2-2 remains incomplete: faction-wide resource wallets and the capital queue compatibility mirror still exist; save schema v3 has not yet been replaced.
-- [ ] C2-3 remains incomplete: player UI now selects origin and RAID/SKIRMISH/ASSAULT, but AI order selection, reinforcement orders and the shared high-level order dispatcher remain.
-- [ ] C2-6 remains incomplete: replay/report/AI outcome consumers are not yet persisted or surfaced from the exact runtime result.
+- [ ] C2-3 remains incomplete: player UI and AI now select origin/order deterministically; reinforcement orders and a shared high-level order dispatcher remain.
+- [ ] C2-6 partially complete: canonical replay records are persisted and a verified detailed report viewer is connected; exact-result AI outcome consumption remains.
 - [ ] C2-7 remains incomplete: V1 battle resolver remains for ancient ruins and legacy consumers. Do not claim V1 removal yet.
 
 ## Implementation sequence
 - [x] C2-1: Replace active UnitType and unit definitions with spearman/archer/cavalry/ram/catapult. Update costs, training, recruitment caps, upkeep, movement, AI composition, HUD and fixtures.
 - [x] C2-2 groundwork: persist settlement-local garrison, buildings, wall, loyalty/recovery, terrain and capture protection in new GameState. Remaining: make all settlement resources and queues local, remove faction-wide compatibility mirrors, and finalize the save schema cutover.
-- [ ] C2-3: Complete the canonical order dispatcher for RAID/SKIRMISH/ASSAULT across player and AI. Marches persist the order and V2 arrival resolves it; command UI selection and AI order selection remain.
+- [ ] C2-3: Complete the canonical order dispatcher for RAID/SKIRMISH/ASSAULT across player and AI. Marches persist the order, player UI selects it, and AI deterministically selects it; reinforcement orders and the unified high-level dispatcher remain.
 - [x] C2-4 first slice: hostile and neutral-village arrival builds a canonical immutable snapshot, reserves attackers, locks the target, resolves and applies atomically. Remaining: duplicate-arrival idempotency across persisted simulation ticks and support stacks.
 - [ ] C2-5: Ordinary neutral villages now use V2; route ancient ruins through V2 after the imperial guardian roster mapping and legacy reward consumers are implemented.
-- [ ] C2-6: Chronicle and battle summaries use V2 result totals; connect replay verification, detailed report UI and AI outcome consumers to the exact same V2 result/hash.
+- [ ] C2-6: Chronicle and battle summaries use V2 result totals; replay verification, persistence and detailed report UI are connected. AI strategic outcome consumption from the exact V2 result/hash remains.
 - [ ] C2-7: Remove V1 battle resolver and old battle tests after all consumers have migrated.
-- [ ] C2-8: Add integration tests for player/AI parity, casualty conservation, resource accounting, capture/loyalty, siege damage, replay, duplicate arrival/application and save round-trip.
+- [ ] C2-8: Add integration tests for player/AI parity, casualty conservation, resource accounting, capture/loyalty, siege damage, duplicate arrival/application and full runtime replay/save round-trip. Combat replay serialization and portable-save string round-trip now have separate coverage.
 - [ ] C2-9: Run all CI workflows and browser smoke tests. Only report pass when the exact head commit has successful checks.
 
 ## Non-goals
@@ -71,3 +71,9 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - The latest 20 records are shown; each report expands to show attacker/defender, order, winner, losses by unit, wall/building damage, loyalty change, loot, version metadata, and hashes.
 - Invalid serialized records remain visible as verification warnings instead of being silently hidden.
 - Capture eligibility is displayed separately from actual ownership change; the latter remains represented by the settlement/Chronicle result rather than the pure resolver DTO.
+
+
+## Replay save validation
+
+- Phase 10 portable-save validation now exports/imports a GameState containing a serialized Combat V2 replay string and asserts byte-for-byte replay-string preservation.
+- The same validator rejects non-string replay entries. Canonical replay contents are independently checked by Combat V2 consumer tests using serialize → deserialize → resolver hash verification.
