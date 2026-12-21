@@ -38,7 +38,7 @@ const UNIT_DISPLAY_NAMES: Readonly<Record<UnitType, string>> = {
 export const UNIT_DEFINITIONS: Record<UnitType, UnitDefinition> = Object.fromEntries(
   Object.entries(BASE_UNIT_ARCHETYPES).map(([unitId, unit]) => [unitId, {
     id: unit.id, name: UNIT_DISPLAY_NAMES[unit.id], role: unit.role,
-    counters: [...unit.counters], movementSpeed: unit.movementSpeed,
+    counters: [...unit.counters], movementSpeed: unit.stats.speed,
   }]),
 ) as Record<UnitType, UnitDefinition>;
 
