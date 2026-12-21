@@ -95,7 +95,7 @@ export function tickSimulation(
   const queues = tickQueues(transportState, gameSeconds);
   const marches = tickMarches(queues.state, options.dtSeconds, speed);
 
-  let state = marches.state;
+  let state = advanceRelicExcavations(marches.state, gameSeconds, options.imperialLegacies);
   const resolvedBattles: SimulationTickResult["resolvedBattles"] = [];
 
   for (const arrival of marches.events) {
