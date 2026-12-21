@@ -215,107 +215,48 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
     throw new Error("Queue delta must be a finite, non-negative number of seconds.");
   }
   const completions: QueueCompletion[] = [];
-  const factions = state.factions.map((faction) => {
-    const hasLocalCapital = state.territories.some((territory) =>
-      territory.ownerFactionId === faction.id && territory.kind === "capital" && territory.economyState !== undefined);
-    if (hasLocalCapital) {
-      completions.push({ factionId: faction.id, completedBuildings: [], completedUnits: [] });
-      return faction;
-    }
-    const completedBuildings: BuildingQueueEntry[] = [];
-    const completedUnits: UnitQueueEntry[] = [];
-    const buildings = { ...(faction.buildings ?? {}) };
-    const units = { ...faction.units };
-    const remainingBuildingQueue: BuildingQueueEntry[] = [];
-    const remainingUnitQueue: UnitQueueEntry[] = [];
-
-    for (const entry of faction.queues.buildings) {
-      const remainingSeconds = Math.max(0, entry.remainingSeconds - dtSeconds);
-      if (remainingSeconds === 0) {
-        buildings[entry.buildingType] = Math.max(buildings[entry.buildingType] ?? 0, entry.targetLevel);
-        completedBuildings.push({ ...entry, remainingSeconds: 0 });
-      } else {
-        remainingBuildingQueue.push({ ...entry, remainingSeconds });
-      }
-    }
-    for (const entry of faction.queues.units) {
-      const remainingSeconds = Math.max(0, entry.remainingSeconds - dtSeconds);
-      if (remainingSeconds === 0) {
-        units[entry.unitType] = (units[entry.unitType] ?? 0) + entry.quantity;
-        completedUnits.push({ ...entry, remainingSeconds: 0 });
-      } else {
-        remainingUnitQueue.push({ ...entry, remainingSeconds });
-      }
-    }
-    completions.push({ factionId: faction.id, completedBuildings, completedUnits });
-    return {
-      ...faction,
-      buildings,
-      units,
-      queues: { buildings: remainingBuildingQueue, units: remainingUnitQueue },
-    };
-  });
-  const factionById = new Map(factions.map((faction) => [faction.id, faction]));
-  const localCompletions: QueueCompletion[] = [];
   const territories = state.territories.map((territory) => {
-    if (territory.ownerFactionId && territory.economyState && territory.combatState) {
-      const local = territory.economyState;
-      const combat = territory.combatState;
-      const localBuildings = { ...combat.localBuildings };
-      const localGarrison = { ...combat.localGarrison };
-      const completedBuildings: BuildingQueueEntry[] = [];
-      const completedUnits: UnitQueueEntry[] = [];
-      const buildingQueue = local.buildingQueue.flatMap((entry) => {
-        const remainingSeconds = Math.max(0, entry.remainingSeconds - dtSeconds);
-        if (remainingSeconds === 0) {
-          localBuildings[entry.buildingType] = Math.max(localBuildings[entry.buildingType] ?? 0, entry.targetLevel);
-          completedBuildings.push({ ...entry, remainingSeconds: 0 });
-          return [];
-        }
-        return [{ ...entry, remainingSeconds }];
-      });
-      const unitQueue = local.unitQueue.flatMap((entry) => {
-        const remainingSeconds = Math.max(0, entry.remainingSeconds - dtSeconds);
-        if (remainingSeconds === 0) {
-          localGarrison[entry.unitType as keyof typeof localGarrison] =
-            (localGarrison[entry.unitType as keyof typeof localGarrison] ?? 0) + entry.quantity;
-          completedUnits.push({ ...entry, remainingSeconds: 0 });
-          return [];
-        }
-        return [{ ...entry, remainingSeconds }];
-      });
-      if (completedBuildings.length || completedUnits.length) {
-        localCompletions.push({ factionId: territory.ownerFactionId, settlementId: territory.id, completedBuildings, completedUnits });
-      }
-      return {
-        ...territory,
-        economyState: { ...local, buildingQueue, unitQueue },
-        combatState: { ...combat, localBuildings, localGarrison, wallLevel: localBuildings.wall ?? 0 },
-      };
-    }
-    if (territory.kind !== "capital" || territory.ownerFactionId === null || !territory.combatState) {
+    if (territory.ownerFactionId === null || !territory.economyState || !territory.combatState) {
       return territory;
     }
-    const faction = factionById.get(territory.ownerFactionId);
-    if (!faction) return territory;
+    const local = territory.economyState;
+    const combat = territory.combatState;
+    const localBuildings = { ...combat.localBuildings };
+    const localGarrison = { ...combat.localGarrison };
+    const completedBuildings: BuildingQueueEntry[] = [];
+    const completedUnits: UnitQueueEntry[] = [];
+    const buildingQueue = local.buildingQueue.flatMap((entry) => {
+      const remainingSeconds = Math.max(0, entry.remainingSeconds - dtSeconds);
+      if (remainingSeconds === 0) {
+        localBuildings[entry.buildingType] = Math.max(localBuildings[entry.buildingType] ?? 0, entry.targetLevel);
+        completedBuildings.push({ ...entry, remainingSeconds: 0 });
+        return [];
+      }
+      return [{ ...entry, remainingSeconds }];
+    });
+    const unitQueue = local.unitQueue.flatMap((entry) => {
+      const remainingSeconds = Math.max(0, entry.remainingSeconds - dtSeconds);
+      if (remainingSeconds === 0) {
+        localGarrison[entry.unitType as keyof typeof localGarrison] =
+          (localGarrison[entry.unitType as keyof typeof localGarrison] ?? 0) + entry.quantity;
+        completedUnits.push({ ...entry, remainingSeconds: 0 });
+        return [];
+      }
+      return [{ ...entry, remainingSeconds }];
+    });
+    if (completedBuildings.length || completedUnits.length) {
+      completions.push({
+        factionId: territory.ownerFactionId,
+        settlementId: territory.id,
+        completedBuildings,
+        completedUnits,
+      });
+    }
     return {
       ...territory,
-      combatState: {
-        ...territory.combatState,
-        localGarrison: {
-          spearman: faction.units.spearman ?? 0,
-          archer: faction.units.archer ?? 0,
-          cavalry: faction.units.cavalry ?? 0,
-          ram: faction.units.ram ?? 0,
-          catapult: faction.units.catapult ?? 0,
-        },
-        localBuildings: { ...(faction.buildings ?? {}) },
-        wallLevel: faction.buildings?.wall ?? 0,
-      },
+      economyState: { ...local, buildingQueue, unitQueue },
+      combatState: { ...combat, localBuildings, localGarrison, wallLevel: localBuildings.wall ?? 0 },
     };
   });
-  return {
-    state: { ...state, factions, territories },
-    completions: [...completions, ...localCompletions],
-  };
+  return { state: { ...state, territories }, completions };
 }
