@@ -10,34 +10,6 @@ import { recordHegemonyVictory } from "./victory";
 import { awardCapturePrestige } from "./kingdom";
 import type { GameState } from "./storage";
 import { appendChronicle, territorySnapshotName, type ChronicleDraft } from "./chronicle";
-import type { BattleReport } from "./combat";
-
-const sumLosses = (losses: Record<string, number>): number =>
-  Object.values(losses).reduce((total, count) => total + count, 0);
-
-function battleDraft(
-  report: BattleReport,
-  territoryId: string,
-  attackerFactionId: string,
-  defenderFactionId: string | null,
-  captured: boolean,
-  territoryName: string,
-): ChronicleDraft {
-  return {
-    type: "battle_resolved",
-    primaryFactionId: attackerFactionId,
-    secondaryFactionId: defenderFactionId,
-    territoryId,
-    territoryName,
-    data: {
-      winner: report.winner,
-      captured,
-      attackerLosses: sumLosses(report.attacker.losses),
-      defenderLosses: sumLosses(report.defender.losses),
-    },
-  };
-}
-
 export interface SimulationTickOptions {
   dtSeconds: number;
   speed?: GameSpeed;
