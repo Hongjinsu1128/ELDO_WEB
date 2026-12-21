@@ -142,15 +142,10 @@ function ownedLocalSettlements(state: GameState, factionId: string) {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-/** Aggregates local garrisons for strategic strength; it never reads the capital mirror when local data exists. */
+/** Aggregates settlement-local garrisons only; factions without initialized local settlements have no field army. */
 function factionLocalArmyTotals(state: GameState, factionId: string): Record<string, number> {
   const settlements = ownedLocalSettlements(state, factionId);
   const totals: Record<string, number> = {};
-  if (settlements.length === 0) {
-    const legacy = factionById(state, factionId);
-    for (const [unit, count] of Object.entries(legacy.units)) totals[unit] = count ?? 0;
-    return totals;
-  }
   for (const settlement of settlements) {
     for (const [unit, count] of Object.entries(settlement.combatState!.localGarrison)) {
       totals[unit] = (totals[unit] ?? 0) + (count ?? 0);
