@@ -9,6 +9,7 @@ try {
   const { enqueueBuilding, enqueueUnitTraining, tickQueues } = await load("/src/core/queues.ts");
   const { isGameState } = await load("/src/core/storage.ts");
   const { dispatchResourceTransport, tickResourceTransports } = await load("/src/core/resourceTransport.ts");
+  const { dispatchAILogistics } = await load("/src/core/aiFactions.ts");
 
   const initial = createInitialState({ seed: "phase16-settlement-local-economy" });
   const player = initial.factions.find((faction) => !faction.aiControlled);
@@ -132,6 +133,48 @@ try {
   assert.equal(returned.resourceTransports.length, 0);
   assert.equal(returned.territories.find((territory) => territory.id === capital.id).economyState.resources.wood, 100,
     "failed delivery must return cargo to the origin stockpile");
+
+
+  // AI uses the same validated transport dispatcher, with deterministic local-stockpile triage.
+  const aiFaction = initial.factions.find((faction) => faction.aiControlled);
+  const aiCapital = initial.territories.find((territory) =>
+    territory.ownerFactionId === aiFaction?.id && territory.kind === "capital");
+  const aiDestination = initial.territories.find((territory) =>
+    territory.ownerFactionId === null && territory.kind === "village");
+  assert.ok(aiFaction && aiCapital?.economyState && aiCapital.combatState && aiDestination?.economyState);
+  const aiLogisticsFixture = {
+    ...initial,
+    territories: initial.territories.map((territory) => {
+      if (territory.id === aiCapital.id) return {
+        ...territory,
+        economyState: { ...territory.economyState, resources: { wood: 500, stone: 0, iron: 0, food: 0, gold: 0 } },
+        combatState: { ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings, trading_post: 1 } },
+      };
+      if (territory.id === aiDestination.id) return {
+        ...territory,
+        ownerFactionId: aiFaction.id,
+        economyState: { ...territory.economyState,
+          resources: { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 } },
+      };
+      return territory;
+    }),
+  };
+  const aiLogistics = dispatchAILogistics(aiLogisticsFixture, aiFaction.id, 300);
+  assert.equal(aiLogistics.event?.kind, "ai_resource_transport_dispatched",
+    "AI must dispatch a convoy when a market settlement has surplus and another settlement has a deficit");
+  assert.equal(aiLogistics.event?.resource, "wood");
+  assert.equal(aiLogistics.event?.amount, 300,
+    "AI convoy must preserve the origin's 25% reserve and target the 50% stock threshold");
+  assert.equal(aiLogistics.state.resourceTransports.length, 1);
+  assert.equal(aiLogistics.state.territories.find((territory) => territory.id === aiCapital.id)
+    .economyState.resources.wood, 200);
+  assert.equal(isGameState(aiLogistics.state), true);
+  const aiLogisticsBlocked = dispatchAILogistics(aiLogistics.state, aiFaction.id, 600);
+  assert.equal(aiLogisticsBlocked.event, undefined,
+    "AI must not create repeated convoys while its previous convoy is still active");
+  assert.deepEqual(aiLogisticsBlocked.state, aiLogistics.state,
+    "a blocked AI logistics decision must be a pure no-op");
 
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
