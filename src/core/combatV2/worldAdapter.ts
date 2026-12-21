@@ -71,7 +71,7 @@ export function createCombatWorldFromGameState(state: GameState): CombatWorldSta
         if ((quantity ?? 0) === 0) continue;
         const unitId = COMBAT_UNIT_IDS.includes(sourceUnitId as typeof COMBAT_UNIT_IDS[number])
           ? sourceUnitId as typeof COMBAT_UNIT_IDS[number]
-          : /^(house_special_\\d{2}|imperial_guard_\\d{2})$/.test(sourceUnitId)
+          : /^(house_special_\d{2}|imperial_guard_\d{2})$/.test(sourceUnitId)
             ? "imperial_guard" as const
             : null;
         if (!unitId) throw new Error(`Unsupported persisted garrison unit at ${territory.id}: ${sourceUnitId}`);
