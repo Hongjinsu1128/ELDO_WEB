@@ -138,7 +138,7 @@ function getSettlementRates(state: GameState, territoryId: string): ResourceRate
     if (origin?.id !== territory.id) continue;
     for (const [unitType, quantity] of Object.entries(march.units)) {
       if (quantity === undefined) continue;
-      const upkeep = UNIT_UPKEEP_PER_HOUR[unitType as UnitType] ?? SPECIAL_UNIT_UPKEEP_PER_HOUR;
+      const upkeep = UNIT_UPKEEP_PER_HOUR[unitType as UnitType] ?? { food: getSpecialUnitFoodUpkeep(unitType) ?? SPECIAL_UNIT_UPKEEP_PER_HOUR.food, gold: 0 };
       rates.food -= quantity * upkeep.food * (1 - foodUpkeepReduction);
     }
   }
