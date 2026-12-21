@@ -167,7 +167,20 @@ try {
     .legacyProgress.imperialLegacyIds.includes(generatedRuin.imperialLegacy.id),
   "AI ruin capture must grant the imperial legacy through the same claim path as the player");
 
-  const aiAfterImperialBattle = tickAIFactions(aiRuinClaim.state, 300);
+  // The expedition fixture deliberately holds its construction queue and its
+  // initial training queue so the AI can dispatch. Release only the training
+  // hold after the battle; recruitment must then use the real validated queue.
+  const aiPostBattleReady = {
+    ...aiRuinClaim.state,
+    factions: aiRuinClaim.state.factions.map((faction) => faction.id !== aiFaction.id
+      ? faction : { ...faction, nextAiDecisionAt: 0 }),
+    territories: aiRuinClaim.state.territories.map((territory) =>
+      territory.id !== aiCapital.id ? territory : {
+        ...territory,
+        economyState: { ...territory.economyState, unitQueue: [] },
+      }),
+  };
+  const aiAfterImperialBattle = tickAIFactions(aiPostBattleReady, 0);
   const expectedAcquiredUnit = generatedRuin.imperialLegacy.specialUnitId;
   assert.ok(aiAfterImperialBattle.events.some((event) => event.kind === "ai_training_queued"
     && event.unitType === expectedAcquiredUnit),
