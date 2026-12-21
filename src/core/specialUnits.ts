@@ -148,6 +148,12 @@ export function getSpecialUnitFoodUpkeep(unitId: string): number | null {
   return getHouseSpecialUnitDefinition(unitId) ? Number(getHouseSpecialUnitDefinition(unitId)!.stats.food) : null;
 }
 
+/** S5: additional gold upkeep is charged per unit per game hour. */
+export function getSpecialUnitGoldUpkeep(unitId: string): number {
+  const rule = FAMILY_SPECIAL_UNITS.find((unit) => unit.unitId === unitId)?.specialRule;
+  return rule?.code === "S5" && rule.kind === "gold_upkeep_per_hour" ? rule.amount : 0;
+}
+
 export function getSpecialUnitTrainingRule(unitId: string): SpecialUnitTrainingRule | null {
   const house = getHouseSpecialUnitDefinition(unitId);
   if (house) return house.training;
