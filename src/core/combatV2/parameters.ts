@@ -1,16 +1,27 @@
 import type { CombatParameterManifest, CombatUnitId, CombatTerrain } from "./types";
 import { decimalToQ } from "./fixedPoint";
 import { BALANCE_PARAMETER_VERSION } from "./versions";
+import type { UnitType } from "../types";
+import { BASE_UNIT_ARCHETYPES } from "../balance/unitArchetypes";
+
+function baseUnitCombatStats(unitId: UnitType) {
+  const stats = BASE_UNIT_ARCHETYPES[unitId].stats;
+  return {
+    atk: String(stats.attack), defInf: String(stats.infantryDefense),
+    defCav: String(stats.cavalryDefense), spd: String(stats.speed),
+    carry: String(stats.carry), food: String(stats.foodUpkeep),
+  };
+}
 
 export const COMBAT_PARAMETER_MANIFEST: CombatParameterManifest = {
   version: BALANCE_PARAMETER_VERSION,
   qScale: 1_000_000,
   units: {
-    spearman: { atk: "35", defInf: "45", defCav: "70", spd: "6", carry: "40", food: "1" },
-    archer: { atk: "60", defInf: "35", defCav: "20", spd: "6", carry: "25", food: "1" },
-    cavalry: { atk: "95", defInf: "20", defCav: "45", spd: "14", carry: "80", food: "2" },
-    ram: { atk: "30", defInf: "20", defCav: "20", spd: "4", carry: "0", food: "2" },
-    catapult: { atk: "55", defInf: "10", defCav: "10", spd: "3", carry: "0", food: "3" },
+    spearman: baseUnitCombatStats("spearman"),
+    archer: baseUnitCombatStats("archer"),
+    cavalry: baseUnitCombatStats("cavalry"),
+    ram: baseUnitCombatStats("ram"),
+    catapult: baseUnitCombatStats("catapult"),
     // Provisional dedicated ancient-guardian profile; all tuning remains centralized here.
     imperial_guard: { atk: "80", defInf: "90", defCav: "90", spd: "4", carry: "0", food: "3" },
   },
