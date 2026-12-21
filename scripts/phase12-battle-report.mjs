@@ -104,9 +104,11 @@ try {
   assert.equal(neutralResult.state.territories.find((territory) => territory.id === neutralTarget.id)
     .ownerFactionId, attacker.id,
     "winning V2 assault must capture a neutral village at zero initial loyalty");
-  assert.equal(neutralResult.state.factions.find((faction) => faction.id === attacker.id).prestige,
-    (attacker.prestige ?? 0) + 150,
+  const neutralWinner = neutralResult.state.factions.find((faction) => faction.id === attacker.id);
+  assert.equal(neutralWinner.prestige, (attacker.prestige ?? 0) + 150,
     "successful neutral capture must award the standard 150 prestige exactly once");
+  assert.ok(Object.values(neutralWinner.legacyProgress.houseLegacyLevels).some((level) => level > 0),
+    "V2 neutral capture must preserve the village house-legacy reward");
   assert.equal(isGameState(neutralResult.state), true,
     "neutral V2 settlement must preserve GameState validity");
 
