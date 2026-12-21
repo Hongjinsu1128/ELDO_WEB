@@ -279,6 +279,15 @@ try {
   assert.equal(g03.casualties.find((item) => item.stackId === "gd-1").losses, 2);
   assert.equal(g03.casualties.find((item) => item.stackId === "gd-2").losses, 0);
 
+  const guardianBattle = resolver.resolveCombat(makeGoldenInput({
+    commandType: "raid", attackers: [["spearman", 100]],
+    defenders: [["imperial_guard", 20]],
+  }));
+  const guardianCasualty = guardianBattle.casualties.find((item) => item.stackId === "gd-1");
+  assert.equal(guardianCasualty.unitId, "imperial_guard",
+    "ancient guardians must resolve as a dedicated canonical V2 combat unit");
+  assert.equal(guardianCasualty.initial, 20);
+  assert.ok(parameters.COMBAT_UNIT_IDS.includes("imperial_guard"));
   const g04 = resolver.resolveCombat(makeGoldenInput({
     commandType: "assault", attackers: [["spearman", 10], ["archer", 5]],
     defenders: [["spearman", 8], ["cavalry", 2]],
