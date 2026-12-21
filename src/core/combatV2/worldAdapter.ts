@@ -1,6 +1,7 @@
 import { RESOURCE_TYPES, type ResourceType } from "../types";
 import type { GameState, TerritoryState } from "../storage";
 import { COMBAT_UNIT_IDS } from "./parameters";
+import { getSpecialUnitCombatProfile } from "../specialUnits";
 import { decimalToQ } from "./fixedPoint";
 import type {
   CanonicalBuildingId, TerritoryCombatState, UnitStack,
@@ -71,9 +72,7 @@ export function createCombatWorldFromGameState(state: GameState): CombatWorldSta
         if ((quantity ?? 0) === 0) continue;
         const unitId = COMBAT_UNIT_IDS.includes(sourceUnitId as typeof COMBAT_UNIT_IDS[number])
           ? sourceUnitId as typeof COMBAT_UNIT_IDS[number]
-          : /^(house_special_\d{2}|imperial_guard_\d{2})$/.test(sourceUnitId)
-            ? "imperial_guard" as const
-            : null;
+          : getSpecialUnitCombatProfile(sourceUnitId);
         if (!unitId) throw new Error(`Unsupported persisted garrison unit at ${territory.id}: ${sourceUnitId}`);
         const stackId = `garrison:${territory.id}:${sourceUnitId}`;
         const stack: UnitStack = {
