@@ -122,3 +122,10 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 - Added a player command and Economy-tab controls to select origin, destination, resource and amount, and to inspect outbound/returning convoys.
 - Phase 16 now tests immediate origin debit, destination capacity reservation against production, exact arrival delivery, ownership-change return, and GameState validation.
 - Remaining: integrate convoys into AI logistics decisions and migrate all remaining tribute/resource consumers before removing faction-wide compatibility mirrors and moving to schema v4.
+
+## AI logistics and settlement-local management UI
+- AI logistics now evaluates each owned settlement's local stockpile and completed origin market. It chooses the most understocked destination/resource pair deterministically, keeps 25% of origin storage as reserve, and replenishes toward 50% destination storage.
+- AI sends at most one active convoy per faction and uses the same `dispatchResourceTransport` validation and debit/reservation path as player commands. The convoy ID and tie-break ordering are deterministic.
+- AI convoy decisions are surfaced as AI events. Phase 16 now covers surplus/deficit selection, reserve retention, dispatch debit, save validation and the one-active-convoy limit.
+- Economy and Army panels now let the player select an owned settlement. Building level/cost/queue, recruitment facilities/resources/max quantity, local garrison and recruitment queue are read from that settlement's local state. The UI no longer claims non-capital queues are disabled.
+- Current limitation: AI logistics does not yet construct markets or optimize multi-hop routes; it uses existing markets and direct settlement-to-settlement Manhattan travel.
