@@ -3,7 +3,6 @@ import { tickEconomy, type GameSpeed } from "./economy";
 import { tickQueues } from "./queues";
 import { tickMarches, type MarchArrivalEvent } from "./march";
 import { conquerNeutralTerritory } from "./legacy";
-import { resolveMarchBattle } from "./combat";
 import { resolveMarchCombatV2 } from "./combatV2/runtime";
 import { tickAIFactions, type AIFactionEvent } from "./aiFactions";
 import { recordHegemonyVictory } from "./victory";
