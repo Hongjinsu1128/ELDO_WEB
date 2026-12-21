@@ -137,9 +137,13 @@ try {
   const tribute = tickAIFactions(vassalState, 0);
   assert.ok(tribute.events.some((event) => event.kind === "tribute_paid"),
     "vassal must pay tribute when its interval is due");
-  assert.ok(tribute.state.factions.find((f) => f.id === player.id).resources.wood
-    > vassalState.factions.find((f) => f.id === player.id).resources.wood,
-    "tribute must transfer resources to the overlord");
+  const overlordCapitalBeforeTribute = vassalState.territories.find((territory) =>
+    territory.ownerFactionId === player.id && territory.kind === "capital");
+  const overlordCapitalAfterTribute = tribute.state.territories.find((territory) =>
+    territory.ownerFactionId === player.id && territory.kind === "capital");
+  assert.ok(overlordCapitalAfterTribute.economyState.resources.wood
+    > overlordCapitalBeforeTribute.economyState.resources.wood,
+    "tribute must transfer resources into the overlord's local capital stockpile");
 
   const target = initial.territories.find((t) => t.ownerFactionId !== null
     && t.ownerFactionId !== player.id && t.ownerFactionId !== hostile.id);
