@@ -1,6 +1,6 @@
 const ASSET_ATLAS = `${import.meta.env.BASE_URL}assets/eldoria/ui/atlases/building-resource-atlas.webp`;
 import { BUILDING_DEFINITIONS, RESOURCE_DEFINITIONS, type BuildingType } from "../../core";
-import { calculateEconomyRates, RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
+import { calculateSettlementEconomyRates, RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
 import { useGameSnapshot } from "../hooks/useGame";
 
 const RESOURCE_SITES: { building: BuildingType; asset: string; note: string }[] = [
@@ -8,7 +8,7 @@ const RESOURCE_SITES: { building: BuildingType; asset: string; note: string }[] 
   { building: "quarry", asset: "quarry", note: "석재 채굴" },
   { building: "iron_mine", asset: "iron_mine", note: "철광 채굴" },
   { building: "farm", asset: "farm", note: "식량 생산" },
-  { building: "trading_post", asset: "trading_post", note: "금화 수입" },
+  { building: "trading_post", asset: "trading_post", note: "자원 교환·수송" },
 ];
 
 const TOWN_BUILDINGS: { building: BuildingType; asset: string; slot: string }[] = [
@@ -30,13 +30,19 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
   const snapshot = useGameSnapshot();
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
   if (!player) return <section className="village-view"><p>통치 세력을 찾을 수 없습니다.</p></section>;
-  const rates = calculateEconomyRates(snapshot)[player.id];
+  const capital = snapshot.territories.find((territory) =>
+    territory.ownerFactionId === player.id && territory.kind === "capital");
+  if (!capital?.economyState || !capital.combatState) {
+    return <section className="village-view"><p>수도 정착지 데이터를 불러올 수 없습니다.</p></section>;
+  }
+  const rates = calculateSettlementEconomyRates(snapshot, capital.id);
   const productionMultiplier = player.relicEffects.filter((effect) => effect.type === "resource_production")
     .reduce((value, effect) => value * (1 + Math.max(0, effect.value)), 1);
-  const lumberLevel = player.buildings?.lumber_mill ?? 0;
-  const farmLevel = player.buildings?.farm ?? 0;
-  const trainedUnits = Object.values(player.units).reduce<number>((sum, count) => sum + (count ?? 0), 0);
-  const queuedUnits = player.queues.units.reduce((sum, entry) => sum + entry.quantity, 0);
+  const localBuildings = capital.combatState.localBuildings;
+  const lumberLevel = localBuildings.lumber_mill ?? 0;
+  const farmLevel = localBuildings.farm ?? 0;
+  const trainedUnits = Object.values(capital.combatState.localGarrison).reduce<number>((sum, count) => sum + (count ?? 0), 0);
+  const queuedUnits = capital.economyState.unitQueue.reduce((sum, entry) => sum + entry.quantity, 0);
 
   return (
     <section className="village-view" aria-label="마을 중심 화면">
@@ -49,16 +55,16 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
           <header><span>RESOURCE FIELDS</span><h2>생산지</h2><p>영지의 다섯 가지 기반 자원</p></header>
           <div className="village-site-list">
             {RESOURCE_SITES.map(({ building, asset, note }) => {
-              const level = player.buildings?.[building] ?? 0;
-              const resource = BUILDING_DEFINITIONS[building].produces!;
-              const rate = level * (RESOURCE_PRODUCTION_PER_LEVEL[building] ?? 0) * productionMultiplier;
+              const level = localBuildings[building] ?? 0;
+              const resource = BUILDING_DEFINITIONS[building].produces ?? "gold";
+              const rate = building === "trading_post" ? 0 : level * (RESOURCE_PRODUCTION_PER_LEVEL[building] ?? 0) * productionMultiplier;
               return (
                 <button type="button" key={building}
                   className={`village-site${selectedBuilding === building ? " is-selected" : ""}${level > 0 ? " is-developed" : ""}`}
                   onClick={() => onSelectBuilding(building)}>
                   <span className="village-site-art"><span className={`village-asset-sprite asset-${asset}`} style={{ backgroundImage: `url(${ASSET_ATLAS})` }} aria-hidden="true" /></span>
                   <span className="village-site-copy"><strong>{BUILDING_DEFINITIONS[building].name}</strong><small>{note} · Lv. {level}</small></span>
-                  <span className="village-site-rate"><strong>+{number(rate)}</strong><small>{RESOURCE_DEFINITIONS[resource].name}/h</small></span>
+                  <span className="village-site-rate"><strong>+{number(rate)}</strong><small>{building === "trading_post" ? "교환 전용" : `${RESOURCE_DEFINITIONS[resource].name}/h`}</small></span>
                 </button>
               );
             })}
@@ -95,7 +101,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
               <strong>영주의 성</strong><small>왕국의 심장</small>
             </div>
             {TOWN_BUILDINGS.map(({ building, asset, slot }) => {
-              const level = player.buildings?.[building] ?? 0;
+              const level = localBuildings[building] ?? 0;
               return (
                 <button type="button" key={building}
                   className={`village-building village-building-${slot}${selectedBuilding === building ? " is-selected" : ""}${level > 0 ? " is-built" : ""}`}
