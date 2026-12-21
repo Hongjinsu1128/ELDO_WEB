@@ -7,7 +7,7 @@ try {
   const { createInitialState } = await server.ssrLoadModule("/src/core/newGame.ts");
   const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
   const { tickAIFactions } = await server.ssrLoadModule("/src/core/aiFactions.ts");
-  const { isGameState } = await server.ssrLoadModule("/src/core/storage.ts");
+  const { isGameState, getGameStateValidationReport } = await server.ssrLoadModule("/src/core/storage.ts");
   const {
     AI_TEMPERAMENT_ENABLED, getAiTemperament, getAiTemperaments,
     getAiTemperamentHooks, AI_TEMPERAMENT_RULES,
@@ -78,12 +78,12 @@ try {
           combatState: { ...territory.combatState, localGarrison: { ...territory.combatState.localGarrison, spearman: 20 } },
         } : territory),
       };
-      const options = { enabled: true, overrides: { [faction.id]: combinations[index] } };
+      assert.equal(isGameState(armed), true, `invalid AI scenario fixture for combo ${index}, seed ${seed}`);\n      const options = { enabled: true, overrides: { [faction.id]: combinations[index] } };
       const runScenario = () => {
         let current = armed;
         for (let tick = 0; tick < 20; tick++) {
           current = tickSimulation(current, { dtSeconds: 300, aiTemperament: options }).state;
-          assert.equal(isGameState(current), true, `invalid GameState for combo ${index}, seed ${seed}, tick ${tick}`);
+          if (!isGameState(current)) throw new Error(`invalid GameState for combo ${index}, seed ${seed}, tick ${tick}: ${JSON.stringify(getGameStateValidationReport(current))}`);
           assert.equal(new Set(current.marches.map((march) => march.id)).size, current.marches.length,
             `duplicate march ID for combo ${index}, seed ${seed}, tick ${tick}`);
           for (const territory of current.territories) {
