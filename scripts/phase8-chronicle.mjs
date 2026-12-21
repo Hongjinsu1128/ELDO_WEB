@@ -149,10 +149,23 @@ try {
   assert.equal(formatChronicleTime(90000), "2일 01:00");
 
   const w = initial.worldWidth, h = initial.worldHeight;
+  const coronTemplate = initial.territories[0];
   const coronTerritories = Array.from({ length: 8 }, (_, index) => ({
-    id: "c_" + index, ownerFactionId: player.id,
+    ...coronTemplate,
+    id: "c_" + index,
+    ownerFactionId: player.id,
     position: index < 4 ? { x: 1 + index, y: 1 } : { x: w - 2 - (index - 4), y: h - 2 },
     kind: index === 0 ? "capital" : "village",
+    economyState: {
+      ...coronTemplate.economyState,
+      resources: { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 },
+      population: 0, lordCastleLevel: 0, buildingQueue: [], unitQueue: [],
+    },
+    combatState: {
+      ...coronTemplate.combatState,
+      localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 },
+      localBuildings: {}, wallLevel: 0,
+    },
   }));
   const coronState = { ...initial,
     factions: initial.factions.map((f) => f.id === player.id ? { ...player, prestige: 1200,
@@ -164,9 +177,7 @@ try {
   assert.equal(crowned.chronicle[0].primaryFactionId, player.id);
 
   // 4. Vassalage established, policy change (only real changes), independence, rebellion.
-  const strong = initial.factions.map((f) => f.id === player.id
-    ? { ...f, isKing: true, units: { ...f.units, spearman: 100 } }
-    : { ...f, units: { ...f.units, spearman: 20 } });
+  const strong = initial.factions.map((f) => f.id === player.id ? { ...f, isKing: true } : f);
   const pCap = capitalOf(initial, player.id), eCap = capitalOf(initial, enemy.id);
   const occupied = new Set(initial.territories.filter((territory) => territory.id !== eCap.id)
     .map((territory) => territory.position.x + "," + territory.position.y));
@@ -180,7 +191,13 @@ try {
       && tile.terrain !== "ocean" && tile.terrain !== "shallow_water"));
   assert.ok(adjacentLand, "vassal fixture needs an adjacent unoccupied land tile");
   let vassalState = { ...initial, factions: strong,
-    territories: initial.territories.map((t) => t.id === eCap.id ? { ...t, position: adjacentLand } : t) };
+    territories: initial.territories.map((t) => t.id === eCap.id
+      ? { ...t, position: adjacentLand, combatState: { ...t.combatState,
+        localGarrison: { spearman: 20, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } }
+      : t.id === pCap.id
+        ? { ...t, combatState: { ...t.combatState,
+          localGarrison: { spearman: 100, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } }
+        : t) };
   vassalState = establishVassalage(vassalState, player.id, enemy.id);
   assert.deepEqual(vassalState.chronicle.map((e) => e.type), ["vassalage_established"]);
   assert.equal(vassalState.chronicle[0].primaryFactionId, player.id);
@@ -192,8 +209,11 @@ try {
   assert.deepEqual(harsh.chronicle[1].data, { from: "standard", to: "harsh" });
   assert.equal(CHRONICLE_EVENT_CATEGORY.tribute_policy_changed, "economic");
 
-  const policyFixture = { ...harsh, factions: harsh.factions.map((f) => f.id === enemy.id
-    ? { ...f, buildings: { ...f.buildings, lumber_mill: 10 } } : f) };
+  const policyFixture = { ...harsh, territories: harsh.territories.map((territory) =>
+    territory.ownerFactionId === enemy.id && territory.kind === "capital"
+      ? { ...territory, combatState: { ...territory.combatState,
+        localBuildings: { ...territory.combatState.localBuildings, lumber_mill: 10 } } }
+      : territory) };
   const rebellionFixture = { ...policyFixture, vassalRelations: policyFixture.vassalRelations.map((r) => ({
     ...r, tributePolicy: "harsh", discontent: 87, nextTributeAt: 3600 })) };
   const rebelled = tickAIFactions(rebellionFixture, 3600);
