@@ -2,7 +2,6 @@ import { initializeAIFactions } from "./aiFactions";
 import type { FactionGameState, GameState, TerritoryState } from "./storage";
 import { GAME_STATE_SCHEMA_VERSION } from "./storage";
 import { generateContinentalWorld } from "./worldGen";
-import { NEUTRAL_VILLAGE_GARRISON } from "./legacy";
 
 export interface NewGameOptions {
   /** Seed is supplied by the caller so Core stays pure (no clock/random access). */
@@ -93,8 +92,8 @@ export function createInitialState(options: NewGameOptions): GameState {
         loyalty: isCapital || territory.kind !== "village" ? 100 : 0,
         loyaltyRecoveryProgressSeconds: 0,
         localGarrison: {
-          spearman: spawn?.isPlayer ? 5 : territory.kind === "village" ? NEUTRAL_VILLAGE_GARRISON.spearman : 0,
-          archer: territory.kind === "village" ? NEUTRAL_VILLAGE_GARRISON.archer : 0,
+          spearman: spawn?.isPlayer ? 5 : 0,
+          archer: 0,
           cavalry: 0,
           ram: 0,
           catapult: 0,
