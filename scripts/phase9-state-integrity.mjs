@@ -139,9 +139,9 @@ try {
 
   const economy = tickEconomy(initial, 3600);
   assert.equal(isGameState(economy.state), true, "economy output must satisfy the state contract");
-  for (const faction of economy.state.factions) {
-    for (const amount of Object.values(faction.resources)) {
-      assert.ok(Number.isFinite(amount) && amount >= 0, "economy must never create negative or non-finite resources");
+  for (const territory of economy.state.territories) {
+    for (const amount of Object.values(territory.economyState.resources)) {
+      assert.ok(Number.isFinite(amount) && amount >= 0, "economy must never create negative or non-finite settlement resources");
     }
   }
 
