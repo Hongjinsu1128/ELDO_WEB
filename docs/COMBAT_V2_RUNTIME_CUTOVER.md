@@ -13,8 +13,15 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - `src/core/types.ts` still declares `heavy_cavalry` and `siege_engine`; `src/core/storage.ts` still stores faction-wide units and has schema v3.
 - V2 expects five canonical unit IDs and settlement-local territory state. Therefore switching a feature flag alone would be unsafe and incomplete.
 
+## Current progress
+
+- [x] Decision authority updated: the user removed the G4/save-preservation hold for live Combat V2 activation because there are no production saves to preserve.
+- [x] C2-1 roster groundwork: active unit types/definitions, AI compositions, queue costs and unlock buildings, food upkeep, march speeds, UI selection, and new-game starting roster now use the five V2 units. New player starts with five spearmen; AI starts with zero troops.
+- [x] AI queue routing groundwork: AI building and training commands now explicitly target their owned capital and pass through the same validated queue functions as player commands.
+- [ ] Live battle resolution is NOT switched yet: `src/core/simulation.ts` still calls the V1 resolver. Do not describe V2 as active until C2-2 through C2-8 pass.
+
 ## Implementation sequence
-- [ ] C2-1: Replace active UnitType and unit definitions with spearman/archer/cavalry/ram/catapult. Update costs, training, recruitment caps, upkeep, movement, AI composition, HUD and fixtures.
+- [x] C2-1: Replace active UnitType and unit definitions with spearman/archer/cavalry/ram/catapult. Update costs, training, recruitment caps, upkeep, movement, AI composition, HUD and fixtures.
 - [ ] C2-2: Promote settlement-local V2 combat state to first-class new-game state. Persist canonical garrison stacks, local buildings, wall, loyalty/recovery, terrain mapping, capture protection and elapsed-game-second Q value. Advance active save schema for new development; no legacy live-save migration is required.
 - [ ] C2-3: Add one canonical combat-order dispatcher for RAID/SKIRMISH/ASSAULT, shared by player and AI. Validate origin ownership, available settlement garrison, unit quantities, route, target and order semantics.
 - [ ] C2-4: On march arrival, build a canonical immutable V2 snapshot, reserve participating stacks, lock target, resolve and apply. All updates must be atomic and idempotent.
