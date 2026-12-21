@@ -387,8 +387,8 @@ try {
   });
   const ballistaStatResult = resolver.resolveCombat(ballistaStatInput);
   const ordinaryArcherResult = resolver.resolveCombat(ballistaBaseInput);
-  assert.equal(ballistaStatResult.attackPowerQ, ordinaryArcherResult.attackPowerQ * 14n / 10n,
-    "ballista's attack advantage must be its 1.4x intrinsic attack stat, not a matchup multiplier");
+  assert.equal(ballistaStatResult.attackPowerQ, ordinaryArcherResult.attackPowerQ * 147n / 100n,
+    "ballista advantage must come from its 1.4x intrinsic attack stat and the shared 1.05 eastern archer passive, never a target matchup multiplier");
 
   const houseDefenseBase = makeInput({
     commandType: "raid", attackerUnit: "spearman", attackerCount: 10,
