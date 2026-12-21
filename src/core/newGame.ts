@@ -88,7 +88,13 @@ export function createInitialState(options: NewGameOptions): GameState {
       combatState: {
         loyalty: 100,
         loyaltyRecoveryProgressSeconds: 0,
-        localGarrison: { ...(faction?.units ?? {}) },
+        localGarrison: {
+          spearman: faction?.units.spearman ?? 0,
+          archer: faction?.units.archer ?? 0,
+          cavalry: faction?.units.cavalry ?? 0,
+          ram: faction?.units.ram ?? 0,
+          catapult: faction?.units.catapult ?? 0,
+        },
         localBuildings,
         wallLevel: localBuildings.wall ?? 0,
         captureProtection: { protected: false, reason: null, source: null },
