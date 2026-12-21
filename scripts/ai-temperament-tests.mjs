@@ -65,7 +65,8 @@ try {
   assert.equal(combinations.length, 35);
   for (let index = 0; index < combinations.length; index++) {
     for (const seed of ["temperament-long-a", "temperament-long-b"]) {
-      const state = createInitialState({ seed: `${seed}-${index}` });\n      assert.equal(isGameState(state), true, `invalid generated state for combo ${index}, seed ${seed}`);
+      const state = createInitialState({ seed: `${seed}-${index}` });
+      assert.equal(isGameState(state), true, `invalid generated state for combo ${index}, seed ${seed}`);
       const faction = state.factions.find((item) => item.aiControlled);
       assert.ok(faction);
       const capital = state.territories.find((item) => item.ownerFactionId === faction.id && item.kind === "capital");
