@@ -249,7 +249,8 @@ try {
     currentLocation: { x: 0, y: 0 }, state,
   });
   const withSnapshotHash = (snapshot) => {
-    const normalized = { worldGenerationVersion: "eldoria-world/1", ...snapshot };
+    const { snapshotHash: _previousHash, ...snapshotBody } = snapshot;
+    const normalized = { worldGenerationVersion: "eldoria-world/1", ...snapshotBody };
     return { ...normalized, snapshotHash: canonical.hashCombatInputSnapshot(normalized) };
   };
   const makeInput = ({ commandType, attackerUnit, attackerCount, defenderUnit, defenderCount, wallLevel = 0,
