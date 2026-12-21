@@ -99,9 +99,7 @@ try {
   // 6. AI attacker events are recorded the same way, exactly once.
   const aiArmed = {
     ...initial,
-    factions: initial.factions.map((f) => f.id === enemy.id
-      ? { ...f, aiControlled: false, units: { spearman: 200 } }
-      : { ...f, aiControlled: false, units: {} }),
+    factions: initial.factions.map((f) => ({ ...f, aiControlled: false })),
     territories: initial.territories.map((territory) => {
       if (territory.kind !== "capital" || !territory.combatState) return territory;
       if (territory.ownerFactionId === enemy.id) {
