@@ -68,8 +68,8 @@ try {
     .combatState.localGarrison.spearman, 0,
     "Combat V2 casualty settlement must update the persisted target garrison");
   assert.equal(first.state.marches.find((march) => march.id === "phase12-report-march")
-    .units.spearman < 30, true,
-    "Combat V2 casualties must reduce the returning march stack");
+    .units.spearman, 30 - report.attackerLosses,
+    "Combat V2 casualty totals must match the returning march stack");
   assert.equal(isGameState(first.state), true, "battle reporting must preserve GameState validity");
 
   console.log("Phase 12 battle report: PASS");
