@@ -69,6 +69,11 @@ export function resolveMarchCombatV2(
   }
 
   let world = createCombatWorldFromGameState(state);
+  const unsupportedUnits = Object.entries(march.units).filter(([unitId, quantity]) =>
+    (quantity ?? 0) > 0 && !COMBAT_UNIT_IDS.includes(unitId as typeof COMBAT_UNIT_IDS[number]));
+  if (unsupportedUnits.length > 0) {
+    throw new Error(`March contains units not supported by Combat V2: ${unsupportedUnits.map(([unit]) => unit).sort().join(", ")}.`);
+  }
   const unitStacks = { ...world.unitStacks };
   const attackerStackIds: string[] = [];
   for (const unitId of COMBAT_UNIT_IDS) {
