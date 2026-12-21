@@ -216,6 +216,11 @@ try {
     ...policyFixture,
     factions: policyFixture.factions.map((f) => f.id === player.id
       ? { ...f, units: { ...f.units, spearman: 10 } } : f),
+    territories: policyFixture.territories.map((territory) =>
+      territory.ownerFactionId === player.id && territory.kind === "capital"
+        ? { ...territory, combatState: { ...territory.combatState,
+          localGarrison: { ...territory.combatState.localGarrison, spearman: 10 } } }
+        : territory),
     vassalRelations: policyFixture.vassalRelations.map((r) => ({
       ...r, tributePolicy: "harsh", tributeRate: 0.35, nextTributeAt: 0,
     })),
@@ -250,7 +255,8 @@ try {
   const independent = tickAIFactions(independenceFixture,3600);
   assert.equal(independent.state.vassalRelations.length,0);
   assert.ok(independent.events.some(e=>e.kind==="vassal_independence"));
-  assert.equal(independent.state.factions.find(f=>f.id===hostile.id).units.spearman,20);
+  assert.equal(independent.state.territories.find(t=>t.ownerFactionId===hostile.id && t.kind==="capital")
+    .combatState.localGarrison.spearman,20, "independence must not alter the vassal's local garrison");
 
   const rebellionFixture = {...policyFixture,vassalRelations:policyFixture.vassalRelations.map(r=>({
     ...r,tributePolicy:"harsh",discontent:87,nextTributeAt:3600}))};
@@ -258,7 +264,8 @@ try {
   assert.equal(rebelled.state.vassalRelations.length,0);
   assert.ok(rebelled.events.some(e=>e.kind==="vassal_rebellion"));
   assert.ok(rebelled.state.marches.some(m=>m.id.startsWith("vassal-rebellion-")));
-  assert.ok(rebelled.state.factions.find(f=>f.id===hostile.id).units.spearman<20);
+  assert.ok(rebelled.state.territories.find(t=>t.ownerFactionId===hostile.id && t.kind==="capital")
+    .combatState.localGarrison.spearman<20, "rebellion dispatch must debit the vassal's local garrison");
 
   const refusalSeed = Array.from({length:1000},(_,i)=>"refusal-"+i)
     .find(seed=>getVassalDecisionRoll(seed,hostile.id,0,"strike_refusal")<0.30);
