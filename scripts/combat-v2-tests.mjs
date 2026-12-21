@@ -274,7 +274,7 @@ try {
     return { ...normalized, snapshotHash: canonical.hashCombatInputSnapshot(normalized) };
   };
   const makeInput = ({ commandType, attackerUnit, attackerCount, defenderUnit, defenderCount, wallLevel = 0,
-    supportDefender = false, attackerStacks: customAttackers, localBuildings = {}, loyalty = 100,
+    supportDefender = false, attackerStacks: customAttackers, defenderStacks: customDefenders, localBuildings = {}, loyalty = 100,
     lootableResourcesQ = { wood: 0n, stone: 0n, iron: 0n, food: 0n, gold: 0n } }) => withSnapshotHash({
     battleId: "cmd-test", command: {
       commandId: "cmd-test", ownerFactionId: "attacker", commandType,
@@ -285,11 +285,13 @@ try {
     territory: {
       territoryId: "target", ownerFactionId: "defender", loyalty,
       loyaltyRecoveryProgressSecondsQ: 0n,
-      localGarrison: defenderCount > 0 && !supportDefender ? [makeStack("d-1", "defender", defenderUnit, defenderCount, "garrison")] : [],
+      localGarrison: customDefenders && !supportDefender ? customDefenders
+        : defenderCount > 0 && !supportDefender ? [makeStack("d-1", "defender", defenderUnit, defenderCount, "garrison")] : [],
       localBuildings, wallLevel, captureProtection: { protected: false, reason: null, source: null },
       occupation: null, visualTerrainId: "plain", combatTerrainId: "plains",
     },
-    fieldSupportStacks: defenderCount > 0 && supportDefender ? [makeStack("d-1", "defender", defenderUnit, defenderCount, "reserved")] : [],
+    fieldSupportStacks: customDefenders && supportDefender ? customDefenders
+      : defenderCount > 0 && supportDefender ? [makeStack("d-1", "defender", defenderUnit, defenderCount, "reserved")] : [],
     lootableResourcesQ,
     rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/2",
   });
@@ -993,6 +995,48 @@ try {
   assert.match(performanceResult.canonicalOutputHash, /^[0-9a-f]{64}$/);
   assert.ok(performanceElapsedMs < 5_000,
     `1,000-stack-per-side resolver exceeded 5s: ${performanceElapsedMs.toFixed(1)}ms`);
+
+  // S9: Stonehelm changes only its own settlement's local wall defense coefficient.
+  const stonehelmDefinition = specialUnits.getHouseSpecialUnitDefinition("house_special_16");
+  const stonehelmStack = {
+    ...makeStack("stonehelm-wall", "defender", "catapult", 1, "garrison"),
+    sourceUnitId: "house_special_16",
+    combatStats: stonehelmDefinition.stats,
+  };
+  const standardCatapultStack = {
+    ...makeStack("standard-wall", "defender", "catapult", 1, "garrison"),
+    combatStats: stonehelmDefinition.stats,
+  };
+  const standardWallBase = resolver.resolveCombat(makeInput({
+    commandType: "raid", attackerUnit: "spearman", attackerCount: 10, defenderUnit: "catapult",
+    defenderCount: 1, defenderStacks: [standardCatapultStack], wallLevel: 0,
+  }));
+  const standardWallOne = resolver.resolveCombat(makeInput({
+    commandType: "raid", attackerUnit: "spearman", attackerCount: 10, defenderUnit: "catapult",
+    defenderCount: 1, defenderStacks: [standardCatapultStack], wallLevel: 1,
+  }));
+  const stonehelmWallBase = resolver.resolveCombat(makeInput({
+    commandType: "raid", attackerUnit: "spearman", attackerCount: 10, defenderUnit: "catapult",
+    defenderCount: 1, defenderStacks: [stonehelmStack], wallLevel: 0,
+  }));
+  const stonehelmWallOne = resolver.resolveCombat(makeInput({
+    commandType: "raid", attackerUnit: "spearman", attackerCount: 10, defenderUnit: "catapult",
+    defenderCount: 1, defenderStacks: [stonehelmStack], wallLevel: 1,
+  }));
+  assert.equal(standardWallOne.defensePowerQ - standardWallBase.defensePowerQ, 560_000n,
+    "ordinary garrisons retain the 0.04 wall defense coefficient");
+  assert.equal(stonehelmWallOne.defensePowerQ - stonehelmWallBase.defensePowerQ, 700_000n,
+    "Stonehelm local garrisons use the 0.05 wall defense coefficient");
+  const stonehelmSupportWall = resolver.resolveCombat(makeInput({
+    commandType: "raid", attackerUnit: "spearman", attackerCount: 10, defenderUnit: "catapult",
+    defenderCount: 1, defenderStacks: [stonehelmStack], supportDefender: true, wallLevel: 1,
+  }));
+  const standardSupportWall = resolver.resolveCombat(makeInput({
+    commandType: "raid", attackerUnit: "spearman", attackerCount: 10, defenderUnit: "catapult",
+    defenderCount: 1, defenderStacks: [standardCatapultStack], supportDefender: true, wallLevel: 1,
+  }));
+  assert.equal(stonehelmSupportWall.defensePowerQ, standardSupportWall.defensePowerQ,
+    "Stonehelm's wall coefficient must not be activated by field support outside the local garrison");
 
   // S7: the configured 0.90 snow marchSpeed applies to ordinary troops only.
   const movementFixture = {
