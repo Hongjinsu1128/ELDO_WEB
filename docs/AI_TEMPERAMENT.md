@@ -16,7 +16,7 @@ Each AI faction receives ambition, means and virtue values in -2…+2 from FNV-1
 ## Compatibility and scope
 - `AI_TEMPERAMENT_ENABLED` is false. Normal game ticks therefore keep the existing behavior.
 - Tests and controlled simulations can opt in through `SimulationTickOptions.aiTemperament`; all-zero overrides are required to produce the same result as the disabled baseline.
-- No GameState, storage schema, UI, diplomacy feature set, or balance constants were changed. No H2/H1 behavior is active in ordinary play until the separate D-T1(B) decision.
+- No GameState/storage schema or UI changed. H3/H4 hooks are wired only through the optional simulation setting; the normal command path remains unchanged while the feature flag is false. No H1/H2 behavior is active in ordinary play until the separate D-T1(B) decision.
 - Phase 2 systems (treaty breaking, market trade personality, alliance refusal, minimum expedition power ratio, persisted survival cooldown) remain out of scope.
 
-Validation command: `npm run test:temperament`.
+The deterministic matrix covers 35 personality combinations, two independent seeds, 20 simulation ticks per case, replay equality, GameState validity, unique march IDs, non-negative finite settlement resources, all-zero baseline parity and both food-shortage/incoming-march survival triggers.\n\nValidation command: `npm run test:temperament`.
