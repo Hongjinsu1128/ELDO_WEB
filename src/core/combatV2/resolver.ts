@@ -198,7 +198,6 @@ function calculateAttackPower(
     for (const stack of unitStacks) {
       let matchupWeightQ = Q;
       if (defenderTotal > 0n) {
-        const sourceUnitId = stack.sourceUnitId ?? stack.unitId;
         const weighted = sum(UNIT_ORDER.map((target) => {
           const baseCounterQ = decimalToQ(manifest.counters[unit][target]);
           return defenders[target] * baseCounterQ;
