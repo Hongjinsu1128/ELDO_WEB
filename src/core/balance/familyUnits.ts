@@ -1,4 +1,4 @@
-/** Canonical family/imperial special-unit proposal. Data and validation only; no resolver/save wiring. */
+/** Canonical family/imperial special-unit definitions and balance validation. Runtime hooks are integrated per ability; S7-S9 remain pending their owning gameplay systems. */
 export type FamilyUnitBaseClass = "spearman"|"archer"|"cavalry"|"ram"|"catapult";
 export type FamilyRegion = "north"|"south"|"west"|"east"|"northwest"|"northeast"|"southwest"|"southeast";
 export interface FamilyUnitStats { attack:number; infantryDefense:number; cavalryDefense:number; speed:number; carry:number; foodUpkeep:number }
