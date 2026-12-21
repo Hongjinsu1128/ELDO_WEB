@@ -67,7 +67,6 @@ export function tickSimulation(
       const legacy = options.imperialLegacies?.find((item) => item.id === territory.imperialLegacyId);
       if (!legacy) continue;
       const combat = resolveMarchCombatV2(state, arrival.marchId, territory.id, {
-        unitId: legacy.specialUnitId,
         quantity: ANCIENT_GUARDIAN_COUNT,
       });
       const claimed = combat.winner === "attacker"
