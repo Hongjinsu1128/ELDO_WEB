@@ -7,6 +7,7 @@ try {
   const { createInitialState } = await load("/src/core/newGame.ts");
   const { findMarchPath } = await load("/src/core/pathfinding.ts");
   const { tickSimulation } = await load("/src/core/simulation.ts");
+  const { dispatchMarch } = await load("/src/core/march.ts");
   const { isGameState, getGameStateValidationReport } = await load("/src/core/storage.ts");
   const { chooseAICombatOrder } = await load("/src/core/aiFactions.ts");
   const { deserializeCombatReplayRecord } = await load("/src/core/combatV2/consumers.ts");
@@ -132,6 +133,41 @@ try {
     "V2 neutral capture must preserve the village house-legacy reward");
   assert.equal(isGameState(neutralResult.state), true,
     "neutral V2 settlement must preserve GameState validity");
+
+  // A legacy-unlocked special unit retains its identity through player dispatch,
+  // Combat V2 resolution, casualty projection and the returning march.
+  const specialFixture = {
+    ...initial,
+    factions: initial.factions.map((faction) => faction.id === attacker.id
+      ? { ...faction, legacyProgress: { ...faction.legacyProgress, houseLegacyLevels: {
+        ...faction.legacyProgress.houseLegacyLevels, house_01: 1,
+      } } }
+      : faction),
+    territories: initial.territories.map((territory) => territory.id === origin.id
+      ? { ...territory, combatState: { ...territory.combatState,
+        localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0, house_special_01: 10 },
+      } }
+      : territory.id === neutralTarget.id
+        ? { ...territory, combatState: { ...territory.combatState, loyalty: 0,
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } }
+        : territory),
+  };
+  const specialDispatched = dispatchMarch(specialFixture, {
+    id: "phase12-special-unit-march", factionId: attacker.id, destination: neutralTarget.position,
+    units: { house_special_01: 10 }, originTerritoryId: origin.id,
+  });
+  const specialArrived = { ...specialDispatched, marches: specialDispatched.marches.map((march) =>
+    march.id === "phase12-special-unit-march" ? { ...march, remainingSeconds: 0.01 } : march) };
+  const specialBattle = tickSimulation(specialArrived, { dtSeconds: 1 });
+  assert.equal(specialBattle.resolvedBattles.find((battle) => battle.marchId === "phase12-special-unit-march")?.winner,
+    "attacker", "legacy special units must resolve through the shared Combat V2 battle engine");
+  assert.ok((specialBattle.state.marches.find((march) => march.id === "phase12-special-unit-march")?.units.house_special_01 ?? 0) > 0,
+    "Combat V2 survivors must retain the original special unit ID");
+  const specialCapturedVillage = specialBattle.state.territories.find((territory) => territory.id === neutralTarget.id);
+  assert.equal(specialCapturedVillage.ownerFactionId, attacker.id);
+  assert.equal(Object.hasOwn(specialCapturedVillage.combatState.localGarrison, "imperial_guard"), false,
+    "neutral guardian profile must not leak into a captured village garrison");
+  assert.equal(isGameState(specialBattle.state), true, "special-unit Combat V2 settlement must preserve GameState validity");
 
   // RAID loot is settled once by Combat V2; returning the march must not credit it again.
   const raidTarget = target;
