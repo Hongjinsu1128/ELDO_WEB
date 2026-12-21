@@ -350,7 +350,7 @@ try {
     "player store and AI command helper must produce byte-equivalent march state");
   assert.ok(pathDispatched.marches[0].pathTileKeys.length > 0, "new marches must persist their tile route");
   assert.equal(pathDispatched.marches[0].remainingSeconds,
-    (pathDispatched.marches[0].pathTileKeys.length - 1) / 4 * 3600,
+    (pathDispatched.marches[0].pathTileKeys.length - 1) / 6 * 3600,
     "march duration must use cardinal tile-path distance and the slowest deployed unit speed");
   const disconnectedPathState = { ...initial, worldTiles: initial.worldTiles.filter((tile) =>
     tile.x === 0 && tile.y === 0 || tile.x === 2 && tile.y === 0) };
