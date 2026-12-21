@@ -129,3 +129,12 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 - AI convoy decisions are surfaced as AI events. Phase 16 now covers surplus/deficit selection, reserve retention, dispatch debit, save validation and the one-active-convoy limit.
 - Economy and Army panels now let the player select an owned settlement. Building level/cost/queue, recruitment facilities/resources/max quantity, local garrison and recruitment queue are read from that settlement's local state. The UI no longer claims non-capital queues are disabled.
 - Current limitation: AI logistics does not yet construct markets or optimize multi-hop routes; it uses existing markets and direct settlement-to-settlement Manhattan travel.
+
+## Settlement-local authority cutover — current tranche
+- AI strategic army strength now aggregates owned settlement garrisons; expansion, vassal strikes and rebellion dispatch from the strongest local garrison using a deterministic settlement tie-break.
+- March dispatch debits only the chosen origin settlement's garrison. March return restores surviving troops to the origin settlement (or the deterministic owned fallback when the original settlement has changed hands).
+- Returned march cargo is credited to the destination settlement stockpile, not the faction wallet.
+- Economy ticks, market exchange, merchant convoy dispatch/arrival, construction/recruitment enqueue/completion, AI tribute and Combat V2 RAID loot no longer write capital values back into faction-wide resource/queue/unit/building mirrors.
+- Combat V2 adapter derives its internal resource account from the sum of local settlement stockpiles when local economy exists. Combat settlement does not publish faction-wallet updates.
+- Top resource bar and village presentation read the capital's local stockpile/buildings/garrison. AI status totals aggregate local settlement garrisons and queues.
+- Remaining compatibility surface: schema remains v3; faction-level `resources`, `units`, `buildings`, and `queues` still exist in the serialized type for older fixtures and a few legacy readers. New gameplay paths should not treat them as authoritative. Next tranche removes the remaining readers, makes local fields mandatory, and advances the save schema to v4.
