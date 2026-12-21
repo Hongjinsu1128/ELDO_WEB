@@ -67,7 +67,7 @@ export function CombatReplayPanel({ snapshot }: CombatReplayPanelProps) {
               ...input.attackerStacks,
               ...input.territory.localGarrison,
               ...input.fieldSupportStacks,
-            ].map((stack) => [stack.stackId, stack]));
+            ].map((stack) => [stack.stackId, stack] as const));
             const forces = [
               ...input.attackerStacks.map((stack) => ({ ...stack, side: "공격" })),
               ...input.territory.localGarrison.map((stack) => ({ ...stack, side: "수비" })),
