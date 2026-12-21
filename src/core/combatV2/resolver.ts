@@ -1,5 +1,5 @@
 import { RESOURCE_TYPES, type ResourceType } from "../types";
-import { getSpecialUnitMatchupModifier, ignoresCavalryCounter } from "../specialUnits";
+import { getSpecialUnitMatchupModifier } from "../specialUnits";
 import { getFamilyRegionModifiers, getFamilySpecialUnit } from "../balance/familyUnits";
 import { canonicalJson, hashCombatInputSnapshot, sha256Hex } from "./canonical";
 import { COMBAT_PARAMETER_MANIFEST, COMBAT_UNIT_IDS, validateCombatParameterManifest } from "./parameters";
@@ -201,9 +201,7 @@ function calculateAttackPower(
       if (defenderTotal > 0n) {
         const sourceUnitId = stack.sourceUnitId ?? stack.unitId;
         const weighted = sum(UNIT_ORDER.map((target) => {
-          const baseCounterQ = ignoresCavalryCounter(sourceUnitId) && target === "cavalry"
-            ? Q
-            : decimalToQ(manifest.counters[unit][target]);
+          const baseCounterQ = decimalToQ(manifest.counters[unit][target]);
           const houseMatchupQ = decimalToQ(getSpecialUnitMatchupModifier(sourceUnitId, target));
           return defenders[target] * mulQ(baseCounterQ, houseMatchupQ);
         }));
