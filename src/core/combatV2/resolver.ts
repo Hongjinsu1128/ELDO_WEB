@@ -1,5 +1,6 @@
 import { RESOURCE_TYPES, type ResourceType } from "../types";
 import { getSpecialUnitMatchupModifier, ignoresCavalryCounter } from "../specialUnits";
+import { getFamilyRegionModifiers, getFamilySpecialUnit } from "../balance/familyUnits";
 import { canonicalJson, hashCombatInputSnapshot, sha256Hex } from "./canonical";
 import { COMBAT_PARAMETER_MANIFEST, COMBAT_UNIT_IDS, validateCombatParameterManifest } from "./parameters";
 import { decimalToQ, divQ, mulQ, powRationalQ } from "./fixedPoint";
@@ -210,7 +211,17 @@ function calculateAttackPower(
       }
       const baseAttackQ = BigInt(stack.quantity)
         * (stack.combatStats ? decimalToQ(stack.combatStats.atk) : unitStatQ(manifest, unit, "atk"));
-      attack += mulQ(mulQ(baseAttackQ, matchupWeightQ), decimalToQ(terrainRaw));
+      const familyUnit = getFamilySpecialUnit(stack.sourceUnitId ?? stack.unitId);
+      const regionalAttack = familyUnit
+        ? getFamilyRegionModifiers(familyUnit.region, familyUnit.baseClass).attack ?? 1
+        : 1;
+      const specialAttack = familyUnit?.specialRule?.code === "S1"
+        && familyUnit.specialRule.stat === "attack"
+        && familyUnit.specialRule.terrain === terrain
+        ? familyUnit.specialRule.multiplier
+        : 1;
+      const familyAttackQ = decimalToQ(String(regionalAttack * specialAttack));
+      attack += mulQ(mulQ(mulQ(baseAttackQ, matchupWeightQ), decimalToQ(terrainRaw)), familyAttackQ);
     }
   }
   return attack;
@@ -231,7 +242,20 @@ function calculateDefensePower(
   const stackDefense = (stack: UnitStack): bigint => {
     const inf = stack.combatStats ? decimalToQ(stack.combatStats.defInf) : unitStatQ(manifest, stack.unitId, "defInf");
     const cav = stack.combatStats ? decimalToQ(stack.combatStats.defCav) : unitStatQ(manifest, stack.unitId, "defCav");
-    return BigInt(stack.quantity) * ((infantryCount * inf + cavalryCount * cav) / attackerTotal);
+    const familyUnit = getFamilySpecialUnit(stack.sourceUnitId ?? stack.unitId);
+    const regional = familyUnit
+      ? getFamilyRegionModifiers(familyUnit.region, familyUnit.baseClass)
+      : {};
+    const specialDefense = familyUnit?.specialRule?.code === "S1"
+      && familyUnit.specialRule.stat === "defense"
+      && familyUnit.specialRule.terrain === terrain
+      ? familyUnit.specialRule.multiplier
+      : 1;
+    const infantryMultiplier = (regional.infantryDefense ?? 1) * specialDefense;
+    const cavalryMultiplier = (regional.cavalryDefense ?? 1) * specialDefense;
+    const adjustedInf = mulQ(inf, decimalToQ(String(infantryMultiplier)));
+    const adjustedCav = mulQ(cav, decimalToQ(String(cavalryMultiplier)));
+    return BigInt(stack.quantity) * ((infantryCount * adjustedInf + cavalryCount * adjustedCav) / attackerTotal);
   };
   const localDefenseQ = sum(localStacks.map(stackDefense));
   const supportDefenseQ = sum(supportStacks.map(stackDefense));
