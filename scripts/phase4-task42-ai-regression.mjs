@@ -87,9 +87,19 @@ try {
   const playerCapital = initial.territories.find((t) => t.ownerFactionId === player.id && t.kind === "capital");
   const hostileCapital = initial.territories.find((t) => t.ownerFactionId === hostile.id && t.kind === "capital");
   assert.ok(playerCapital && hostileCapital, "fixture needs both capitals");
-  const territories = initial.territories.map((t) => t.id === hostileCapital.id
-    ? { ...t, position: { x: playerCapital.position.x + 1, y: playerCapital.position.y } }
-    : t);
+  const territories = initial.territories.map((t) => {
+    const faction = factions.find((entry) => entry.id === t.ownerFactionId);
+    const withUnits = t.kind === "capital" && faction && t.combatState ? {
+      ...t,
+      combatState: { ...t.combatState, localGarrison: {
+        spearman: faction.units.spearman ?? 0, archer: faction.units.archer ?? 0,
+        cavalry: faction.units.cavalry ?? 0, ram: faction.units.ram ?? 0, catapult: faction.units.catapult ?? 0,
+      } },
+    } : t;
+    return withUnits.id === hostileCapital.id
+      ? { ...withUnits, position: { x: playerCapital.position.x + 1, y: playerCapital.position.y } }
+      : withUnits;
+  });
   let vassalState = { ...initial, factions, territories };
   assert.ok(calculateVassalAcceptanceScore(vassalState, player.id, hostile.id) >= 100,
     "strong adjacent vassal candidate must meet the provisional acceptance threshold");
@@ -376,7 +386,14 @@ try {
     "high-cost terrain must be avoided when a cheaper route exists");
   const pathPlayer = initial.factions.find((faction) => faction.id === "player");
   const pathTarget = initial.territories.find((territory) => territory.kind === "village");
-  const pathState = { ...initial, factions: initial.factions.map((faction) => faction.id === pathPlayer.id ? { ...faction, units: { ...faction.units, spearman: 100 } } : faction) };
+  const pathState = {
+    ...initial,
+    factions: initial.factions.map((faction) => faction.id === pathPlayer.id
+      ? { ...faction, units: { ...faction.units, spearman: 100 } } : faction),
+    territories: initial.territories.map((territory) => territory.id === playerCapital.id
+      ? { ...territory, combatState: { ...territory.combatState, localGarrison: { spearman: 100 } } }
+      : territory),
+  };
   const pathDispatched = dispatchMarch(pathState, { id: "pathfinding-test", factionId: pathPlayer.id, destination: pathTarget.position, units: { spearman: 1 } });
   const canonicalDispatch = dispatchMarchToTerritory(pathState, {
     id: "pathfinding-test",
