@@ -22,7 +22,7 @@ try {
     ...specialFixture,
     factions: specialFixture.factions.map((faction) => faction.id === specialFaction.id
       ? { ...faction, legacyProgress: { ...faction.legacyProgress, houseLegacyLevels: {
-        ...faction.legacyProgress.houseLegacyLevels, house_01: 1,
+        ...faction.legacyProgress.houseLegacyLevels, house_01: 1, house_02: 1,
       } }, nextAiDecisionAt: 0 }
       : faction),
     territories: specialFixture.territories.map((territory) => territory.id === specialCapital.id
@@ -35,8 +35,8 @@ try {
   };
   const specialAiTick = tickAIFactions(specialState, 0);
   assert.ok(specialAiTick.events.some((event) => event.kind === "ai_training_queued"
-    && event.factionId === specialFaction.id && event.unitType === "house_special_01"),
-  "AI must recruit its unlocked special unit through the shared validated queue path");
+    && event.factionId === specialFaction.id && event.unitType === "house_special_02"),
+  "AI must prioritize an unlocked special unit whose combat role is missing from its garrison");
   const specialMarch = specialAiTick.state.marches.find((march) => march.factionId === specialFaction.id);
   assert.ok(specialMarch && specialMarch.units.house_special_01 === 5,
     "AI expansion must dispatch unlocked special units from the local garrison");
