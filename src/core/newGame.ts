@@ -86,6 +86,14 @@ export function createInitialState(options: NewGameOptions): GameState {
     const localBuildings = { ...(faction?.buildings ?? {}) };
     return {
       ...territory,
+      economyState: {
+        resources: isCapital && faction ? { ...faction.resources } : { ...{"wood":0,"stone":0,"iron":0,"food":0,"gold":0} },
+        storageCapacity: { ...{"wood":800,"stone":800,"iron":800,"food":800,"gold":800} },
+        population: isCapital ? 1000 : territory.kind === "village" ? 250 : 0,
+        lordCastleLevel: isCapital ? 1 : 0,
+        buildingQueue: [],
+        unitQueue: [],
+      },
       combatState: {
         loyalty: isCapital || territory.kind !== "village" ? 100 : 0,
         loyaltyRecoveryProgressSeconds: 0,
