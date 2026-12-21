@@ -84,7 +84,7 @@ try {
   process.stdout.write([
     "Equal-base-class-cost combat efficiency audit (screening model, not win-rate simulation)",
     "Assumptions: same base-class resource-cost unit; per-unit counts scaled by cost multiplier; average of infantry/cavalry defense; canonical base-class counters; regional passives; S1 terrain rule only.",
-    "Excluded from this efficiency model: non-stat utility effects, target-specific siege counters, raid casualty/carry, wall-level interactions, garrison bonuses, food economy and exact resource recipes.",
+    "Excluded from this efficiency model: non-stat utility effects, raid casualty/carry, wall-level interactions, garrison bonuses, food economy and exact resource recipes.",
     `Family combat-efficiency index range: ${sorted[0].combatEfficiency.toFixed(3)}x–${sorted.at(-1).combatEfficiency.toFixed(3)}x.`,
     `Family rows outside screening band 0.45x–1.00x: ${outliers.length}.`,
     "",
