@@ -1,6 +1,7 @@
 import type { ResourceAmounts, ResourceType, UnitType } from "./types";
 import type { FactionGameState, GameState, MarchState } from "./storage";
 import { findMarchPath } from "./pathfinding";
+import { getSpecialUnitMovementSpeed } from "./specialUnits";
 
 export type MarchSpeed = 1 | 5 | 20;
 export type MarchArrivalKind = "destination_reached" | "returned_home";
@@ -61,8 +62,8 @@ function getTravelSpeed(units: MarchState["units"], faction: FactionGameState): 
   if (deployed.length === 0) throw new Error("A march must contain at least one unit.");
   let slowest = Number.POSITIVE_INFINITY;
   for (const [unitType] of deployed) {
-    const speed = UNIT_MOVEMENT_SPEED[unitType as UnitType]
-      ?? (/^(house_special_\d{2}|imperial_guard_\d{2})$/.test(unitType) ? 4 : undefined);
+    const speed = UNIT_MOVEMENT_SPEED[unitType as UnitType] ?? getSpecialUnitMovementSpeed(unitType)
+      ?? (/^imperial_guard_\d{2}$/.test(unitType) ? 4 : undefined);
     if (speed === undefined) throw new Error(`Unknown unit movement speed: ${unitType}.`);
     slowest = Math.min(slowest, speed);
   }
