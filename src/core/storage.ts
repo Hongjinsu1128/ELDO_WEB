@@ -316,6 +316,7 @@ function isResourceTransport(value: unknown): value is ResourceTransportState {
     && typeof value.destinationSettlementId === "string" && value.destinationSettlementId.length > 0
     && value.originSettlementId !== value.destinationSettlementId
     && isResourceAmounts(value.cargo)
+    && Object.values(value.cargo).every((amount) => Number.isSafeInteger(amount))
     && Object.values(value.cargo).some((amount) => amount > 0)
     && (value.status === "outbound" || value.status === "returning")
     && isFiniteNonNegative(value.remainingSeconds)
