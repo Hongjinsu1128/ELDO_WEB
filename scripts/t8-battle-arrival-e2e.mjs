@@ -89,6 +89,8 @@ async function runBattleArrival(speed) {
       notificationCount: snapshot.battleNotifications.length,
       event: snapshot.battleNotifications[0] ?? null,
       gameTime: snapshot.core?.getSnapshot().elapsedSeconds ?? null,
+      march: snapshot.core?.getSnapshot().marches.find((entry) => entry.id === "e2e-player-march") ?? null,
+      runtimeScreen: snapshot.screen,
     };
   }, speed);
 }
