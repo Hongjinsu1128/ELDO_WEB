@@ -89,6 +89,13 @@ try {
   };
   assert.equal(chooseAICombatOrder(strategicState, defender.id, target.id, { spearman: 1000 }),
     "raid", "AI must switch to RAID after a verified prior defeat with heavier own losses");
+  const tamperedAssessmentState = {
+    ...strategicState,
+    aiCombatAssessments: strategicState.aiCombatAssessments?.map((assessment) =>
+      assessment.battleId === defenderAssessment.battleId ? { ...assessment, won: true } : assessment),
+  };
+  assert.equal(chooseAICombatOrder(tamperedAssessmentState, defender.id, target.id, { spearman: 1000 }),
+    "assault", "AI must ignore a tampered assessment that no longer matches the canonical replay");
 
   // Ordinary neutral villages use the same V2 assault resolver and transactional capture.
   const neutralTarget = initial.territories.find((territory) =>
