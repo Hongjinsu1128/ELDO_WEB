@@ -79,7 +79,8 @@ export function getAiTemperaments(worldSeed:string,factions:readonly AiFactionSe
     const candidate=enforceBudget({ambition:a as TemperamentValue,means:m as TemperamentValue,virtue:v as TemperamentValue});
     candidates.push(candidate);
    }
-   const fallback=candidates.find(candidate=>!used.has(JSON.stringify(candidate)));
+   const fallback=candidates.map(candidate=>enforceBudget(applyRegion(candidate,faction.region)))
+    .find(candidate=>!used.has(JSON.stringify(candidate)));
    if(!fallback)throw new Error("Unable to assign a unique AI temperament vector.");
    value=fallback;key=JSON.stringify(value);
   }
