@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+
+const server = await createServer({ server: { middlewareMode: true }, appType: "custom" });
+try {
+  const temperament = await server.ssrLoadModule("/src/core/aiTemperament.ts");
+  const { createInitialState } = await server.ssrLoadModule("/src/core/newGame.ts");
+  const { tickAIFactions } = await server.ssrLoadModule("/src/core/aiFactions.ts");
+  const { isGameState } = await server.ssrLoadModule("/src/core/storage.ts");
+  const {
+    AI_TEMPERAMENT_ENABLED, getAiTemperament, getAiTemperaments,
+    getAiTemperamentHooks, AI_TEMPERAMENT_RULES,
+  } = temperament;
+
+  assert.equal(AI_TEMPERAMENT_ENABLED, false, "temperament must remain disabled by default");
+  const a = getAiTemperament("stable-seed", "ai_001", "north");
+  assert.deepEqual(a, getAiTemperament("stable-seed", "ai_001", "north"));
+  assert.notDeepEqual(a, getAiTemperament("different-seed", "ai_001", "north"));
+  for (const value of [a, getAiTemperament("seed-b", "ai_002", "south"),
+    getAiTemperament("seed-c", "ai_003", "west"), getAiTemperament("seed-d", "ai_004", "east")]) {
+    assert.ok(Math.abs(value.ambition) + Math.abs(value.means) + Math.abs(value.virtue) <= 4);
+    assert.ok([value.ambition, value.means, value.virtue].filter((axis) => Math.abs(axis) === 2).length <= 2);
+  }
+
+  const roster = Array.from({ length: 18 }, (_, index) => ({
+    factionId: `ai_${String(index + 1).padStart(3, "0")}`,
+    region: ["north", "south", "west", "east"][index % 4],
+  }));
+  const rosterA = getAiTemperaments("roster-seed", roster);
+  const rosterB = getAiTemperaments("roster-seed", [...roster].reverse());
+  assert.deepEqual(rosterA, rosterB, "temperament assignment must not depend on input iteration order");
+  assert.equal(new Set(Object.values(rosterA).map((value) => JSON.stringify(value))).size, 18,
+    "all factions in one world must receive unique personality vectors");
+
+  const axis = [-2, -1, 0, 1, 2];
+  const expected = {
+    expansionShare: [0.3, 0.4, 0.5, 0.6, 0.7],
+    trainingBatchSize: [3, 4, 5, 6, 8],
+    vassalAcceptanceAdjustment: [-12, -6, 0, 6, 12],
+    strikeRefusalProbability: [0.2, 0.25, 0.3, 0.35, 0.4],
+    independenceProbability: [0.09, 0.12, 0.15, 0.18, 0.21],
+  };
+  for (let i = 0; i < axis.length; i++) {
+    const hooks = getAiTemperamentHooks({ ambition: axis[i], means: axis[i], virtue: axis[i] });
+    for (const [key, values] of Object.entries(expected)) assert.equal(hooks[key], values[i]);
+  }
+
+  const zero = { ambition: 0, means: 0, virtue: 0 };
+  const parityState = createInitialState({ seed: "temperament-zero-parity" });
+  const zeroOverrides = Object.fromEntries(parityState.factions.filter((faction) => faction.aiControlled)
+    .map((faction) => [faction.id, zero]));
+  const baseline = tickAIFactions(parityState, 300);
+  const allZero = tickAIFactions(parityState, 300, { enabled: true, overrides: zeroOverrides });
+  assert.deepEqual(allZero, baseline,
+    "all-zero temperament must preserve the existing AI output byte-for-byte");
+
+  const combinations = [];
+  for (const ambition of [-1, 0, 1]) for (const means of [-1, 0, 1]) for (const virtue of [-1, 0, 1]) {
+    combinations.push({ ambition, means, virtue });
+  }
+  for (const ambition of [-2, 2]) for (const means of [-2, 2]) for (const virtue of [-2, 2]) {
+    combinations.push({ ambition, means, virtue });
+  }
+  assert.equal(combinations.length, 35);
+  for (let index = 0; index < combinations.length; index++) {
+    for (const seed of ["temperament-long-a", "temperament-long-b"]) {
+      const state = createInitialState({ seed: `${seed}-${index}` });
+      const faction = state.factions.find((item) => item.aiControlled);
+      assert.ok(faction);
+      const capital = state.territories.find((item) => item.ownerFactionId === faction.id && item.kind === "capital");
+      assert.ok(capital);
+      const armed = {
+        ...state,
+        territories: state.territories.map((territory) => territory.id === capital.id ? {
+          ...territory,
+          economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, food: 1000 } },
+          combatState: { ...territory.combatState, localGarrison: { ...territory.combatState.localGarrison, spearman: 20 } },
+        } : territory),
+      };
+      const options = { enabled: true, overrides: { [faction.id]: combinations[index] } };
+      const first = tickAIFactions(armed, 300, options);
+      const replay = tickAIFactions(armed, 300, options);
+      assert.deepEqual(first, replay, `AI decision must replay deterministically for combo ${index}, seed ${seed}`);
+      assert.equal(isGameState(first.state), true, `invalid GameState for combo ${index}, seed ${seed}`);
+    }
+  }
+
+  const survivalState = createInitialState({ seed: "temperament-survival-mode" });
+  const survivalFaction = survivalState.factions.find((item) => item.aiControlled);
+  const survivalCapital = survivalState.territories.find((item) =>
+    item.ownerFactionId === survivalFaction.id && item.kind === "capital");
+  const starving = {
+    ...survivalState,
+    territories: survivalState.territories.map((territory) => territory.id === survivalCapital.id ? {
+      ...territory,
+      economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, food: 0 } },
+      combatState: { ...territory.combatState, localGarrison: { ...territory.combatState.localGarrison, spearman: 20 } },
+    } : territory),
+  };
+  const protectedResult = tickAIFactions(starving, 300, {
+    enabled: true, overrides: { [survivalFaction.id]: { ambition: 2, means: 0, virtue: 0 } },
+  });
+  assert.equal(protectedResult.state.marches.some((march) => march.factionId === survivalFaction.id), false,
+    "survival mode must suppress expansion dispatch when food reserves are below six hours of upkeep");
+
+  assert.equal(AI_TEMPERAMENT_RULES.survivalFoodHours, 6);
+  process.stdout.write("AI temperament tests passed: deterministic seed, uniqueness, 35 combinations × 2 seeds, zero parity and survival mode.\n");
+} finally {
+  await server.close();
+}
