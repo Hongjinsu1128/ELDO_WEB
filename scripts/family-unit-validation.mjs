@@ -309,7 +309,7 @@ try {
   };
   const { createCombatWorldFromGameState } = await server.ssrLoadModule("/src/core/combatV2/worldAdapter.ts");
   const { dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
-  const { deserializeCombatReplayRecord } = await server.ssrLoadModule("/src/core/storage.ts");
+  const { deserializeCombatReplayRecord } = await server.ssrLoadModule("/src/core/combatV2/consumers.ts");
   const adaptedCombinedWorld = createCombatWorldFromGameState(combinedGarrisonState);
   const adaptedImperialStacks = Object.values(adaptedCombinedWorld.unitStacks).filter((stack) =>
     stack.sourceUnitId === firstImperialUnitId || stack.sourceUnitId === secondImperialUnitId);
