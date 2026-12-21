@@ -215,6 +215,12 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
   }
   const completions: QueueCompletion[] = [];
   const factions = state.factions.map((faction) => {
+    const hasLocalCapital = state.territories.some((territory) =>
+      territory.ownerFactionId === faction.id && territory.kind === "capital" && territory.economyState !== undefined);
+    if (hasLocalCapital) {
+      completions.push({ factionId: faction.id, completedBuildings: [], completedUnits: [] });
+      return faction;
+    }
     const completedBuildings: BuildingQueueEntry[] = [];
     const completedUnits: UnitQueueEntry[] = [];
     const buildings = { ...(faction.buildings ?? {}) };
