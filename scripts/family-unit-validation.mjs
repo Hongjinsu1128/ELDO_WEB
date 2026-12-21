@@ -136,7 +136,10 @@ try {
         buildingQueue: [{ id: "ai-ruin-building-hold", buildingType: "wall", targetLevel: 1, remainingSeconds: 7200 }],
         unitQueue: [{ id: "ai-ruin-training-hold", unitType: "spearman", quantity: 1, remainingSeconds: 7200 }],
       },
-      combatState: { ...territory.combatState, localGarrison: { spearman: 1000 } },
+      combatState: { ...territory.combatState,
+        localBuildings: { ...territory.combatState.localBuildings, legacy_hall: 1 },
+        localGarrison: { spearman: 1000 },
+      },
     }),
   };
   const aiRuinDispatch = tickAIFactions(aiRuinApproach, 0);
