@@ -18,8 +18,14 @@ The proposed table has a few values outside its own variation constraints. The d
 - Ancient repeating ballista attack/speed/carry: 85/4/0 → 84/5/13; its archer base-class carry now meets the 0.5x floor.
 These are balance-data corrections only; they do not alter the shared resolver.
 
-## Gate boundary
-`src/core/balance/familyUnits.ts` is canonical design data plus a validator. It is not yet connected to live recruitment or Combat V2 resolution. The earlier resolver-side house matchup implementation remains a separate G3 review item: the design brief requires special units to inherit their base class counters and not create 25×25 matchups. Do not treat the data phase as approval to change the combat rules or save format.
+## Runtime integration status (2026-12-21)
+- The 18 family definitions now supply the numerical combat stats and tactical base class used by the live special-unit adapter and Combat V2 stack overrides.
+- Recruitment resource costs and training duration are scaled from the existing recipe by each definition's cost/time multiplier.
+- The previous per-house matchup bonuses have been neutralized. Family units now inherit the shared Combat V2 base-class counter matrix; no house-specific counter multiplier is layered on top.
+- The S1–S9 and SIEGE_COUNTER special-rule effects are **not yet fully implemented in runtime**. Region passives and special abilities must be wired into the resolver/economy/movement/relic systems before these units can be considered feature-complete.
+- The two imperial legacy definitions are still not fully exposed as their own recruitable canonical unit identities in the live roster.
+
+This integration intentionally uses the existing persisted house unit IDs and does not add save fields or new CombatUnitId values. Do not treat this stage as final combat-balance approval.
 
 Validation command: `npm run test:family-units`.
 ## Cost-normalized balance screening
