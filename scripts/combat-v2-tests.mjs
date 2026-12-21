@@ -158,6 +158,10 @@ try {
   assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_01", "cavalry"), "1");
   assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_03", "archer"), "1");
   assert.equal(specialUnits.getSpecialUnitMatchupModifier("unknown_unit", "cavalry"), "1");
+  assert.equal(specialUnits.ignoresCavalryCounter("house_special_07"), true,
+    "family S2 must remove the canonical cavalry counter for its designated unit");
+  assert.equal(specialUnits.ignoresCavalryCounter("house_special_06"), false,
+    "family units without S2 must retain the canonical class counter");
 
   assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_01").stats.atk, "100");
   assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_18").stats.spd, "10");
