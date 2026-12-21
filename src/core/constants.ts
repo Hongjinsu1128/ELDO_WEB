@@ -1,3 +1,4 @@
+import { FAMILY_SPECIAL_UNITS } from "./balance/familyUnits";
 import type {
   BuildingDefinition,
   BuildingType,
@@ -50,8 +51,9 @@ const HOUSE_LEGACY_IDS = Array.from(
 export const HOUSE_LEGACY_DEFINITIONS: HouseLegacyDefinition[] = HOUSE_LEGACY_IDS.map(
   (id, index) => ({
     id,
-    name: `미정 가문 ${String(index + 1).padStart(2, "0")}`,
-    climateZone: null,
+    name: FAMILY_SPECIAL_UNITS[index]?.familyName ?? `미정 가문 ${String(index + 1).padStart(2, "0")}`,
+    climateZone: ["north", "south", "west", "east"].includes(FAMILY_SPECIAL_UNITS[index]?.region ?? "")
+      ? FAMILY_SPECIAL_UNITS[index].region as import("./types").ClimateZone : null,
     specialUnitId: `house_special_${String(index + 1).padStart(2, "0")}`,
   }),
 );
