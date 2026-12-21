@@ -96,6 +96,12 @@ export function getFamilyUnitModifierProduct(unit:FamilySpecialUnitDefinition,te
 }
 
 export function getFamilySpecialUnit(unitId:string):FamilySpecialUnitDefinition|undefined{return ALL_FAMILY_SPECIAL_UNITS.find(unit=>unit.unitId===unitId);}
+/** Imperial repeating ballista: 1.6x attack matchup weight against ram and catapult stacks. */
+export function getSpecialUnitCounterMultiplier(unitId:string,target:FamilyUnitBaseClass):number{
+ const rule=getFamilySpecialUnit(unitId)?.specialRule;
+ return rule?.code==="SIEGE_COUNTER"&&rule.kind==="counter_multiplier"&&rule.targets.includes(target as "ram"|"catapult")
+  ? rule.multiplier : 1;
+}
 function budgetScore(stats:FamilyUnitStats):number{return stats.attack+(stats.infantryDefense+stats.cavalryDefense)/2;}
 function withinFortyPercent(value:number,base:number):boolean{return value>=base*.6-1e-9&&value<=base*1.4+1e-9;}
 function withinThirtyPercent(value:number,base:number):boolean{return value>=base*.7-1e-9&&value<=base*1.3+1e-9;}
