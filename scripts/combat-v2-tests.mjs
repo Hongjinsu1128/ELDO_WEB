@@ -290,7 +290,7 @@ try {
       localBuildings, wallLevel, captureProtection: { protected: false, reason: null, source: null },
       occupation: null, visualTerrainId: "plain", combatTerrainId: "plains",
     },
-    fieldSupportStacks: customDefenders && supportDefender ? customDefenders
+    fieldSupportStacks: customDefenders && supportDefender ? customDefenders.map((stack) => ({ ...stack, state: "reserved" }))
       : defenderCount > 0 && supportDefender ? [makeStack("d-1", "defender", defenderUnit, defenderCount, "reserved")] : [],
     lootableResourcesQ,
     rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/2",
