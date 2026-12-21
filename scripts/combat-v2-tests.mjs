@@ -163,10 +163,33 @@ try {
   assert.equal(g01.defensePowerQ, 400_000_000n);
   assert.equal(g01.powerRatioQ, 1_866_250n);
 
-  const g02 = resolver.resolveCombat(makeGoldenInput({
+  const g02Input = makeGoldenInput({
     commandType: "raid", attackers: [["spearman", 10], ["archer", 5]],
     defenders: [["spearman", 8], ["cavalry", 2]],
-  }));
+  });
+  const g02InputBefore = canonical.canonicalJson(g02Input);
+  const g02 = resolver.resolveCombat(g02Input);
+  assert.equal(canonical.canonicalJson(g02Input), g02InputBefore,
+    "combat resolution must not mutate its immutable input snapshot");
+  const { snapshotHash: _g02Hash, ...g02Body } = g02Input;
+  const g02ReorderedInput = withSnapshotHash({
+    ...g02Body,
+    command: {
+      ...g02Body.command,
+      participantCommandIds: [...g02Body.command.participantCommandIds].reverse(),
+    },
+    attackerStacks: [...g02Body.attackerStacks].reverse(),
+    territory: {
+      ...g02Body.territory,
+      localGarrison: [...g02Body.territory.localGarrison].reverse(),
+    },
+    fieldSupportStacks: [...g02Body.fieldSupportStacks].reverse(),
+  });
+  const g02Reordered = resolver.resolveCombat(g02ReorderedInput);
+  assert.equal(g02Reordered.canonicalOutputHash, g02.canonicalOutputHash,
+    "input array ordering must not change the canonical battle result");
+  assert.equal(g02Reordered.snapshotHash, g02.snapshotHash,
+    "semantically identical stack ordering must produce the same canonical snapshot hash");
   assert.equal(g02.resultCode, "attacker_win");
   assert.equal(g02.casualties.find((item) => item.stackId === "ga-1").losses, 1);
   assert.equal(g02.casualties.find((item) => item.stackId === "ga-2").losses, 1);
