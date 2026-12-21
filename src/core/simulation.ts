@@ -3,7 +3,7 @@ import { tickEconomy, type GameSpeed } from "./economy";
 import { tickQueues } from "./queues";
 import { tickResourceTransports } from "./resourceTransport";
 import { tickMarches, type MarchArrivalEvent } from "./march";
-import { claimTerritoryLegacy } from "./legacy";
+import { ANCIENT_GUARDIAN_COUNT, claimTerritoryLegacy } from "./legacy";
 import { resolveMarchCombatV2 } from "./combatV2/runtime";
 import { tickAIFactions, type AIFactionEvent } from "./aiFactions";
 import { recordHegemonyVictory } from "./victory";
@@ -68,7 +68,7 @@ export function tickSimulation(
       if (!legacy) continue;
       const combat = resolveMarchCombatV2(state, arrival.marchId, territory.id, {
         unitId: legacy.specialUnitId,
-        quantity: 20,
+        quantity: ANCIENT_GUARDIAN_COUNT,
       });
       const claimed = combat.winner === "attacker"
         ? claimTerritoryLegacy(combat.state, arrival.factionId, territory.id, options.imperialLegacies)
