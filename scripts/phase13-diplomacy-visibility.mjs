@@ -27,14 +27,42 @@ try {
 
   // D9: war pressure is additive, capped at the Unity-approved value of 50.
   assert.equal(VASSAL_ACCEPTANCE_RULES.warPressureCap, 50);
-  assert.equal(calculateVassalAcceptanceScore(initial, overlord.id, vassal.id, 20) - score, 20,
-    "war pressure below the cap must add its full value");
-  assert.equal(calculateVassalAcceptanceScore(initial, overlord.id, vassal.id, 500) - score, 50,
-    "war pressure must never exceed the approved cap");
-  assert.throws(() => calculateVassalAcceptanceScore(initial, overlord.id, vassal.id, -1),
-    /finite, non-negative/);
-  assert.throws(() => calculateVassalAcceptanceScore(initial, overlord.id, vassal.id, Number.NaN),
-    /finite, non-negative/);
+  const hostileFactions = initial.factions.filter((faction) =>
+    faction.id !== overlord.id && faction.id !== vassal.id);
+  assert.ok(hostileFactions.length >= 1, "fixture requires a shared hostile faction");
+  const sharedHostile = hostileFactions[0];
+  const hostileCapital = initial.territories.find((territory) =>
+    territory.ownerFactionId === sharedHostile.id && territory.kind === "capital");
+  assert.ok(hostileCapital, "fixture requires the shared hostile capital");
+  const sharedWarState = {
+    ...initial,
+    marches: [
+      { id: "overlord-shared-war", factionId: overlord.id, origin: { x: 0, y: 0 },
+        destination: { ...hostileCapital.position }, units: { spearman: 1 }, status: "outbound", remainingSeconds: 30 },
+      { id: "vassal-shared-war", factionId: vassal.id, origin: { x: 1, y: 0 },
+        destination: { ...hostileCapital.position }, units: { spearman: 1 }, status: "outbound", remainingSeconds: 30 },
+    ],
+  };
+  assert.equal(calculateVassalAcceptanceScore(sharedWarState, overlord.id, vassal.id) - score, 15,
+    "one shared hostile target must derive 15 pressure from active marches");
+  const multipleSharedWars = {
+    ...sharedWarState,
+    marches: [...sharedWarState.marches,
+      ...hostileFactions.slice(1).map((enemy, index) => {
+        const target = initial.territories.find((territory) =>
+          territory.ownerFactionId === enemy.id && territory.kind === "capital");
+        assert.ok(target, "fixture requires every shared hostile capital");
+        return [
+          { id: `overlord-shared-war-${index}`, factionId: overlord.id, origin: { x: 0, y: 0 },
+            destination: { ...target.position }, units: { spearman: 1 }, status: "outbound", remainingSeconds: 30 },
+          { id: `vassal-shared-war-${index}`, factionId: vassal.id, origin: { x: 1, y: 0 },
+            destination: { ...target.position }, units: { spearman: 1 }, status: "outbound", remainingSeconds: 30 },
+        ];
+      }).flat()],
+  };
+  assert.equal(calculateVassalAcceptanceScore(multipleSharedWars, overlord.id, vassal.id) - score,
+    Math.min(VASSAL_ACCEPTANCE_RULES.warPressureCap, hostileFactions.length * 15),
+    "state-derived shared war pressure must respect the 50-point cap");
 
   // D10: the existing-overlord penalty is determined by relative prestige,
   // not by the old overlord's king flag. Ties take the ordinary -40 penalty.
