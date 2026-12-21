@@ -173,12 +173,7 @@ export function exchangeMarketResources(
   const resources = { ...local.resources, gold: local.resources.gold - goldCost, [resource]: local.resources[resource] + received };
   const territories = state.territories.map((territory) => territory.id === settlement.id
     ? { ...territory, economyState: { ...local, resources } } : territory);
-  return {
-    ...state,
-    territories,
-    factions: state.factions.map((item) => item.id === factionId && settlement.kind === "capital"
-      ? { ...item, resources } : item),
-  };
+  return { ...state, territories };
 }
 
 
@@ -292,13 +287,11 @@ export function tickEconomy(
     }
     return { ...territory, economyState: { ...territory.economyState, resources } };
   });
-  const capitalByFaction = new Map(territories
-    .filter((territory) => territory.ownerFactionId && territory.kind === "capital")
-    .map((territory) => [territory.ownerFactionId!, territory]));
-  const factions = state.factions.map((faction) => {
-    const capital = capitalByFaction.get(faction.id);
-    if (capital?.economyState) return { ...faction, resources: { ...capital.economyState.resources } };
-    // Legacy fallback is retained only for old states without settlement-local data.
+  // Local settlement stockpiles are authoritative. Only pre-local legacy fixtures
+  // continue to advance the deprecated faction wallet.
+  const hasAnyLocalEconomy = territories.some((territory) => territory.ownerFactionId
+    && territory.economyState !== undefined);
+  const factions = hasAnyLocalEconomy ? state.factions : state.factions.map((faction) => {
     const factionRates = rates[faction.id] ?? { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 };
     const resources = { ...faction.resources };
     for (const resource of RESOURCE_TYPES) resources[resource] = Math.max(0, resources[resource] + factionRates[resource] * hours);
