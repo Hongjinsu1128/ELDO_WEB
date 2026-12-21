@@ -62,3 +62,12 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 ## AI tactical orders
 
 - AI expansion, vassal joint attacks, and rebellion marches now select RAID / SKIRMISH / ASSAULT deterministically from target ownership and the ratio of committed troops to the target settlement's local garrison. Neutral villages are approached with ASSAULT. Regression coverage checks the weaker / near-parity / stronger thresholds.
+
+
+## In-game replay report viewer
+
+- The Chronicle tab now includes a Combat V2 report list backed by persisted `GameState.combatReplays`.
+- The UI deserializes and re-verifies each replay's input snapshot, ruleset/balance metadata, and canonical output hash before rendering it.
+- The latest 20 records are shown; each report expands to show attacker/defender, order, winner, losses by unit, wall/building damage, loyalty change, loot, version metadata, and hashes.
+- Invalid serialized records remain visible as verification warnings instead of being silently hidden.
+- Capture eligibility is displayed separately from actual ownership change; the latter remains represented by the settlement/Chronicle result rather than the pure resolver DTO.
