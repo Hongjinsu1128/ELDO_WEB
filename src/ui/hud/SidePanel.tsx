@@ -8,6 +8,8 @@ import type { AIFactionEvent } from "../../core";
 import { GovernancePanel } from "./GovernancePanel";
 import { ChroniclePanel } from "./ChroniclePanel";
 import { useUiState, useGameSnapshot } from "../hooks/useGame";
+import { ALL_FAMILY_SPECIAL_UNITS, getImperialSpecialUnitForLegacyId } from "../../core/balance/familyUnits";
+import { getSpecialUnitTrainingRule } from "../../core/specialUnits";
 import { CombatReplayPanel } from "./CombatReplayPanel";
 
 export type PanelTab = "economy" | "world" | "army" | "legacy" | "realm" | "chronicle";
@@ -63,7 +65,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const { selectedId } = useUiState();
   const snapshot = useGameSnapshot();
   const buildingType = selectedBuilding;
-  const [unitType, setUnitType] = useState<UnitType>("spearman");
+  const [unitType, setUnitType] = useState<string>("spearman");
   const [quantity, setQuantity] = useState(5);
   const [marchUnits, setMarchUnits] = useState<Record<UnitType, number>>({
     spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0,
@@ -112,12 +114,20 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const activeTransports = snapshot.resourceTransports ?? [];
   const availableMarchUnits: Partial<Record<UnitType, number>> = marchOriginTerritory?.combatState?.localGarrison
     ?? {};
-  const trainingBuilding: BuildingType = unitType === "cavalry"
-    ? "stable"
-    : unitType === "ram" || unitType === "catapult" ? "siege_workshop" : "barracks";
+  const unlockedSpecialUnits = player ? ALL_FAMILY_SPECIAL_UNITS.filter((unit) =>
+    unit.familyId.startsWith("house_")
+      ? (player.legacyProgress.houseLegacyLevels[unit.familyId as keyof typeof player.legacyProgress.houseLegacyLevels] ?? 0) > 0
+      : player.legacyProgress.imperialLegacyIds.some((legacyId) =>
+        getImperialSpecialUnitForLegacyId(legacyId)?.unitId === unit.unitId)) : [];
+  const selectedSpecialUnit = ALL_FAMILY_SPECIAL_UNITS.find((unit) => unit.unitId === unitType);
+  const trainingRule = UNIT_QUEUE_RULES[unitType as UnitType] ?? getSpecialUnitTrainingRule(unitType);
+  const trainingUnitName = UNIT_DEFINITIONS[unitType as UnitType]?.name ?? selectedSpecialUnit?.unitName ?? unitType;
+  const trainingBuilding: BuildingType = selectedSpecialUnit ? "legacy_hall"
+    : unitType === "cavalry" ? "stable"
+      : unitType === "ram" || unitType === "catapult" ? "siege_workshop" : "barracks";
   const trainingBuildingReady = (activeSettlement?.combatState?.localBuildings[trainingBuilding] ?? 0) > 0;
-  const maxTrainable = activeSettlement?.economyState && trainingBuildingReady
-    ? Math.max(0, Math.min(...Object.entries(UNIT_QUEUE_RULES[unitType].cost).map(([resource, amount]) =>
+  const maxTrainable = activeSettlement?.economyState && trainingBuildingReady && trainingRule
+    ? Math.max(0, Math.min(...Object.entries(trainingRule.cost).map(([resource, amount]) =>
       Math.floor(activeSettlement.economyState!.resources[resource as keyof typeof activeSettlement.economyState.resources] / (amount ?? 1)))))
     : 0;
   const trainingQuantity = maxTrainable > 0 ? Math.max(1, Math.min(quantity, maxTrainable)) : 0;
@@ -145,7 +155,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const submitTraining = () => {
     if (!playerId || !activeSettlement) { setFeedback("훈련할 정착지를 선택하세요."); return; }
     const queueId = `ui-training-${playerId}-${activeSettlement.id}-${unitType}-${Math.floor(snapshot.elapsedSeconds)}-${localUnitQueue.length}`;
-    runCommand({ type: "EnqueueUnitTraining", factionId: playerId, unitType, quantity: trainingQuantity, queueId, settlementId: activeSettlement.id }, `${activeSettlement.id}: ${UNIT_DEFINITIONS[unitType].name} ${trainingQuantity}명 훈련을 시작했습니다.`);
+    runCommand({ type: "EnqueueUnitTraining", factionId: playerId, unitType, quantity: trainingQuantity, queueId, settlementId: activeSettlement.id }, `${activeSettlement.id}: ${trainingUnitName} ${trainingQuantity}명 훈련을 시작했습니다.`);
   };
   const submitTransport = () => {
     if (!playerId || !transportOrigin || !transportDestination) {
@@ -281,9 +291,16 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
                   </span>
                 </button>
               ))}
+              {unlockedSpecialUnits.map((unit) => (
+                <button type="button" key={unit.unitId} className={`army-unit-card ${unitType === unit.unitId ? "is-selected" : ""}`}
+                  aria-pressed={unitType === unit.unitId} onClick={() => setUnitType(unit.unitId)}>
+                  <span className="army-unit-art"><span className="army-unit-placeholder" aria-hidden="true">✦</span></span>
+                  <span className="army-unit-card-copy"><strong>{unit.unitName}</strong><small>{unit.familyName} · {unit.role}</small></span>
+                </button>
+              ))}
             </div>
             <div className="army-training-selection">
-              <strong>{UNIT_DEFINITIONS[unitType].name} 훈련</strong>
+              <strong>{trainingUnitName} 훈련</strong>
               <span>현재 보유 {localGarrison[unitType] ?? 0}</span>
             </div>
             <label className="hud-field">훈련 수량
@@ -291,9 +308,9 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
                 onChange={(event) => setQuantity(Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
             </label>
             <p className="hud-muted">현재 정착지 자원 기준 최대 모집 가능 {maxTrainable}명 · 필요 시설 {BUILDING_DEFINITIONS[trainingBuilding].name}</p>
-            <p className="hud-cost">{formatCost(Object.fromEntries(Object.entries(UNIT_QUEUE_RULES[unitType].cost).map(([key, value]) => [key, (value ?? 0) * trainingQuantity])) as Record<string, number>)}</p>
-            <p className="hud-muted">예상 훈련 시간 {formatDuration(UNIT_QUEUE_RULES[unitType].durationSeconds * trainingQuantity)} · 병종별 건물 및 유산 해금 조건 적용</p>
-            <button type="button" className="hud-primary" onClick={submitTraining} disabled={maxTrainable === 0 || !activeSettlement}>훈련 시작</button>
+            <p className="hud-cost">{formatCost(Object.fromEntries(Object.entries(trainingRule?.cost ?? {}).map(([key, value]) => [key, (value ?? 0) * trainingQuantity])) as Record<string, number>)}</p>
+            <p className="hud-muted">예상 훈련 시간 {formatDuration((trainingRule?.durationSeconds ?? 0) * trainingQuantity)} · 병종별 건물 및 유산 해금 조건 적용</p>
+            <button type="button" className="hud-primary" onClick={submitTraining} disabled={maxTrainable === 0 || !activeSettlement || !trainingRule}>훈련 시작</button>
             <h3>보유 병력</h3>
             <ul className="hud-stat-list army-owned-list">{UNIT_KEYS.map((id) => <li key={id}>
               <span className="army-owned-unit">
@@ -301,11 +318,14 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
                 <span>{UNIT_DEFINITIONS[id].name}</span>
               </span>
               <strong>{localGarrison[id] ?? 0}</strong>
+            </li>)}{unlockedSpecialUnits.filter((unit) => (localGarrison[unit.unitId] ?? 0) > 0).map((unit) => <li key={unit.unitId}>
+              <span className="army-owned-unit"><span className="army-owned-placeholder" aria-hidden="true">✦</span><span>{unit.unitName}</span></span>
+              <strong>{localGarrison[unit.unitId] ?? 0}</strong>
             </li>)}</ul>
             <h3>훈련 대기열</h3>
             {localUnitQueue.length === 0 ? <p className="hud-muted">이 정착지에 진행 중인 훈련이 없습니다.</p> : (
               <ul className="hud-queue">{localUnitQueue.map((entry) => <li key={entry.id}>
-                <strong>{UNIT_DEFINITIONS[entry.unitType as UnitType]?.name ?? entry.unitType} × {entry.quantity}</strong>
+                <strong>{UNIT_DEFINITIONS[entry.unitType as UnitType]?.name ?? ALL_FAMILY_SPECIAL_UNITS.find((unit) => unit.unitId === entry.unitType)?.unitName ?? entry.unitType} × {entry.quantity}</strong>
                 <span>{formatDuration(entry.remainingSeconds)} 남음</span>
               </li>)}</ul>
             )}
