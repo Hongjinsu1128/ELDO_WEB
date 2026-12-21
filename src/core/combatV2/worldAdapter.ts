@@ -64,18 +64,24 @@ export function createCombatWorldFromGameState(state: GameState): CombatWorldSta
       };
     }
     if (stackOwnerId !== null) {
-      for (const unitId of COMBAT_UNIT_IDS) {
-        const quantity = local.localGarrison[unitId] ?? 0;
-        if (!Number.isSafeInteger(quantity) || quantity < 0) {
-          throw new RangeError(`Invalid local garrison quantity at ${territory.id}: ${unitId}`);
+      for (const [sourceUnitId, quantity] of Object.entries(local.localGarrison)) {
+        if (!Number.isSafeInteger(quantity) || (quantity ?? 0) < 0) {
+          throw new RangeError(`Invalid local garrison quantity at ${territory.id}: ${sourceUnitId}`);
         }
-        if (quantity === 0) continue;
-        const stackId = `garrison:${territory.id}:${unitId}`;
+        if ((quantity ?? 0) === 0) continue;
+        const unitId = COMBAT_UNIT_IDS.includes(sourceUnitId as typeof COMBAT_UNIT_IDS[number])
+          ? sourceUnitId as typeof COMBAT_UNIT_IDS[number]
+          : /^(house_special_\\d{2}|imperial_guard_\\d{2})$/.test(sourceUnitId)
+            ? "imperial_guard" as const
+            : null;
+        if (!unitId) throw new Error(`Unsupported persisted garrison unit at ${territory.id}: ${sourceUnitId}`);
+        const stackId = `garrison:${territory.id}:${sourceUnitId}`;
         const stack: UnitStack = {
           stackId,
           ownerFactionId: stackOwnerId,
           unitId,
-          quantity,
+          sourceUnitId,
+          quantity: quantity ?? 0,
           sourceTerritoryId: territory.id,
           currentLocation: { ...territory.position },
           state: "garrison",
