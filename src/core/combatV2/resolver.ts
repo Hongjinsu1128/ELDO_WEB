@@ -352,8 +352,13 @@ function allocateLoot(
   const lootQ = Object.fromEntries(RESOURCE_TYPES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>;
   const carryBase = sum(survivingAttackers.map((stack) => {
     const source = attackerStacks.find((candidate) => candidate.stackId === stack.stackId);
+    const sourceUnitId = source?.sourceUnitId ?? source?.unitId ?? stack.unitId;
     const carryQ = source?.combatStats ? decimalToQ(source.combatStats.carry) : unitStatQ(manifest, stack.unitId, "carry");
-    return BigInt(stack.survivors) * (carryQ / Q);
+    const familyRule = getFamilySpecialUnit(sourceUnitId)?.specialRule;
+    const raidCarryMultiplier = familyRule?.code === "S4" && familyRule.kind === "raid_carry_multiplier"
+      ? decimalToQ(String(familyRule.multiplier)) : Q;
+    const effectiveCarryQ = mulQ(carryQ, raidCarryMultiplier);
+    return (BigInt(stack.survivors) * effectiveCarryQ) / Q;
   }));
   const capacity = (carryBase * parameterQ(manifest, "raidLootCarryMultiplier")) / Q;
   const available = Object.fromEntries(RESOURCE_TYPES.map((resource) =>
@@ -454,7 +459,16 @@ export function resolveCombat(
     }
   }
 
-  const attackerCasualties = allocateLosses(attacker, attackerLossRateQ);
+  const rawAttackerCasualties = allocateLosses(attacker, attackerLossRateQ);
+  const attackerCasualties = commandType === "raid"
+    ? rawAttackerCasualties.map((casualty) => {
+      const source = attacker.find((stack) => stack.stackId === casualty.stackId);
+      const familyRule = getFamilySpecialUnit(source?.sourceUnitId ?? source?.unitId ?? casualty.unitId)?.specialRule;
+      if (familyRule?.code !== "S3" || familyRule.kind !== "raid_loss_multiplier") return casualty;
+      const reducedLosses = Number((BigInt(casualty.losses) * decimalToQ(String(familyRule.multiplier))) / Q);
+      return { ...casualty, losses: reducedLosses, survivors: casualty.initial - reducedLosses };
+    })
+    : rawAttackerCasualties;
   const defenderCasualties = allocateLosses(defenders, defenderLossRateQ);
   const casualties = [...attackerCasualties, ...defenderCasualties];
   const survivingRam = attackerCasualties.filter((stack) => stack.unitId === "ram")
