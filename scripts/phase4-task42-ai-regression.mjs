@@ -53,12 +53,6 @@ try {
 
   const trainingFixture = {
     ...initial,
-    factions: initial.factions.map((faction) => faction.id === queueAi.id ? {
-      ...faction,
-      buildings: { ...faction.buildings, barracks: 1 },
-      queues: { ...faction.queues, buildings: [{ id: "ai-existing-build", buildingType: "farm",
-        targetLevel: 1, remainingSeconds: 300 }] },
-    } : faction),
     territories: initial.territories.map((territory) => territory.id === queueAiCapital.id ? {
       ...territory,
       combatState: { ...territory.combatState, localBuildings: { ...territory.combatState.localBuildings, barracks: 1 } },
@@ -79,9 +73,6 @@ try {
 
   const unaffordableTrainingFixture = {
     ...trainingFixture,
-    factions: trainingFixture.factions.map((faction) => faction.id === queueAi.id ? {
-      ...faction, resources: { ...faction.resources, wood: 0, iron: 0, food: 0 },
-    } : faction),
     territories: trainingFixture.territories.map((territory) => territory.id === queueAiCapital.id ? {
       ...territory,
       economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, wood: 0, iron: 0, food: 0 } },
@@ -96,21 +87,18 @@ try {
     "rejected AI recruitment must not create or debit local resources");
 
 
-  const factions = initial.factions.map((f) => f.id === player.id
-    ? { ...f, isKing: true, units: { ...f.units, spearman: 100 } }
-    : { ...f, units: { ...f.units, spearman: 20 } });
+  const factions = initial.factions.map((f) => f.id === player.id ? { ...f, isKing: true } : f);
   const hostile = initial.factions.find((f) => f.id !== player.id);
   assert.ok(hostile, "fixture needs a hostile faction");
   const playerCapital = initial.territories.find((t) => t.ownerFactionId === player.id && t.kind === "capital");
   const hostileCapital = initial.territories.find((t) => t.ownerFactionId === hostile.id && t.kind === "capital");
   assert.ok(playerCapital && hostileCapital, "fixture needs both capitals");
   const territories = initial.territories.map((t) => {
-    const faction = factions.find((entry) => entry.id === t.ownerFactionId);
-    const withUnits = t.kind === "capital" && faction && t.combatState ? {
+    const withUnits = t.kind === "capital" ? {
       ...t,
       combatState: { ...t.combatState, localGarrison: {
-        spearman: faction.units.spearman ?? 0, archer: faction.units.archer ?? 0,
-        cavalry: faction.units.cavalry ?? 0, ram: faction.units.ram ?? 0, catapult: faction.units.catapult ?? 0,
+        spearman: t.ownerFactionId === player.id ? 100 : 20,
+        archer: 0, cavalry: 0, ram: 0, catapult: 0,
       } },
     } : t;
     return withUnits.id === hostileCapital.id
@@ -123,8 +111,6 @@ try {
   vassalState = establishVassalage(vassalState, player.id, hostile.id);
   vassalState = {
     ...vassalState,
-    factions: vassalState.factions.map((f) => f.id === hostile.id
-      ? { ...f, buildings: { ...f.buildings, lumber_mill: 10 } } : f),
     territories: vassalState.territories.map((territory) => territory.ownerFactionId === hostile.id
       && territory.kind === "capital" ? {
         ...territory,
