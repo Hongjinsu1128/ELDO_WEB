@@ -13,7 +13,9 @@ import { appendChronicle, territorySnapshotName } from "./chronicle";
 export interface SimulationTickOptions {
   dtSeconds: number;
   speed?: GameSpeed;
-  imperialLegacies?: readonly ImperialLegacyDefinition[];\n  /** Opt-in deterministic AI personality settings; omitted in normal play until D-T1(B). */\n  aiTemperament?: AITemperamentRuntimeOptions;
+  imperialLegacies?: readonly ImperialLegacyDefinition[];
+  /** Opt-in deterministic AI personality settings; omitted in normal play until D-T1(B). */
+  aiTemperament?: AITemperamentRuntimeOptions;
 }
 
 export interface SimulationTickResult {
