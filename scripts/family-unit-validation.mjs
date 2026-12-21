@@ -14,6 +14,73 @@ try {
     "a zero-count Barent unit must not accelerate excavation");
   assert.equal(getRelicExcavationDurationSeconds({ spearman: 10 }), 3600,
     "ordinary units must not receive the Barent excavation bonus");
+
+  // Exercise the real simulation timer, claim path, and portable save round-trip.
+  const seed = "s8-relic-excavation-regression";
+  const { createInitialState } = await server.ssrLoadModule("/src/core/newGame.ts");
+  const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
+  const { serializeGameState, deserializeGameState, isGameState } =
+    await server.ssrLoadModule("/src/core/storage.ts");
+  const { generateContinentalWorld } = await server.ssrLoadModule("/src/core/worldGen.ts");
+  const initialState = createInitialState({ seed });
+  const generatedWorld = generateContinentalWorld(seed, { terrainRevision: "v3" });
+  const generatedRuin = generatedWorld.ruins[0];
+  assert.ok(generatedRuin, "the deterministic S8 fixture must contain an ancient ruin");
+  const ruin = initialState.territories.find((territory) => territory.id === generatedRuin.id);
+  assert.ok(ruin && ruin.kind === "ruin" && ruin.ownerFactionId === null);
+  const player = initialState.factions.find((faction) => !faction.aiControlled);
+  assert.ok(player);
+  const baseExcavationState = {
+    ...initialState,
+    territories: initialState.territories.map((territory) => territory.id === ruin.id
+      ? { ...territory, relicExcavation: {
+        factionId: player.id, remainingSeconds: 3600, startedByMarchId: "s8-base-march",
+        acceleratedByBarent: false,
+      } }
+      : territory),
+  };
+  assert.equal(isGameState(baseExcavationState), true,
+    "an active ruin excavation must pass the persisted GameState validator");
+  const halfway = tickSimulation(baseExcavationState, { dtSeconds: 3599,
+    imperialLegacies: [generatedRuin.imperialLegacy] }).state;
+  const halfwayRuin = halfway.territories.find((territory) => territory.id === ruin.id);
+  assert.equal(halfwayRuin.ownerFactionId, null,
+    "a ruin must remain neutral until its excavation timer reaches zero");
+  assert.equal(halfwayRuin.relicExcavation.remainingSeconds, 1);
+  const restored = deserializeGameState(serializeGameState(halfway));
+  assert.equal(restored.territories.find((territory) => territory.id === ruin.id)
+    .relicExcavation.remainingSeconds, 1,
+    "save/load must preserve the remaining excavation time");
+  const completed = tickSimulation(restored, { dtSeconds: 1,
+    imperialLegacies: [generatedRuin.imperialLegacy] }).state;
+  const completedRuin = completed.territories.find((territory) => territory.id === ruin.id);
+  assert.equal(completedRuin.ownerFactionId, player.id,
+    "the faction must claim the ruin exactly when excavation completes");
+  assert.equal(completedRuin.relicExcavation, undefined,
+    "completed excavation state must be cleared");
+  const completedFaction = completed.factions.find((faction) => faction.id === player.id);
+  assert.ok(completedFaction.legacyProgress.imperialLegacyIds.includes(generatedRuin.imperialLegacy.id),
+    "excavation completion must grant the imperial legacy and relic");
+  assert.ok(completedFaction.relicEffects.length > 0,
+    "excavation completion must apply the relic's passive effects");
+
+  const barentState = {
+    ...initialState,
+    territories: initialState.territories.map((territory) => territory.id === ruin.id
+      ? { ...territory, relicExcavation: {
+        factionId: player.id, remainingSeconds: 2880, startedByMarchId: "s8-barent-march",
+        acceleratedByBarent: true,
+      } }
+      : territory),
+  };
+  const barentBeforeCompletion = tickSimulation(barentState, { dtSeconds: 2879,
+    imperialLegacies: [generatedRuin.imperialLegacy] }).state;
+  assert.equal(barentBeforeCompletion.territories.find((territory) => territory.id === ruin.id)
+    .ownerFactionId, null, "Barent excavation must not claim the ruin one second early");
+  const barentCompleted = tickSimulation(barentBeforeCompletion, { dtSeconds: 1,
+    imperialLegacies: [generatedRuin.imperialLegacy] }).state;
+  assert.equal(barentCompleted.territories.find((territory) => territory.id === ruin.id)
+    .ownerFactionId, player.id, "Barent excavation must complete at exactly 2,880 game seconds");
   assert.equal(FAMILY_SPECIAL_UNITS.length, 18);
   assert.equal(IMPERIAL_SPECIAL_UNITS.length, 2);
   assert.equal(ALL_FAMILY_SPECIAL_UNITS.length, 20);
