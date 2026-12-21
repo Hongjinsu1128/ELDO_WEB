@@ -6,7 +6,7 @@
   "main": "main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "npm run test:combat && npm run test:runtime && tsc --noEmit && vite build",
+    "build": "npm run test:combat && npm run test:runtime && npm run test:campaign-flow && tsc --noEmit && vite build",
     "build:windows": "npm run test:combat && npm run typecheck && vite build --mode desktop && electron-builder --win portable --x64",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
@@ -14,7 +14,8 @@
     "test:family-units": "node scripts/family-unit-validation.mjs",
     "test:temperament": "node scripts/ai-temperament-tests.mjs",
     "audit:family-balance": "node scripts/family-unit-balance-audit.mjs",
-    "test:runtime": "node scripts/runtime-new-game-flow.mjs"
+    "test:runtime": "node scripts/runtime-new-game-flow.mjs",
+    "test:campaign-flow": "node scripts/basic-campaign-flow.mjs"
   },
   "dependencies": {
     "pixi.js": "8.23.0",
