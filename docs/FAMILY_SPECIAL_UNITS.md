@@ -11,11 +11,11 @@ Source: `가문별 고유 병종 설계 초안` (2026-12-21).
 
 ## Source-table normalization
 The proposed table has a few values outside its own variation constraints. The data uses the nearest boundary values so the validation gate can pass:
-- Vasquez cavalry-defense: 40 → 42 (spear baseline 70, minimum allowed 42).
+- Valencia infantry-defense: 30 → 28; Lawrence infantry/cavalry defense: 35/70 → 28/63; both are cavalry-class units and the +40% ceiling is 28/63.\n- Grimson attack/defense: 75/25/20 → 49/27/42; Wolfheim attack: 55 → 57; Vasquez attack: 65 → 49; Crowell infantry-defense: 20 → 21. These meet their base-class ±40% limits.\n- Vasquez cavalry-defense: 40 → 42 (spear baseline 70, minimum allowed 42).
 - Iron Guard infantry/cavalry defense: 45/65 → 28/63, and speed 9 → 10.
 - Stonehelm infantry/cavalry defense: 15/15 → 14/14.
 - Aurelium imperial cavalry attack/defense: 104/55/80 → 126/28/63.
-- Ancient repeating ballista attack/speed: 85/4 → 84/5.
+- Ancient repeating ballista attack/speed/carry: 85/4/0 → 84/5/13; its archer base-class carry now meets the 0.5x floor.
 These are balance-data corrections only; they do not alter the shared resolver.
 
 ## Gate boundary
