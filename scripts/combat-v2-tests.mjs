@@ -1035,8 +1035,10 @@ try {
   const wolfheimPlainMarch = march.dispatchMarch(plainFixture, {
     id: "wolfheim-plain", factionId: "movement-test", destination: { x: 2, y: 0 }, units: { house_special_08: 1 },
   });
-  assert.equal(ordinaryPlainMarch.marches[0].remainingSeconds, wolfheimPlainMarch.marches[0].remainingSeconds,
-    "S7 must not change movement on unaffected terrain");
+  assert.equal(ordinaryPlainMarch.marches[0].remainingSeconds, 1200,
+    "ordinary spear movement speed must remain unchanged on unaffected terrain");
+  assert.equal(wolfheimPlainMarch.marches[0].remainingSeconds, 400,
+    "Wolfheim's intrinsic movement speed still applies on unaffected terrain");
 
   console.log("Combat V2 and terrain atlas deterministic generation, save migration-preview/staging, I8 property sweep and performance tests passed.");
 } finally {
