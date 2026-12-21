@@ -6,7 +6,7 @@ import { COMBAT_RULESET_VERSION, BALANCE_PARAMETER_VERSION } from "./versions";
 import { decimalToQ, qToDecimal } from "./fixedPoint";
 import { hashCombatInputSnapshot } from "./canonical";
 import { resolveCombat } from "./resolver";
-import { serializeCombatReplayRecord, createCombatReplayRecord } from "./consumers";
+import { serializeCombatReplayRecord, createCombatReplayRecord, toCombatAIOutcome } from "./consumers";
 import { GAME_STATE_SCHEMA_VERSION } from "../storage";
 import { applyCombatResult, lockCombatTerritory, reserveCombatStacks } from "./settlement";
 import { createCombatWorldFromGameState } from "./worldAdapter";
@@ -172,9 +172,33 @@ export function resolveMarchCombatV2(
   }
   const replayRecord = createCombatReplayRecord(input, result, { saveSchemaVersion: GAME_STATE_SCHEMA_VERSION });
   const serializedReplay = serializeCombatReplayRecord(replayRecord);
+  const aiAssessments = state.factions.filter((faction) => faction.aiControlled).flatMap((faction) => {
+    try {
+      const outcome = toCombatAIOutcome(input, result, faction.id);
+      return [{
+        battleId: outcome.battleId,
+        factionId: outcome.factionId,
+        targetTerritoryId: input.command.targetTerritoryId,
+        commandType: input.command.commandType,
+        resolvedAtSeconds: state.elapsedSeconds,
+        won: outcome.won,
+        isAttackerSide: outcome.isAttackerSide,
+        ownLosses: outcome.ownLosses,
+        friendlyLosses: outcome.friendlyLosses,
+        opposingLosses: outcome.opposingLosses,
+        captureEligible: outcome.captureEligible,
+        resultCode: outcome.resultCode,
+        snapshotHash: outcome.snapshotHash,
+        canonicalOutputHash: outcome.canonicalOutputHash,
+      }];
+    } catch {
+      return [];
+    }
+  });
   let nextState: GameState = {
     ...state,
     combatReplays: [...(state.combatReplays ?? []), serializedReplay],
+    aiCombatAssessments: [...(state.aiCombatAssessments ?? []), ...aiAssessments].slice(-500),
     factions: state.factions.map((faction) => ({
       ...faction,
       resources: resourcesByFaction.get(faction.id) ?? faction.resources,
