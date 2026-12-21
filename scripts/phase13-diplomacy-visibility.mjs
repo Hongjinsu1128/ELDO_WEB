@@ -117,9 +117,9 @@ try {
     "market levels must not add passive gold beyond population and lord-castle income");
   assert.equal(beforeMarketRates.food, -5, "new-game player starts with five spearmen and pays their food upkeep");
   const exchanged = exchangeMarketResources(marketState, overlord.id, "wood", 3);
-  const afterExchange = exchanged.factions.find((faction) => faction.id === overlord.id);
-  assert.equal(afterExchange.resources.gold, 70);
-  assert.equal(afterExchange.resources.wood, 45);
+  const afterExchange = exchanged.territories.find((territory) => territory.id === marketCapital.id);
+  assert.equal(afterExchange.economyState.resources.gold, 70);
+  assert.equal(afterExchange.economyState.resources.wood, 45);
   assert.equal(MARKET_EXCHANGE_RULES.goldPerLot, 10);
   assert.throws(() => exchangeMarketResources(marketState, overlord.id, "wood", 11),
     /market level limit/);
