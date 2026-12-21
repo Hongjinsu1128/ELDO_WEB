@@ -128,6 +128,13 @@ export function getSpecialUnitCombatProfile(unitId: string): CombatUnitId | null
   return null;
 }
 
+/** Family S2 removes only the canonical anti-cavalry counter against this unit. */
+export function ignoresCavalryCounter(unitId: string): boolean {
+  return FAMILY_SPECIAL_UNITS.some((unit) => unit.unitId === unitId
+    && unit.specialRule?.code === "S2"
+    && unit.specialRule.kind === "remove_cavalry_counter");
+}
+
 export function getSpecialUnitMatchupModifier(unitId: string, target: CombatUnitId): string {
   void target;
   return getHouseSpecialUnitDefinition(unitId) ? "1" : "1";
