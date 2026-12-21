@@ -10,11 +10,42 @@ export interface HouseSpecialCombatStats {
   readonly food: string;
 }
 
+export type HouseSpecialRole =
+  | "pike_wall" | "longbow_pressure" | "shock_lancer" | "siege_ram" | "bombard_engine"
+  | "shield_vanguard" | "skirmish_archer" | "raiding_cavalry" | "breach_guard" | "field_artillery"
+  | "mountain_pike" | "marksman" | "steppe_horse" | "siege_sapper" | "heavy_trebuchet"
+  | "mobile_guard" | "volley_hunter" | "cataphract";
+
+export type HouseSpecialMatchups = Readonly<Record<CombatUnitId, string>>;
+
+const HOUSE_ROLE_DATA: readonly { role: HouseSpecialRole; matchups: HouseSpecialMatchups }[] = [
+  { role: "pike_wall", matchups: { spearman:"1.18", archer:"0.92", cavalry:"1.32", ram:"1.04", catapult:"0.92", imperial_guard:"1.08" } },
+  { role: "longbow_pressure", matchups: { spearman:"1.16", archer:"1.08", cavalry:"1.22", ram:"1.04", catapult:"1.04", imperial_guard:"1.10" } },
+  { role: "shock_lancer", matchups: { spearman:"0.82", archer:"1.28", cavalry:"1.12", ram:"1.20", catapult:"1.24", imperial_guard:"0.96" } },
+  { role: "siege_ram", matchups: { spearman:"1.04", archer:"1.04", cavalry:"1.02", ram:"1.18", catapult:"1.12", imperial_guard:"1.06" } },
+  { role: "bombard_engine", matchups: { spearman:"1.08", archer:"1.12", cavalry:"1.10", ram:"1.22", catapult:"1.26", imperial_guard:"1.16" } },
+  { role: "shield_vanguard", matchups: { spearman:"1.12", archer:"0.94", cavalry:"1.20", ram:"1.06", catapult:"0.94", imperial_guard:"1.14" } },
+  { role: "skirmish_archer", matchups: { spearman:"1.10", archer:"1.06", cavalry:"1.28", ram:"1.02", catapult:"1.02", imperial_guard:"1.08" } },
+  { role: "raiding_cavalry", matchups: { spearman:"0.84", archer:"1.26", cavalry:"1.10", ram:"1.18", catapult:"1.24", imperial_guard:"0.94" } },
+  { role: "breach_guard", matchups: { spearman:"1.16", archer:"0.98", cavalry:"1.24", ram:"1.12", catapult:"1.02", imperial_guard:"1.12" } },
+  { role: "field_artillery", matchups: { spearman:"1.12", archer:"1.14", cavalry:"1.16", ram:"1.24", catapult:"1.20", imperial_guard:"1.12" } },
+  { role: "mountain_pike", matchups: { spearman:"1.20", archer:"0.90", cavalry:"1.36", ram:"1.02", catapult:"0.90", imperial_guard:"1.10" } },
+  { role: "marksman", matchups: { spearman:"1.12", archer:"1.12", cavalry:"1.30", ram:"1.02", catapult:"1.02", imperial_guard:"1.12" } },
+  { role: "steppe_horse", matchups: { spearman:"0.80", archer:"1.30", cavalry:"1.14", ram:"1.20", catapult:"1.28", imperial_guard:"0.92" } },
+  { role: "siege_sapper", matchups: { spearman:"1.06", archer:"1.06", cavalry:"1.08", ram:"1.28", catapult:"1.18", imperial_guard:"1.10" } },
+  { role: "heavy_trebuchet", matchups: { spearman:"1.14", archer:"1.16", cavalry:"1.18", ram:"1.30", catapult:"1.32", imperial_guard:"1.18" } },
+  { role: "mobile_guard", matchups: { spearman:"1.14", archer:"1.02", cavalry:"1.24", ram:"1.08", catapult:"1.04", imperial_guard:"1.14" } },
+  { role: "volley_hunter", matchups: { spearman:"1.14", archer:"1.10", cavalry:"1.32", ram:"1.04", catapult:"1.04", imperial_guard:"1.12" } },
+  { role: "cataphract", matchups: { spearman:"0.88", archer:"1.24", cavalry:"1.18", ram:"1.22", catapult:"1.22", imperial_guard:"1.02" } },
+];
+
 export interface HouseSpecialUnitDefinition {
   readonly unitId: string;
   readonly houseId: string;
   /** Tactical counter/terrain class; numerical combat values are always this house's own values. */
   readonly combatClass: CombatUnitId;
+  readonly role: HouseSpecialRole;
+  readonly matchups: HouseSpecialMatchups;
   readonly stats: HouseSpecialCombatStats;
   readonly training: SpecialUnitTrainingRule;
 }
@@ -59,6 +90,8 @@ export const HOUSE_SPECIAL_UNIT_DEFINITIONS: readonly HouseSpecialUnitDefinition
   unitId: `house_special_${String(index + 1).padStart(2, "0")}`,
   houseId: `house_${String(index + 1).padStart(2, "0")}`,
   combatClass: row.combatClass,
+  role: HOUSE_ROLE_DATA[index].role,
+  matchups: HOUSE_ROLE_DATA[index].matchups,
   stats: row.stats,
   training: { cost: row.cost, durationSeconds: row.durationSeconds },
 }));
@@ -80,6 +113,10 @@ export function getSpecialUnitCombatProfile(unitId: string): CombatUnitId | null
     return index >= 1 && index <= 99 ? "imperial_guard" : null;
   }
   return null;
+}
+
+export function getSpecialUnitMatchupModifier(unitId: string, target: CombatUnitId): string {
+  return getHouseSpecialUnitDefinition(unitId)?.matchups[target] ?? "1";
 }
 
 export function getSpecialUnitMovementSpeed(unitId: string): number | null {
