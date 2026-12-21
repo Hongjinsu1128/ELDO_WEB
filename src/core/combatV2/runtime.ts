@@ -104,12 +104,18 @@ export function resolveMarchCombatV2(
   world = lockCombatTerritory(world, target.id, march.id).state;
   world = reserveCombatStacks(world, march.id, attackerStackIds);
   const defendingAccount = defenderFactionId === null ? undefined : world.factions[defenderFactionId];
-  const lootableResourcesQ = Object.fromEntries(RESOURCES.map((resource) => [
-    resource,
-    defendingAccount
-      ? defendingAccount.resourcesQ[resource] - defendingAccount.reservedResourcesQ[resource]
-      : 0n,
-  ])) as Record<ResourceType, bigint>;
+  const lootableResourcesQ = Object.fromEntries(RESOURCES.map((resource) => {
+    if (!defendingAccount || commandType !== "raid") return [resource, 0n];
+    const factionAvailable = defendingAccount.resourcesQ[resource] - defendingAccount.reservedResourcesQ[resource];
+    const targetAvailable = target.economyState
+      ? decimalToQ(String(target.economyState.resources[resource]))
+      : factionAvailable;
+    const originCapacity = origin.economyState
+      ? decimalToQ(String(Math.max(0, origin.economyState.storageCapacity[resource] - origin.economyState.resources[resource])))
+      : factionAvailable;
+    return [resource, [factionAvailable, targetAvailable, originCapacity].reduce((minimum, amount) =>
+      amount < minimum ? amount : minimum, factionAvailable)];
+  })) as Record<ResourceType, bigint>;
   const snapshotBody: Omit<CombatInputSnapshot, "snapshotHash"> = {
     battleId: march.id,
     worldGenerationVersion: state.worldGenerationVersion ?? "legacy-v1",
@@ -195,18 +201,43 @@ export function resolveMarchCombatV2(
       return [];
     }
   });
+  const lootAmounts = Object.fromEntries(RESOURCES.map((resource) =>
+    [resource, Number(qToDecimal(result.lootQ[resource]))])) as GameState["factions"][number]["resources"];
+  const territoriesAfterLoot = state.territories.map((territory) => {
+    if (territory.id === origin.id && territory.economyState) {
+      const resources = { ...territory.economyState.resources };
+      for (const resource of RESOURCES) resources[resource] += lootAmounts[resource];
+      return { ...territory, economyState: { ...territory.economyState, resources } };
+    }
+    if (territory.id === target.id) {
+      const economyState = territory.economyState ? {
+        ...territory.economyState,
+        resources: Object.fromEntries(RESOURCES.map((resource) => [
+          resource, Math.max(0, territory.economyState!.resources[resource] - lootAmounts[resource]),
+        ])) as GameState["factions"][number]["resources"],
+      } : undefined;
+      return {
+        ...territory,
+        ...(economyState ? { economyState } : {}),
+        combatState: nextCombatState,
+      };
+    }
+    return territory;
+  });
+  const capitalByFaction = new Map(territoriesAfterLoot
+    .filter((territory) => territory.ownerFactionId && territory.kind === "capital")
+    .map((territory) => [territory.ownerFactionId!, territory]));
   let nextState: GameState = {
     ...state,
     combatReplays: [...(state.combatReplays ?? []), serializedReplay],
     aiCombatAssessments: [...(state.aiCombatAssessments ?? []), ...aiAssessments].slice(-500),
     factions: state.factions.map((faction) => ({
       ...faction,
-      resources: resourcesByFaction.get(faction.id) ?? faction.resources,
+      resources: capitalByFaction.get(faction.id)?.economyState
+        ? { ...capitalByFaction.get(faction.id)!.economyState!.resources }
+        : resourcesByFaction.get(faction.id) ?? faction.resources,
     })),
-    territories: state.territories.map((territory) => territory.id === target.id ? {
-      ...territory,
-      combatState: nextCombatState,
-    } : territory),
+    territories: territoriesAfterLoot,
     marches: state.marches.map((item) => item.id === march.id ? {
       ...item,
       units: survivorUnits,
