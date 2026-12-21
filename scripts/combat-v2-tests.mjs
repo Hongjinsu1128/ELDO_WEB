@@ -346,6 +346,14 @@ try {
     rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/1",
   });
   const settlementResult = resolver.resolveCombat(settlementInput);
+  const duplicateParticipantInput = withSnapshotHash({
+    ...settlementInput,
+    fieldSupportStacks: [...settlementInput.attackerStacks],
+  });
+  assert.throws(
+    () => settlement.applyCombatResult(reservedWorld, duplicateParticipantInput, settlementResult),
+    /duplicate participant stack ID/,
+  );
   const lockedWorld = settlement.lockCombatTerritory(reservedWorld, "target", "settle-test").state;
   assert.throws(() => settlement.lockCombatTerritory(lockedWorld, "target", "other-battle"));
   const applied = settlement.applyCombatResult(lockedWorld, settlementInput, settlementResult);
@@ -354,6 +362,18 @@ try {
   assert.equal(applied.state.unitStacks["a-1"].state, "returning");
   assert.equal(applied.state.unitStacks["d-1"].quantity, 6);
   assert.equal(applied.state.territories.target.localGarrison[0].quantity, 6);
+  for (const resource of Object.keys(fullResources)) {
+    assert.equal(
+      applied.state.factions.defender.resourcesQ[resource],
+      fullResources[resource] - settlementResult.lootQ[resource],
+      `defender ${resource} loot debit must be applied exactly once`,
+    );
+    assert.equal(
+      applied.state.factions.attacker.resourcesQ[resource],
+      fullResources[resource] + settlementResult.lootQ[resource],
+      `attacker ${resource} loot credit must be applied exactly once`,
+    );
+  }
   assert.equal(applied.state.territoryLocks.target, undefined);
   assert.equal(Object.keys(applied.state.reservations).length, 0);
   assert.equal(applied.state.chronicle.length, 1);
@@ -409,6 +429,10 @@ try {
   assert.equal(captureApplied.state.territories.target.occupation.occupyingFactionId, "attacker");
   assert.equal(captureApplied.state.unitStacks["capture-a"].state, "occupying");
   assert.equal(captureApplied.state.unitStacks["d-1"].state, "disbanded");
+  const duplicateCaptureApply = settlement.applyCombatResult(captureApplied.state, captureInput, captureResult);
+  assert.equal(duplicateCaptureApply.idempotent, true);
+  assert.equal(duplicateCaptureApply.state.revision, captureApplied.state.revision);
+  assert.equal(duplicateCaptureApply.state.chronicle.length, captureApplied.state.chronicle.length);
 
 
   const consumerInput = makeInput({
