@@ -321,7 +321,7 @@ function isResourceTransport(value: unknown): value is ResourceTransportState {
     && (value.status === "outbound" || value.status === "returning")
     && isFiniteNonNegative(value.remainingSeconds)
     && Number.isSafeInteger(value.travelSeconds) && (value.travelSeconds as number) > 0
-    && value.remainingSeconds <= value.travelSeconds;
+    && value.remainingSeconds <= (value.travelSeconds as number);
 }
 
 function isSettlementEconomy(value: unknown): value is SettlementEconomyState {
