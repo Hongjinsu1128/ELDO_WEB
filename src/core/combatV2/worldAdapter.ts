@@ -80,6 +80,7 @@ export function createCombatWorldFromGameState(state: GameState): CombatWorldSta
           ownerFactionId: stackOwnerId,
           unitId,
           sourceUnitId,
+          ...(getHouseSpecialUnitDefinition(sourceUnitId) ? { combatStats: getHouseSpecialUnitDefinition(sourceUnitId)!.stats } : {}),
           quantity: quantity ?? 0,
           sourceTerritoryId: territory.id,
           currentLocation: { ...territory.position },
