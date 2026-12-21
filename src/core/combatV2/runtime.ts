@@ -74,7 +74,8 @@ export function resolveMarchCombatV2(
 
   let world = createCombatWorldFromGameState(state);
   const unsupportedUnits = Object.entries(march.units).filter(([unitId, quantity]) =>
-    (quantity ?? 0) > 0 && !COMBAT_UNIT_IDS.includes(unitId as typeof COMBAT_UNIT_IDS[number]));
+    (quantity ?? 0) > 0
+      && (unitId === "imperial_guard" || !COMBAT_UNIT_IDS.includes(unitId as typeof COMBAT_UNIT_IDS[number])));
   if (unsupportedUnits.length > 0) {
     throw new Error(`March contains units not supported by Combat V2: ${unsupportedUnits.map(([unit]) => unit).sort().join(", ")}.`);
   }
