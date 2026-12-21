@@ -32,7 +32,8 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - [x] V2 casualties update the returning march and target settlement garrison; wall/building damage, loyalty, capture, and raid loot are projected into GameState. Battle result and capture events enter the World Chronicle.
 - [x] Phase 12 regression now exercises a real V2 hostile arrival and neutral-village assault/capture, deterministic casualty totals, persisted garrison changes, returning survivors, Chronicle consistency, house-legacy reward, one-time prestige award, RAID loot and no double-credit on return, and GameState validity.
 - [x] Neutral garrison stacks use a deterministic synthetic neutral defender account; resolver validation explicitly permits that account only for the matching neutral territory.
-- [ ] C2-2 remains incomplete: faction-wide resource wallets and the capital queue compatibility mirror still exist; save schema v3 has not yet been replaced.
+- [x] C2-2 settlement-local runtime foundation: every generated territory persists a stockpile, per-resource storage capacity, population, lord-castle level, one construction queue and an independent recruitment queue. Production, food upkeep and population/castle gold income are calculated per settlement; resource production is capped by local storage. Construction, recruitment and market exchange debit only the selected settlement's stockpile. AI queue decisions inspect the same local capital records as player commands.
+- [ ] C2-2 cutover remains in progress: faction-wide wallets, queues, buildings and unit mirrors still exist for legacy consumers and must be removed after march, diplomacy, combat loot, tribute and UI consumers are migrated. Schema version remains v3 during this additive transition; no claim of completed save-schema cutover.
 - [ ] C2-3 remains incomplete: player UI and AI now select origin/order deterministically; reinforcement orders and a shared high-level order dispatcher remain.
 - [ ] C2-6 partially complete: canonical replay records are persisted and a verified detailed report viewer is connected; exact-result AI outcome consumption remains.
 - [ ] C2-7 remains incomplete: V1 battle resolver remains for ancient ruins and legacy consumers. Do not claim V1 removal yet.
@@ -94,3 +95,13 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - The AI deserializes and replays the canonical record, then compares snapshot/output hashes, participant-side result, win/loss, casualty totals, capture eligibility and result code. Missing, malformed or mismatched records are ignored; the AI falls back to current local force ratios.
 - This prevents an edited or stale summary field from steering AI strategy without a matching canonical Combat V2 result.
 - GameState cross-reference validation also rejects AI assessments that refer to an unknown faction or settlement.
+
+
+## Settlement-local economy and queues — first implementation slice
+
+- Every generated territory now has a persisted `economyState`: independent resource amounts, independent storage capacity, population, lord-castle level, one construction queue slot and a separate recruitment queue.
+- Resource buildings produce into only their own settlement. Food upkeep is charged against that settlement's garrison and marches dispatched from it. Resource production cannot exceed local storage.
+- Gold income is now derived from population and lord-castle level. The initial values (1 gold per 100 population per game hour and 5 gold per lord-castle level per game hour) are centralized provisional balance values, not final CORE SPEC numbers.
+- Construction and recruitment validate and debit the selected settlement's stockpile; completions update its local buildings and garrison. The market exchange command accepts an optional settlement ID and requires a completed local market.
+- The faction wallet/queue/unit/building fields remain temporary capital compatibility mirrors for older consumers. They are not debited as a second wallet by the new local queue and market commands. Schema remains v3 until all consumers have moved and the v4 cutover can be validated atomically.
+- `scripts/phase16-settlement-local-economy.mjs` covers local stockpiles, production, upkeep, gold income, storage caps, market exchange, construction and recruitment. The build test command now runs this regression alongside Combat V2 tests.
