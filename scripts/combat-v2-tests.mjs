@@ -143,6 +143,17 @@ try {
   assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_04"), "ram");
   assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_05"), "catapult");
   assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_guard_01"), "imperial_guard");
+  const houseProfiles = specialUnits.HOUSE_SPECIAL_UNIT_DEFINITIONS;
+  assert.equal(houseProfiles.length, 18, "all 18 houses require explicit special-unit definitions");
+  assert.equal(new Set(houseProfiles.map((entry) => JSON.stringify(entry.stats))).size, 18,
+    "all 18 houses must have independently differentiated six-stat profiles");
+  assert.equal(new Set(houseProfiles.map((entry) => JSON.stringify(entry.training))).size, 18,
+    "all 18 houses must have independently tuned recruitment costs and durations");
+  assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_01").stats.atk, "42");
+  assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_18").stats.spd, "15");
+  assert.equal(specialUnits.getSpecialUnitMovementSpeed("house_special_03"), 16);
+  assert.equal(specialUnits.getSpecialUnitFoodUpkeep("house_special_13"), 4);
+
   assert.notDeepEqual(
     specialUnits.getSpecialUnitTrainingRule("house_special_01"),
     specialUnits.getSpecialUnitTrainingRule("house_special_02"),
@@ -150,6 +161,11 @@ try {
   );
   assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_19"), null,
     "unknown house special IDs must not silently map to a combat profile");
+
+  const adaptedWorld = worldAdapter.createCombatWorldFromGameState(adapterFixture);
+  const adaptedSpecial = adaptedWorld.territories.capital_player.localGarrison.find((stack) => stack.sourceUnitId === "house_special_01");
+  assert.equal(adaptedSpecial.combatStats.atk, "42", "garrison adapter must preserve per-house attack stats");
+  assert.equal(adaptedSpecial.combatStats.defCav, "82", "garrison adapter must preserve per-house defense stats");
 
   const completedQueues = queues.tickQueues(adapterFixture, 1);
   const specialSpearQueue = queues.enqueueUnitTraining(completedQueues.state, "player", "house_special_01", 1, "train-special-spear", "capital_player");
