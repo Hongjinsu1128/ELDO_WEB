@@ -63,7 +63,7 @@ export function chooseAICombatOrder(
   targetTerritoryId: string,
   committedUnits: Readonly<Record<string, number>>,
 ): "raid" | "skirmish" | "assault" {
-  const target = state. territories.find((territory) => territory.id === targetTerritoryId);
+  const target = state.territories.find((territory) => territory.id === targetTerritoryId);
   if (!target || target.ownerFactionId === null) return "assault";
   if (target.ownerFactionId === factionId) throw new Error("AI cannot select a combat order against its own settlement.");
   const attackCount = Object.values(committedUnits).reduce((sum, count) => sum + (count ?? 0), 0);
@@ -438,6 +438,7 @@ function dispatchVassalAttack(
         factionId: relation.vassalFactionId,
         targetTerritoryId,
         units,
+        combatOrder: chooseAICombatOrder(state, relation.vassalFactionId, targetTerritoryId, units),
       }),
       event: { kind: "joint_attack_dispatched", overlordFactionId: relation.overlordFactionId,
         vassalFactionId: relation.vassalFactionId, targetTerritoryId, marchId },
