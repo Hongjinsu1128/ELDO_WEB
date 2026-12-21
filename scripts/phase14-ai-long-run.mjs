@@ -19,10 +19,10 @@ try {
       state = result.state;
       aiEventCount += result.aiEvents.length;
       assert.equal(isGameState(state), true, "GameState must remain valid after every AI simulation tick");
-      for (const faction of state.factions) {
-        for (const [resource, amount] of Object.entries(faction.resources)) {
+      for (const territory of state.territories) {
+        for (const [resource, amount] of Object.entries(territory.economyState.resources)) {
           assert.ok(Number.isFinite(amount) && amount >= 0,
-            "resource balance must remain finite and non-negative: " + faction.id + "/" + resource);
+            "settlement resource balance must remain finite and non-negative: " + territory.id + "/" + resource);
         }
       }
       const marchIds = state.marches.map((march) => march.id);
