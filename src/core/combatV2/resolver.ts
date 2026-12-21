@@ -180,6 +180,7 @@ function aggregate(stacks: readonly UnitStack[]): Record<CombatUnitId, bigint> {
 }
 
 function calculateAttackPower(
+  attackerStacks: readonly UnitStack[],
   attacker: Record<CombatUnitId, bigint>,
   defenders: Record<CombatUnitId, bigint>,
   terrain: CombatInputSnapshot["territory"]["combatTerrainId"],
@@ -189,8 +190,7 @@ function calculateAttackPower(
   const terrainRow = manifest.terrain[terrain];
   let attack = 0n;
   for (const unit of UNIT_ORDER) {
-    const count = attacker[unit];
-    if (count === 0n) continue;
+    if (attacker[unit] === 0n) continue;
     let counterWeightQ = Q;
     if (defenderTotal > 0n) {
       const weighted = sum(UNIT_ORDER.map((target) =>
@@ -208,6 +208,8 @@ function calculateAttackPower(
 
 function calculateDefensePower(
   attacker: Record<CombatUnitId, bigint>,
+  localStacks: readonly UnitStack[],
+  supportStacks: readonly UnitStack[],
   local: Record<CombatUnitId, bigint>,
   support: Record<CombatUnitId, bigint>,
   wallLevel: number,
@@ -218,13 +220,15 @@ function calculateDefensePower(
   if (attackerTotal === 0n) throw new Error("Attacker composition cannot be empty.");
   const cavalryCount = attacker.cavalry;
   const infantryCount = attackerTotal - cavalryCount;
-  const contribution = (unit: CombatUnitId): bigint =>
-    (infantryCount * unitStatQ(manifest, unit, "defInf")
-      + cavalryCount * unitStatQ(manifest, unit, "defCav")) / attackerTotal;
-  const localDefenseQ = sum(UNIT_ORDER.map((unit) => local[unit] * contribution(unit)));
-  const supportDefenseQ = sum(UNIT_ORDER.map((unit) => support[unit] * contribution(unit)));
-  const archerContributionQ = contribution("archer");
-  const archerBonusQ = mulQ(local.archer * archerContributionQ, parameterQ(manifest, "garrisonArcherDefense") - Q);
+  const stackDefense = (stack: UnitStack): bigint => {
+    const inf = stack.combatStats ? decimalToQ(stack.combatStats.defInf) : unitStatQ(manifest, stack.unitId, "defInf");
+    const cav = stack.combatStats ? decimalToQ(stack.combatStats.defCav) : unitStatQ(manifest, stack.unitId, "defCav");
+    return BigInt(stack.quantity) * ((infantryCount * inf + cavalryCount * cav) / attackerTotal);
+  };
+  const localDefenseQ = sum(localStacks.map(stackDefense));
+  const supportDefenseQ = sum(supportStacks.map(stackDefense));
+  const localArcherDefenseQ = sum(localStacks.filter((stack) => stack.unitId === "archer").map(stackDefense));
+  const archerBonusQ = mulQ(localArcherDefenseQ, parameterQ(manifest, "garrisonArcherDefense") - Q);
   const wallBonusQ = mulQ(localDefenseQ, BigInt(wallLevel) * parameterQ(manifest, "wallDefensePerLevel"));
   return mulQ(localDefenseQ + supportDefenseQ + archerBonusQ + wallBonusQ,
     decimalToQ(manifest.terrain[terrain].defense));
@@ -309,19 +313,22 @@ function siegeDamage(
 
 function allocateLoot(
   survivingAttackers: readonly StackCasualty[],
+  attackerStacks: readonly UnitStack[],
   lootableResourcesQ: CombatInputSnapshot["lootableResourcesQ"],
   manifest: CombatParameterManifest,
 ): Record<ResourceType, bigint> {
   const lootQ = Object.fromEntries(RESOURCE_TYPES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>;
-  const carryBase = sum(survivingAttackers.map((stack) =>
-    BigInt(stack.survivors) * (unitStatQ(manifest, stack.unitId, "carry") / Q)));
+  const carryBase = sum(survivingAttackers.map((stack) => {
+    const source = attackerStacks.find((candidate) => candidate.stackId === stack.stackId);
+    const carryQ = source?.combatStats ? decimalToQ(source.combatStats.carry) : unitStatQ(manifest, stack.unitId, "carry");
+    return BigInt(stack.survivors) * (carryQ / Q);
+  }));
   const capacity = (carryBase * parameterQ(manifest, "raidLootCarryMultiplier")) / Q;
   const available = Object.fromEntries(RESOURCE_TYPES.map((resource) =>
     [resource, lootableResourcesQ[resource] / Q])) as Record<ResourceType, bigint>;
   const availableTotal = sum(RESOURCE_TYPES.map((resource) => available[resource]));
   const totalLoot = minBigInt(capacity, availableTotal);
   if (totalLoot === 0n || availableTotal === 0n) return lootQ;
-
   const allocations = RESOURCE_TYPES.map((resource) => {
     const numerator = totalLoot * available[resource];
     return { resource, amount: numerator / availableTotal, remainder: numerator % availableTotal };
@@ -331,10 +338,7 @@ function allocateLoot(
     ? compareUtf8(a.resource, b.resource) : a.remainder > b.remainder ? -1 : 1);
   for (const entry of allocations) {
     if (remaining <= 0n) break;
-    if (entry.amount < available[entry.resource]) {
-      entry.amount += 1n;
-      remaining -= 1n;
-    }
+    if (entry.amount < available[entry.resource]) { entry.amount += 1n; remaining -= 1n; }
   }
   for (const entry of allocations) lootQ[entry.resource] = entry.amount * Q;
   return lootQ;
