@@ -5,6 +5,7 @@ import { dispatchResourceTransport, RESOURCE_TRANSPORT_RULES } from "./resourceT
 import type { BuildingType, ResourceType } from "./types";
 import type { FactionGameState, GameState } from "./storage";
 import { appendChronicle } from "./chronicle";
+import { getUnlockedUnitTypes } from "./legacy";
 import { deserializeCombatReplayRecord, toCombatAIOutcome } from "./combatV2/consumers";
 
 export type TributePolicy = "generous" | "standard" | "harsh";
@@ -455,10 +456,15 @@ function queueAutonomousDecision(
   if (capital.economyState && capital.combatState && capital.economyState.buildingQueue.length === 0) {
     // AI decisions inspect the same settlement-local levels and queue as player commands.
     const localBuildings = capital.combatState.localBuildings;
+    const unlockedSpecialUnits = getUnlockedUnitTypes(factionById(next, factionId))
+      .filter((unitId) => !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unitId))
+      .sort();
     const buildingType: BuildingType = (localBuildings.barracks ?? 0) < 1
       ? "barracks"
-      : [...RESOURCE_BUILDINGS].sort((a, b) =>
-        (localBuildings[a] ?? 0) - (localBuildings[b] ?? 0))[0];
+      : unlockedSpecialUnits.length > 0 && (localBuildings.legacy_hall ?? 0) < 1
+        ? "legacy_hall"
+        : [...RESOURCE_BUILDINGS].sort((a, b) =>
+          (localBuildings[a] ?? 0) - (localBuildings[b] ?? 0))[0];
     try {
       next = enqueueBuilding(next, factionId, buildingType, `ai-building-${factionId}-${Math.floor(now)}`, capital.id);
       return { state: next, events: [{ kind: "ai_building_queued", factionId, buildingType }] };
@@ -470,19 +476,27 @@ function queueAutonomousDecision(
     territory.ownerFactionId === factionId && territory.kind === "capital");
   if (refreshedCapital?.economyState && refreshedCapital.combatState
     && refreshedCapital.economyState.unitQueue.length === 0) {
-    try {
-      next = enqueueUnitTraining(
-        next, factionId, "spearman", AI_FACTION_RULES.trainingBatchSize,
-        `ai-training-${factionId}-${Math.floor(now)}`,
-        capital.id,
-      );
-      return {
-        state: next,
-        events: [{ kind: "ai_training_queued", factionId, unitType: "spearman",
-          quantity: AI_FACTION_RULES.trainingBatchSize }],
-      };
-    } catch {
-      // No affordable action this decision cycle.
+    const unlockedSpecialUnits = getUnlockedUnitTypes(factionById(next, factionId))
+      .filter((unitId) => !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unitId))
+      .sort();
+    const trainingCandidates = (refreshedCapital.combatState.localBuildings.legacy_hall ?? 0) > 0
+      ? [...unlockedSpecialUnits, "spearman"]
+      : ["spearman"];
+    for (const unitType of trainingCandidates) {
+      try {
+        next = enqueueUnitTraining(
+          next, factionId, unitType, AI_FACTION_RULES.trainingBatchSize,
+          `ai-training-${factionId}-${Math.floor(now)}`,
+          refreshedCapital.id,
+        );
+        return {
+          state: next,
+          events: [{ kind: "ai_training_queued", factionId, unitType,
+            quantity: AI_FACTION_RULES.trainingBatchSize }],
+        };
+      } catch {
+        // Try the next unlocked unit through the same validated player recruitment path.
+      }
     }
   }
   return { state: next, events: [] };
@@ -511,8 +525,9 @@ function dispatchVassalAttack(
       vassalFactionId: relation.vassalFactionId, targetTerritoryId } };
   }
   const units: Record<string, number> = {};
-  for (const unitType of ["spearman", "archer", "cavalry", "ram", "catapult"]) {
-    const amount = Math.floor((origin.combatState.localGarrison[unitType as keyof typeof origin.combatState.localGarrison] ?? 0) * dispatchRate);
+  for (const [unitType, garrison] of Object.entries(origin.combatState.localGarrison).sort(([a], [b]) => a.localeCompare(b))) {
+    if (unitType === "imperial_guard") continue;
+    const amount = Math.floor((garrison ?? 0) * dispatchRate);
     if (amount > 0) units[unitType] = amount;
   }
   if (Object.keys(units).length === 0) {
@@ -575,8 +590,9 @@ function dispatchAutonomousExpansion(
   if (!target) return state;
 
   const units: Record<string, number> = {};
-  for (const unitType of ["spearman", "archer", "cavalry", "ram", "catapult"]) {
-    const amount = Math.floor((origin.combatState.localGarrison[unitType as keyof typeof origin.combatState.localGarrison] ?? 0) * AI_FACTION_RULES.jointAttackGarrisonShare);
+  for (const [unitType, garrison] of Object.entries(origin.combatState.localGarrison).sort(([a], [b]) => a.localeCompare(b))) {
+    if (unitType === "imperial_guard") continue;
+    const amount = Math.floor((garrison ?? 0) * AI_FACTION_RULES.jointAttackGarrisonShare);
     if (amount > 0) units[unitType] = amount;
   }
   if (Object.values(units).reduce((sum, count) => sum + count, 0) < 5) return state;
@@ -706,8 +722,9 @@ export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTi
         if (overlordCapital && origin?.combatState && !next.marches.some(m => m.factionId === vassal.id)) {
           const units: Record<string, number> = {};
           const share = VASSAL_POLICY_RULES.strikeDispatchRate[policy];
-          for (const type of ["spearman","archer","cavalry","ram","catapult"]) {
-            const count = Math.floor((origin.combatState.localGarrison[type as keyof typeof origin.combatState.localGarrison] ?? 0) * share);
+          for (const [type, garrison] of Object.entries(origin.combatState.localGarrison).sort(([a], [b]) => a.localeCompare(b))) {
+            if (type === "imperial_guard") continue;
+            const count = Math.floor((garrison ?? 0) * share);
             if (count > 0) units[type] = count;
           }
           if (Object.keys(units).length) {
