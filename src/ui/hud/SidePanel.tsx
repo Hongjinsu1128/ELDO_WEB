@@ -79,8 +79,6 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
 
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
   const playerId = player?.id;
-  // Schema v3 stores faction-wide queues/resources; route the legacy UI explicitly
-  // to the owned capital until settlement-local schema v4 is approved and migrated.
   const capitalTerritory = player
     ? snapshot.territories.find((territory) => territory.ownerFactionId === player.id && territory.kind === "capital")
     : undefined;
@@ -98,7 +96,6 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
     ?? ownedSettlements.find((territory) => territory.id === activeSettlementId)
     ?? capitalTerritory ?? ownedSettlements[0];
   const localBuildingLevel = activeSettlement?.combatState?.localBuildings[buildingType] ?? 0;
-  const localResources = activeSettlement?.economyState?.resources ?? player?.resources;
   const localBuildingQueue = activeSettlement?.economyState?.buildingQueue ?? [];
   const localUnitQueue = activeSettlement?.economyState?.unitQueue ?? [];
   const localGarrison = activeSettlement?.combatState?.localGarrison ?? {};
