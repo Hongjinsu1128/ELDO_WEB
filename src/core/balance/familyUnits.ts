@@ -80,7 +80,7 @@ export function getFamilyRegionModifiers(region:FamilyRegion,baseClass:FamilyUni
  for(const zone of regions){
   const modifiers=REGION_BASE_PASSIVES[zone][baseClass];
   if(!modifiers)continue;
-  const factor=regions.length===2?.5:1;
+  const factor=regions.length === 2 ? 0.5 : 1;
   for(const [key,value] of Object.entries(modifiers)){
    result[key]=1+((result[key]??1)-1)+(value!-1)*factor;
   }
