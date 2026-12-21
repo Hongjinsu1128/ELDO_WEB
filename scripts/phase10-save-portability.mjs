@@ -8,8 +8,17 @@ try {
   const { exportGameState, importGameState, isGameState } = await load("/src/core/storage.ts");
 
   const initial = createInitialState({ seed: "phase10-portable-save" });
-  const exported = exportGameState(initial);
+  const replayFixture = JSON.stringify({
+    format: "eldoria-combat-replay",
+    version: 1,
+    battleId: "phase10-replay-roundtrip",
+    canonicalOutputHash: "a".repeat(64),
+  });
+  const stateWithReplay = { ...initial, combatReplays: [replayFixture] };
+  const exported = exportGameState(stateWithReplay);
   const imported = importGameState(exported);
+  assert.deepEqual(imported.combatReplays, [replayFixture],
+    "portable save export/import must preserve serialized Combat V2 replay records");
   assert.equal(isGameState(imported), true, "imported state must satisfy the current state contract");
   assert.deepEqual(JSON.parse(JSON.stringify(imported)), JSON.parse(JSON.stringify(initial)),
     "portable save export/import must preserve the complete game state");
@@ -22,7 +31,8 @@ try {
 
   for (const invalid of ["", "{", "{}", JSON.stringify({ format: "other", version: 3, state: initial }),
     JSON.stringify({ format: "eldoria-save", version: 99, state: initial }),
-    JSON.stringify({ format: "eldoria-save", version: 3, state: { ...initial, worldSeed: "" } })]) {
+    JSON.stringify({ format: "eldoria-save", version: 3, state: { ...initial, worldSeed: "" } }),
+    JSON.stringify({ format: "eldoria-save", version: 3, state: { ...initial, combatReplays: [{ malformed: true }] } })]) {
     assert.throws(() => importGameState(invalid), undefined, "invalid or unsupported files must be rejected");
   }
 
