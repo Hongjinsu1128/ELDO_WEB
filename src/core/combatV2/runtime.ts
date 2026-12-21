@@ -66,9 +66,6 @@ export function resolveMarchCombatV2(
   if (!attackerFaction) throw new Error(`Unknown attacking faction: ${march.factionId}`);
   const origin = originTerritoryFor(state, march);
   const commandType: CombatCommandType = march.combatOrder ?? "assault";
-  if (commandType === "reinforce" || commandType === "vassal_strike") {
-    throw new Error("This march order is not supported by the player combat dispatcher.");
-  }
 
   let world = createCombatWorldFromGameState(state);
   const unsupportedUnits = Object.entries(march.units).filter(([unitId, quantity]) =>
