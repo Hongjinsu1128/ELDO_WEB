@@ -38,6 +38,8 @@ export interface MarchState {
   destination: { x: number; y: number };
   units: Partial<Record<UnitType | string, number>>;
   status: "outbound" | "returning";
+  /** Combat order selected at dispatch; legacy marches default to ASSAULT. */
+  combatOrder?: "raid" | "skirmish" | "assault";
   remainingSeconds: number;
   cargo?: Partial<ResourceAmounts>;
   /** Current leg's deterministic movement route, encoded as "x,y" keys. */
@@ -248,6 +250,7 @@ function isMarch(value: unknown): value is MarchState {
     && isRecord(value.units)
     && Object.values(value.units).every(isFiniteNonNegative)
     && (value.status === "outbound" || value.status === "returning")
+    && (value.combatOrder === undefined || ["raid", "skirmish", "assault"].includes(String(value.combatOrder)))
     && isFiniteNonNegative(value.remainingSeconds)
     && (value.cargo === undefined || isRecord(value.cargo)
       && Object.values(value.cargo).every(isFiniteNonNegative))
