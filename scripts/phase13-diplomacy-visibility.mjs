@@ -129,6 +129,10 @@ try {
     ...marketState,
     factions: marketState.factions.map((faction) => faction.id === overlord.id
       ? { ...faction, resources: { ...faction.resources, gold: 0 } } : faction),
+    territories: marketState.territories.map((territory) => territory.id === marketCapital.id ? {
+      ...territory,
+      economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, gold: 0 } },
+    } : territory),
   }, overlord.id, "wood", 1), /Insufficient settlement gold/);
 
   // D3: one Unity campaign work hour maps to 60 game-clock seconds at 1x.
