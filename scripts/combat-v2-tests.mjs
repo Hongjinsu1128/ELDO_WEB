@@ -149,6 +149,14 @@ try {
     "all 18 houses must have independently differentiated six-stat profiles");
   assert.equal(new Set(houseProfiles.map((entry) => JSON.stringify(entry.training))).size, 18,
     "all 18 houses must have independently tuned recruitment costs and durations");
+  assert.equal(new Set(houseProfiles.map((entry) => entry.role)).size, 18,
+    "all 18 houses must have distinct tactical role identities");
+  assert.equal(new Set(houseProfiles.map((entry) => JSON.stringify(entry.matchups))).size, 18,
+    "all 18 houses must have independently differentiated matchup tables");
+  assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_01", "cavalry"), "1.32");
+  assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_03", "archer"), "1.28");
+  assert.equal(specialUnits.getSpecialUnitMatchupModifier("unknown_unit", "cavalry"), "1");
+
   assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_01").stats.atk, "42");
   assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_18").stats.spd, "15");
   assert.equal(specialUnits.getSpecialUnitMovementSpeed("house_special_03"), 16);
@@ -317,6 +325,26 @@ try {
     "Combat V2 must calculate attack power from the house's own stat sheet");
   assert.equal(houseAttack.attackPowerQ, 1_120_000_000n,
     "house-specific attack stat must be applied without replacing the shared resolver");
+  const matchupBaseInput = makeInput({
+    commandType: "raid", attackerUnit: "spearman", attackerCount: 10,
+    defenderUnit: "cavalry", defenderCount: 10,
+  });
+  const matchupSpecialInput = withSnapshotHash({
+    ...matchupBaseInput,
+    attackerStacks: [{
+      ...matchupBaseInput.attackerStacks[0],
+      sourceUnitId: "house_special_01",
+      combatStats: specialUnits.getHouseSpecialUnitDefinition("house_special_01").stats,
+    }],
+  });
+  const matchupBase = resolver.resolveCombat(matchupBaseInput);
+  const matchupSpecial = resolver.resolveCombat(matchupSpecialInput);
+  assert.ok(matchupSpecial.attackPowerQ > matchupBase.attackPowerQ,
+    "house pike-wall role must gain its explicit anti-cavalry matchup bonus in Combat V2");
+  assert.equal(matchupSpecial.attackPowerQ,
+    resolver.resolveCombat(matchupSpecialInput).attackPowerQ,
+    "house matchup resolution must remain deterministic for identical snapshots");
+
   const houseDefenseBase = makeInput({
     commandType: "raid", attackerUnit: "spearman", attackerCount: 10,
     defenderUnit: "spearman", defenderCount: 10,
