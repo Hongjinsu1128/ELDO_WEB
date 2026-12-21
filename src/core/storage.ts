@@ -1,16 +1,13 @@
 import type {
   BuildingType,
-  FactionResources,
   HouseLegacyId,
   ImperialRelicEffect,
   LegacyProgress,
   ClimateZone,
   ResourceAmounts,
   UnitType,
-  WorldTileState,
 } from "./types";
 import { isChronicleList, type ChronicleEvent } from "./chronicle";
-import { generateContinentalWorld, generateWorld } from "./worldGen";
 
 export interface BuildingQueueEntry {
   id: string;
@@ -123,13 +120,14 @@ export interface FactionGameState {
   /** Marks a non-player faction for deterministic autonomous decisions. */
   aiControlled?: boolean;
   nextAiDecisionAt?: number;
-  resources: FactionResources;
-  queues: FactionQueues;
+  /** @deprecated Schema-v3-only fields. Schema v4 snapshots must omit these. */
+  resources?: import("./types").FactionResources;
+  queues?: FactionQueues;
   legacyProgress: LegacyProgress;
   /** Effects are persisted as acquired relic state, not recalculated or discarded. */
   relicEffects: ImperialRelicEffect[];
-  units: Partial<Record<UnitType | string, number>>;
-  /** Resource building levels; omitted in older saves and treated as level zero. */
+  /** @deprecated Schema-v3-only fields. Schema v4 snapshots must omit these. */
+  units?: Partial<Record<UnitType | string, number>>;
   buildings?: Partial<Record<BuildingType, number>>;
 }
 
@@ -146,7 +144,7 @@ export interface VictoryState {
 }
 
 export interface GameState {
-  schemaVersion: 3;
+  schemaVersion: 4;
   worldSeed: string;
   /** Missing on older saves; absence selects the original quadrant generator. */
   worldGenerationVersion?: "continental-v2" | "continental-v3";
@@ -195,8 +193,8 @@ export interface StorageLike {
   removeItem(key: string): void;
 }
 
-export const GAME_STATE_SCHEMA_VERSION = 3;
-export const DEFAULT_SAVE_KEY = "eldoria:save:v1";
+export const GAME_STATE_SCHEMA_VERSION = 4;
+export const DEFAULT_SAVE_KEY = "eldoria:save:v4";
 
 interface SaveEnvelope {
   format: "eldoria-save";
@@ -261,7 +259,10 @@ function isUnitQueue(value: unknown): value is UnitQueueEntry[] {
 }
 
 function isFaction(value: unknown): value is FactionGameState {
-  if (!isRecord(value) || !isRecord(value.queues)) return false;
+  if (!isRecord(value)) return false;
+  // Faction-wide economy, troops, buildings and queues were removed in schema v4.
+  if (value.resources !== undefined || value.queues !== undefined
+    || value.units !== undefined || value.buildings !== undefined) return false;
   return typeof value.id === "string"
     && value.id.length > 0
     && typeof value.name === "string"
@@ -271,9 +272,6 @@ function isFaction(value: unknown): value is FactionGameState {
     && (value.prestige === undefined || isFiniteNonNegative(value.prestige))
     && (value.aiControlled === undefined || typeof value.aiControlled === "boolean")
     && (value.nextAiDecisionAt === undefined || isFiniteNonNegative(value.nextAiDecisionAt))
-    && isResourceAmounts(value.resources)
-    && isBuildingQueue(value.queues.buildings)
-    && isUnitQueue(value.queues.units)
     && isLegacyProgress(value.legacyProgress)
     && Array.isArray(value.relicEffects)
     && value.relicEffects.every((effect) =>
@@ -281,14 +279,7 @@ function isFaction(value: unknown): value is FactionGameState {
       && typeof effect.type === "string"
       && typeof effect.value === "number"
       && Number.isFinite(effect.value),
-    )
-    && isRecord(value.units)
-    && Object.values(value.units).every(isFiniteNonNegative)
-    && (value.buildings === undefined || isRecord(value.buildings)
-      && Object.entries(value.buildings).every(([building, level]) =>
-        ["lumber_mill", "quarry", "iron_mine", "farm", "trading_post", "barracks", "stable", "siege_workshop", "wall", "legacy_hall"].includes(building)
-        && Number.isSafeInteger(level)
-        && (level as number) >= 0));
+    );
 }
 
 function isMarch(value: unknown): value is MarchState {
@@ -347,11 +338,10 @@ function isTerritory(value: unknown): value is TerritoryState {
     || !["capital", "city", "village", "ruin"].includes(String(value.kind))
     || (value.houseLegacyId !== undefined && typeof value.houseLegacyId !== "string")
     || (value.imperialLegacyId !== undefined && typeof value.imperialLegacyId !== "string")
-    || (value.economyState !== undefined && !isSettlementEconomy(value.economyState))) return false;
-  if (value.combatState === undefined) return true;
+    || !isSettlementEconomy(value.economyState)
+    || !isRecord(value.combatState)) return false;
   const combat = value.combatState;
-  return isRecord(combat)
-    && Number.isSafeInteger(combat.loyalty) && (combat.loyalty as number) >= 0 && (combat.loyalty as number) <= 100
+  return Number.isSafeInteger(combat.loyalty) && (combat.loyalty as number) >= 0 && (combat.loyalty as number) <= 100
     && isFiniteNonNegative(combat.loyaltyRecoveryProgressSeconds)
     && isRecord(combat.localGarrison)
     && Object.entries(combat.localGarrison).every(([unit, count]) =>
@@ -604,59 +594,15 @@ function cloneJson<T>(value: T): T {
  * Only existing settlement coordinates receive ownership; no territorial expansion is inferred.
  */
 export function migrateGameState(value: unknown, fromVersion: number): GameState {
-  if (fromVersion === GAME_STATE_SCHEMA_VERSION) {
-    if (!isGameState(value)) throw new Error("Save data is incomplete or contains invalid game state values.");
-    return cloneJson(value);
+  if (fromVersion !== GAME_STATE_SCHEMA_VERSION) {
+    throw new Error(
+      `Save schema v${String(fromVersion)} is incompatible with the settlement-local v4 runtime. Start a new campaign.`,
+    );
   }
-  if (fromVersion === 2) {
-    // v2 -> v3: add an empty chronicle. No history is invented for legacy progress.
-    if (!isRecord(value) || value.schemaVersion !== 2 || !isGameStateBody(value)) {
-      throw new Error("Save data is incomplete or contains invalid game state values.");
-    }
-    const upgraded = { ...value, schemaVersion: GAME_STATE_SCHEMA_VERSION, chronicle: [] };
-    if (!isGameState(upgraded)) throw new Error("Migrated save failed current schema validation.");
-    return cloneJson(upgraded);
+  if (!isGameState(value)) {
+    throw new Error("Save data is incomplete or contains invalid schema-v4 game state values.");
   }
-  if (fromVersion !== 1 || !isRecord(value) || value.schemaVersion !== 1) {
-    throw new Error(`Unsupported save version: ${String(fromVersion)}.`);
-  }
-
-  const worldSeed = value.worldSeed;
-  if (typeof worldSeed !== "string" || !worldSeed.trim() || !Array.isArray(value.territories)) {
-    throw new Error("Legacy save is missing world generation or territory data.");
-  }
-  const isContinental = value.worldGenerationVersion === "continental-v2"
-    || value.worldGenerationVersion === "continental-v3";
-  const generated = isContinental
-    ? generateContinentalWorld(worldSeed, {
-      terrainRevision: value.worldGenerationVersion === "continental-v2" ? "v2" : "v3",
-    })
-    : generateWorld(worldSeed);
-  const ownerByCoordinate = new Map<string, string | null>();
-  for (const territory of value.territories) {
-    if (!isTerritory(territory)
-      || territory.position.x >= generated.width
-      || territory.position.y >= generated.height) {
-      throw new Error("Legacy save contains a territory outside the generated world.");
-    }
-    const key = `${territory.position.x},${territory.position.y}`;
-    if (ownerByCoordinate.has(key)) throw new Error("Legacy save contains overlapping territories.");
-    ownerByCoordinate.set(key, territory.ownerFactionId);
-  }
-  const worldTiles: WorldTileState[] = generated.tiles.map((tile) => ({
-    ...tile,
-    ownerFactionId: ownerByCoordinate.get(`${tile.x},${tile.y}`) ?? null,
-  }));
-  const migrated = {
-    ...value,
-    schemaVersion: GAME_STATE_SCHEMA_VERSION,
-    worldWidth: generated.width,
-    worldHeight: generated.height,
-    worldTiles,
-    chronicle: [],
-  };
-  if (!isGameState(migrated)) throw new Error("Migrated save failed current schema validation.");
-  return cloneJson(migrated);
+  return cloneJson(value);
 }
 
 /** Converts a validated game snapshot into a versioned JSON save document. */
@@ -686,7 +632,7 @@ export function deserializeGameState(serialized: string): GameState {
     throw new Error("Unrecognized ELDORIA save format.");
   }
   if (typeof parsed.version !== "number" || !Number.isSafeInteger(parsed.version)
-    || parsed.version < 1 || parsed.version > GAME_STATE_SCHEMA_VERSION) {
+    || parsed.version !== GAME_STATE_SCHEMA_VERSION) {
     throw new Error(`Unsupported save version: ${String(parsed.version)}.`);
   }
   return migrateGameState(parsed.state, parsed.version);
