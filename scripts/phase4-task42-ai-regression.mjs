@@ -200,8 +200,6 @@ try {
   assert.equal(harshPolicy.vassalRelations[0].discontent, 39, "changing policy must not erase existing discontent");
   const weakOverlordFixture = {
     ...policyFixture,
-    factions: policyFixture.factions.map((f) => f.id === player.id
-      ? { ...f, units: { ...f.units, spearman: 10 } } : f),
     territories: policyFixture.territories.map((territory) =>
       territory.ownerFactionId === player.id && territory.kind === "capital"
         ? { ...territory, combatState: { ...territory.combatState,
