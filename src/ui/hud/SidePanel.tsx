@@ -82,7 +82,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
     : [];
   const marchOriginTerritory = ownedSettlements.find((territory) => territory.id === marchOriginId)
     ?? capitalTerritory ?? ownedSettlements[0];
-  const availableMarchUnits = marchOriginTerritory?.combatState?.localGarrison
+  const availableMarchUnits: Partial<Record<UnitType, number>> = marchOriginTerritory?.combatState?.localGarrison
     ?? (marchOriginTerritory?.kind === "capital" ? player?.units ?? {} : {});
   const trainingBuilding: BuildingType = unitType === "cavalry"
     ? "stable"
