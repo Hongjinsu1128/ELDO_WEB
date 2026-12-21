@@ -325,12 +325,13 @@ try {
   assert.ok(describeChronicleEvent(battleEvent).includes(player.name));
 
   // Gameplay unchanged: chronicle capture does not alter any non-chronicle state field.
+  const stripped = (snapshot) => { const { chronicle, ...others } = snapshot; return others; };
   const noLogTick = tickSimulation({ ...arrived, chronicle: [] }, { dtSeconds: 1 }).state;
   assert.deepEqual(stripped(noLogTick), stripped(battle.state));
   const mixed = createGameStore(initial);
   assert.equal(mixed.dispatch({ type: "AdvanceTick", dtSeconds: 10 }).ok, true);
 
-  console.log("PASS: World Chronicle capture, ordering, persistence, migration, validation, scale");
+  console.log("PASS: World Chronicle capture, ordering, persistence, V4 cutover, validation, scale");
 } finally {
   await server.close();
 }
