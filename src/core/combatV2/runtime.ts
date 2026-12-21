@@ -1,4 +1,4 @@
-import { RESOURCE_TYPES, type ResourceType, type UnitType } from "../types";
+import { RESOURCE_TYPES, type ResourceAmounts, type ResourceType, type UnitType } from "../types";
 import type { GameState, MarchState, TerritoryState } from "../storage";
 import { getReservedTransportStorage } from "../resourceTransport";
 import { setTerritoryOwner } from "../tileTerritory";
@@ -198,23 +198,23 @@ export function resolveMarchCombatV2(
     }
   });
   const lootAmounts = Object.fromEntries(RESOURCES.map((resource) =>
-    [resource, Number(qToDecimal(result.lootQ[resource]))])) as GameState["factions"][number]["resources"];
+    [resource, Number(qToDecimal(result.lootQ[resource]))])) as ResourceAmounts;
   const territoriesAfterLoot = state.territories.map((territory) => {
-    if (territory.id === origin.id && territory.economyState) {
+    if (territory.id === origin.id) {
       const resources = { ...territory.economyState.resources };
       for (const resource of RESOURCES) resources[resource] += lootAmounts[resource];
       return { ...territory, economyState: { ...territory.economyState, resources } };
     }
     if (territory.id === target.id) {
-      const economyState = territory.economyState ? {
+      const economyState = {
         ...territory.economyState,
         resources: Object.fromEntries(RESOURCES.map((resource) => [
-          resource, Math.max(0, territory.economyState!.resources[resource] - lootAmounts[resource]),
-        ])) as GameState["factions"][number]["resources"],
-      } : undefined;
+          resource, Math.max(0, territory.economyState.resources[resource] - lootAmounts[resource]),
+        ])) as ResourceAmounts,
+      };
       return {
         ...territory,
-        ...(economyState ? { economyState } : {}),
+        economyState,
         combatState: nextCombatState,
       };
     }
