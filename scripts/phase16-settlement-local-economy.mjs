@@ -8,6 +8,7 @@ try {
   const { tickEconomy, calculateEconomyRates, exchangeMarketResources } = await load("/src/core/economy.ts");
   const { enqueueBuilding, enqueueUnitTraining, tickQueues } = await load("/src/core/queues.ts");
   const { isGameState } = await load("/src/core/storage.ts");
+  const { dispatchResourceTransport, tickResourceTransports } = await load("/src/core/resourceTransport.ts");
 
   const initial = createInitialState({ seed: "phase16-settlement-local-economy" });
   const player = initial.factions.find((faction) => !faction.aiControlled);
@@ -83,6 +84,55 @@ try {
   assert.equal(exchanged.factions.find((faction) => faction.id === player.id).resources.gold, 90,
     "capital exchange must update the compatibility mirror without creating a second wallet");
 
+  const transportTarget = initial.territories.find((territory) =>
+    territory.kind === "village" && territory.id !== capital.id);
+  assert.ok(transportTarget?.economyState && transportTarget.combatState);
+  const transportFixture = {
+    ...initial,
+    territories: initial.territories.map((territory) => {
+      if (territory.id === capital.id) return {
+        ...territory,
+        economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, wood: 100 } },
+        combatState: { ...territory.combatState, localBuildings: { ...territory.combatState.localBuildings, trading_post: 1 } },
+      };
+      if (territory.id === transportTarget.id) return {
+        ...territory,
+        ownerFactionId: player.id,
+        economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, wood: 750 } },
+        combatState: { ...territory.combatState, localBuildings: { ...territory.combatState.localBuildings, lumber_mill: 1 } },
+      };
+      return territory;
+    }),
+  };
+  const dispatched = dispatchResourceTransport(transportFixture, player.id, capital.id, transportTarget.id,
+    { wood: 40 }, "phase16-convoy");
+  const convoy = dispatched.resourceTransports[0];
+  assert.equal(dispatched.territories.find((territory) => territory.id === capital.id).economyState.resources.wood, 60,
+    "dispatch must debit cargo immediately from the origin stockpile");
+  assert.equal(convoy.status, "outbound");
+  assert.equal(isGameState(dispatched), true, "active convoys must be serializable and valid");
+  const duringTransit = tickEconomy(dispatched, 3600).state;
+  assert.equal(duringTransit.territories.find((territory) => territory.id === transportTarget.id).economyState.resources.wood, 760,
+    "incoming cargo must reserve destination capacity against local production");
+  const arrived = tickResourceTransports(duringTransit, convoy.travelSeconds + 1);
+  assert.equal(arrived.resourceTransports.length, 0, "arrived convoy must be removed exactly once");
+  assert.equal(arrived.territories.find((territory) => territory.id === transportTarget.id).economyState.resources.wood, 800,
+    "arrival must deliver the full reserved cargo without exceeding storage capacity");
+  assert.equal(isGameState(arrived), true);
+
+  const lostDestination = {
+    ...dispatched,
+    territories: dispatched.territories.map((territory) => territory.id === transportTarget.id
+      ? { ...territory, ownerFactionId: null } : territory),
+  };
+  const returnedLeg = tickResourceTransports(lostDestination, convoy.travelSeconds + 1);
+  assert.equal(returnedLeg.resourceTransports[0].status, "returning",
+    "a convoy whose destination changed ownership must return rather than deliver");
+  const returned = tickResourceTransports(returnedLeg, convoy.travelSeconds + 1);
+  assert.equal(returned.resourceTransports.length, 0);
+  assert.equal(returned.territories.find((territory) => territory.id === capital.id).economyState.resources.wood, 100,
+    "failed delivery must return cargo to the origin stockpile");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
@@ -110,7 +160,7 @@ try {
   assert.equal(isGameState(tickQueues(training, 45).state), true);
 
   console.log("Phase 16 settlement-local economy: PASS");
-  console.log("Checks: local stockpiles, local production/upkeep, gold income, storage caps, market exchange, construction and recruitment queues.");
+  console.log("Checks: local stockpiles, local production/upkeep, gold income, storage caps, market exchange, outbound/returning convoys, construction and recruitment queues.");
 } finally {
   await server.close();
 }
