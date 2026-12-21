@@ -58,9 +58,6 @@ try {
   const destination = adjacentLand;
   const armed = {
     ...initial,
-    factions: initial.factions.map((faction) => faction.id === player.id
-      ? { ...faction, units: { ...faction.units, spearman: 1 } }
-      : faction),
     territories: initial.territories.map((territory) => territory.id === playerCapital.id
       ? { ...territory, combatState: { ...territory.combatState,
         localGarrison: { spearman: 1, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } }
