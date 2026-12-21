@@ -9,7 +9,8 @@ import { tickAIFactions, type AIFactionEvent, type AITemperamentRuntimeOptions }
 import { recordHegemonyVictory } from "./victory";
 import { awardCapturePrestige } from "./kingdom";
 import type { GameState } from "./storage";
-import { appendChronicle, territorySnapshotName } from "./chronicle";\nimport { getRelicExcavationDurationSeconds } from "./balance/familyUnits";
+import { appendChronicle, territorySnapshotName } from "./chronicle";
+import { getRelicExcavationDurationSeconds } from "./balance/familyUnits";
 
 /** Advances persistent ruin excavation timers and grants the relic only on completion. */
 function advanceRelicExcavations(
@@ -133,8 +134,6 @@ export function tickSimulation(
           type: "battle_resolved", primaryFactionId: arrival.factionId, territoryId: territory.id, territoryName,
           data: { winner: combat.winner, captured: false, attackerLosses: combat.attackerLosses, defenderLosses: combat.defenderLosses, excavationStarted: won, excavationSeconds },
         },
-        ...(claimed ? [{ type: "territory_captured" as const, primaryFactionId: arrival.factionId,
-          territoryId: territory.id, territoryName, data: { method: "neutral_claim" as const } }] : []),
       ]);
       resolvedBattles.push({ marchId: arrival.marchId, territoryId: territory.id,
         attackerFactionId: arrival.factionId, defenderFactionId: null, winner: combat.winner,
