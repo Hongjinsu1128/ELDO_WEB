@@ -223,6 +223,11 @@ function getSettlementRates(state: GameState, territoryId: string): ResourceRate
   return rates;
 }
 
+/** Returns hourly rates for one settlement without pooling its stockpile. */
+export function calculateSettlementEconomyRates(state: GameState, settlementId: string): ResourceRates {
+  return getSettlementRates(state, settlementId);
+}
+
 /** Hourly net rates aggregated for display; each settlement still owns its own stockpile. */
 export function calculateEconomyRates(state: GameState): FactionEconomyRates {
   const rates: FactionEconomyRates = {};
