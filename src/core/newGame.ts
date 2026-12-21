@@ -66,7 +66,7 @@ export function createInitialState(options: NewGameOptions): GameState {
 
   // Every generated settlement now receives an explicit local Combat V2 state.
   // During the cutover bridge, capital values mirror the legacy faction wallet/units;
-  // non-capitals start empty and never inherit faction-wide data.
+  // non-capitals start with their own local garrisons; no faction-wide data is inherited.
   const territoriesWithCombatState = territories.map((territory): TerritoryState => {
     const isCapital = territory.kind === "capital" && territory.ownerFactionId !== null;
     const faction = isCapital
