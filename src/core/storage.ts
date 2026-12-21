@@ -398,6 +398,35 @@ export function isGameState(value: unknown): value is GameState {
     && isGameStateBody(value);
 }
 
+/** Structured diagnostics for deterministic validation regression tests. */
+export function getGameStateValidationReport(value: unknown): Readonly<Record<string, boolean>> {
+  const record = isRecord(value);
+  return {
+    record,
+    schemaVersion: record && value.schemaVersion === GAME_STATE_SCHEMA_VERSION,
+    chronicle: record && isChronicleList(value.chronicle),
+    resourceTransports: record && (value.resourceTransports === undefined || Array.isArray(value.resourceTransports)
+      && value.resourceTransports.length <= 10000 && value.resourceTransports.every(isResourceTransport)
+      && new Set(value.resourceTransports.map((transport) => transport.id)).size === value.resourceTransports.length),
+    combatReplays: record && (value.combatReplays === undefined || Array.isArray(value.combatReplays)
+      && value.combatReplays.every((entry) => typeof entry === "string")),
+    aiCombatAssessments: record && (value.aiCombatAssessments === undefined || Array.isArray(value.aiCombatAssessments)
+      && value.aiCombatAssessments.length <= 500 && value.aiCombatAssessments.every((assessment) => isRecord(assessment)
+        && typeof assessment.battleId === "string" && assessment.battleId.length > 0
+        && typeof assessment.factionId === "string" && assessment.factionId.length > 0
+        && typeof assessment.targetTerritoryId === "string" && assessment.targetTerritoryId.length > 0
+        && ["raid", "skirmish", "assault", "reinforce", "vassal_strike"].includes(String(assessment.commandType))
+        && isFiniteNonNegative(assessment.resolvedAtSeconds)
+        && typeof assessment.won === "boolean" && typeof assessment.isAttackerSide === "boolean"
+        && [assessment.ownLosses, assessment.friendlyLosses, assessment.opposingLosses].every((count) => Number.isSafeInteger(count) && (count as number) >= 0)
+        && typeof assessment.captureEligible === "boolean" && typeof assessment.resultCode === "string"
+        && typeof assessment.snapshotHash === "string" && /^[0-9a-f]{64}$/.test(assessment.snapshotHash)
+        && typeof assessment.canonicalOutputHash === "string" && /^[0-9a-f]{64}$/.test(assessment.canonicalOutputHash))),
+    body: record && isGameStateBody(value),
+    references: record && hasValidGameStateReferences(value),
+  };
+}
+
 /**
  * Checks cross-entity references and deterministic world invariants that cannot be
  * validated by checking individual object shapes alone.
