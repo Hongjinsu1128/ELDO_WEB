@@ -200,6 +200,11 @@ try {
   // second ruin to neutral ownership before testing the follow-up expedition.
   const aiAfterFirstLegacyWithSecondRuin = {
     ...aiAfterImperialBattle.state,
+    // The post-acquisition AI tick may already dispatch toward the only neutral
+    // target left in the first-expedition fixture. Clear that in-flight order
+    // and restore the test garrison so this assertion exercises a fresh target
+    // choice with both the village and second imperial ruin available.
+    marches: aiAfterImperialBattle.state.marches.filter((march) => march.factionId !== aiFaction.id),
     // This target is a fresh expedition in this scenario. Do not carry over
     // any prior verified defeat penalty that would correctly outrank ruin priority.
     aiCombatAssessments: (aiAfterImperialBattle.state.aiCombatAssessments ?? [])
