@@ -1,6 +1,7 @@
 import { dispatchMarchToTerritory } from "./march";
 import { calculateEconomyRates, calculateSettlementEconomyRates } from "./economy";
 import { enqueueBuilding, enqueueUnitTraining } from "./queues";
+import { dispatchResourceTransport, RESOURCE_TRANSPORT_RULES } from "./resourceTransport";
 import type { BuildingType, ResourceType } from "./types";
 import type { FactionGameState, GameState } from "./storage";
 import { appendChronicle } from "./chronicle";
@@ -36,7 +37,8 @@ export type AIFactionEvent =
   | { kind: "joint_attack_unavailable"; overlordFactionId: string; vassalFactionId: string; targetTerritoryId: string }
   | { kind: "vassal_strike_refused"; overlordFactionId: string; vassalFactionId: string; targetTerritoryId: string }
   | { kind: "vassal_independence"; overlordFactionId: string; vassalFactionId: string; discontent: number }
-  | { kind: "vassal_rebellion"; overlordFactionId: string; vassalFactionId: string; discontent: number; targetTerritoryId: string; marchId?: string };
+  | { kind: "vassal_rebellion"; overlordFactionId: string; vassalFactionId: string; discontent: number; targetTerritoryId: string; marchId?: string }
+  | { kind: "ai_resource_transport_dispatched"; factionId: string; originSettlementId: string; destinationSettlementId: string; resource: ResourceType; amount: number; transportId: string };
 
 export const AI_FACTION_RULES = {
   decisionIntervalSeconds: 300,
@@ -571,7 +573,87 @@ function dispatchAutonomousExpansion(
   }
   if (Object.values(units).reduce((sum, count) => sum + count, 0) < 5) return state;
   try {
-    return dispatchMarchToTerritory(state, {
+    return dispatchMar
+/**
+ * AI logistics is deliberately conservative: one active convoy per faction,
+ * only completed origin markets can ship, and stockpiles retain a 25% reserve.
+ * Candidate ranking and IDs are stable so identical states produce identical orders.
+ */
+export function dispatchAILogistics(
+  state: GameState,
+  factionId: string,
+  now: number,
+): { state: GameState; event?: AIFactionEvent } {
+  const faction = factionById(state, factionId);
+  if (!faction.aiControlled || (state.resourceTransports ?? []).some((item) => item.factionId === factionId)) {
+    return { state };
+  }
+  const settlements = state.territories
+    .filter((territory) => territory.ownerFactionId === factionId && territory.economyState && territory.combatState)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const resources: ResourceType[] = ["food", "wood", "stone", "iron", "gold"];
+  const candidates: Array<{
+    originId: string; destinationId: string; resource: ResourceType;
+    amount: number; deficitRatio: number;
+  }> = [];
+  for (const origin of settlements) {
+    const marketLevel = origin.combatState!.localBuildings.trading_post ?? 0;
+    if (marketLevel < 1) continue;
+    const capacity = marketLevel * RESOURCE_TRANSPORT_RULES.cargoCapacityPerMarketLevel;
+    for (const destination of settlements) {
+      if (destination.id === origin.id) continue;
+      for (const resource of resources) {
+        const source = origin.economyState!.resources[resource];
+        const reserve = Math.floor(origin.economyState!.storageCapacity[resource] * 0.25);
+        const surplus = Math.max(0, source - reserve);
+        const target = destination.economyState!.resources[resource];
+        const targetThreshold = Math.floor(destination.economyState!.storageCapacity[resource] * 0.5);
+        const deficit = Math.max(0, targetThreshold - target);
+        const amount = Math.min(capacity, surplus, deficit);
+        if (amount <= 0) continue;
+        candidates.push({
+          originId: origin.id,
+          destinationId: destination.id,
+          resource,
+          amount,
+          deficitRatio: deficit / Math.max(1, destination.economyState!.storageCapacity[resource]),
+        });
+      }
+    }
+  }
+  candidates.sort((a, b) =>
+    b.deficitRatio - a.deficitRatio
+    || b.amount - a.amount
+    || a.destinationId.localeCompare(b.destinationId)
+    || a.originId.localeCompare(b.originId)
+    || a.resource.localeCompare(b.resource));
+  const chosen = candidates[0];
+  if (!chosen) return { state };
+  const transportId = `ai-logistics-${factionId}-${chosen.originId}-${chosen.destinationId}-${chosen.resource}-${Math.floor(now)}`;
+  try {
+    const next = dispatchResourceTransport(
+      state, factionId, chosen.originId, chosen.destinationId,
+      { [chosen.resource]: chosen.amount }, transportId,
+    );
+    return {
+      state: next,
+      event: {
+        kind: "ai_resource_transport_dispatched",
+        factionId,
+        originSettlementId: chosen.originId,
+        destinationSettlementId: chosen.destinationId,
+        resource: chosen.resource,
+        amount: chosen.amount,
+        transportId,
+      },
+    };
+  } catch {
+    // Stale reservations or ownership changes cause a safe no-op; the next decision retries.
+    return { state };
+  }
+}
+
+chToTerritory(state, {
       id: `ai-expansion-${factionId}-${target.id}-${Math.floor(now)}`,
       factionId,
       targetTerritoryId: target.id,
@@ -676,6 +758,9 @@ export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTi
         : item),
     };
     next = dispatchAutonomousExpansion(next, faction.id, now);
+    const logistics = dispatchAILogistics(next, faction.id, now);
+    next = logistics.state;
+    if (logistics.event) events.push(logistics.event);
     events.push(...result.events);
   }
 
