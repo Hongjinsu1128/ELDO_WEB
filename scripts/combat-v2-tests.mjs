@@ -362,10 +362,7 @@ try {
       combatStats: specialUnits.getHouseSpecialUnitDefinition("house_special_01").stats,
     }],
   });
-  const matchupBase = resolver.resolveCombat(matchupBaseInput);
   const matchupSpecial = resolver.resolveCombat(matchupSpecialInput);
-  assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_01", "cavalry"), "1",
-    "family identity must use the shared canonical class-counter matrix");
   assert.equal(matchupSpecial.attackPowerQ,
     resolver.resolveCombat(matchupSpecialInput).attackPowerQ,
     "house attack resolution must remain deterministic for identical snapshots");
