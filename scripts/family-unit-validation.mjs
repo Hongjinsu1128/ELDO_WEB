@@ -195,12 +195,20 @@ try {
     entry.id !== generatedRuin.id
     && entry.imperialLegacy.id !== generatedRuin.imperialLegacy.id);
   assert.ok(secondGeneratedRuin, "the deterministic world must contain a second distinct imperial ruin");
-  const secondRuinTerritory = aiAfterImperialBattle.state.territories.find((territory) =>
+  // The first-expedition fixture temporarily assigns every other neutral
+  // target to the AI so the initial destination is deterministic. Restore the
+  // second ruin to neutral ownership before testing the follow-up expedition.
+  const aiAfterFirstLegacyWithSecondRuin = {
+    ...aiAfterImperialBattle.state,
+    territories: aiAfterImperialBattle.state.territories.map((territory) =>
+      territory.id !== secondGeneratedRuin.id ? territory : { ...territory, ownerFactionId: null }),
+  };
+  const secondRuinTerritory = aiAfterFirstLegacyWithSecondRuin.territories.find((territory) =>
     territory.id === secondGeneratedRuin.id);
   assert.ok(secondRuinTerritory?.kind === "ruin" && secondRuinTerritory.ownerFactionId === null,
-    "the second imperial ruin must remain available after the first legacy is claimed");
+    "the second imperial ruin must be available after the first legacy is claimed");
   const aiSecondRuinReady = {
-    ...aiAfterImperialBattle.state,
+    ...aiAfterFirstLegacyWithSecondRuin,
     factions: aiAfterImperialBattle.state.factions.map((faction) => faction.id !== aiFaction.id
       ? faction : { ...faction, nextAiDecisionAt: 0 }),
     territories: aiAfterImperialBattle.state.territories.map((territory) =>
