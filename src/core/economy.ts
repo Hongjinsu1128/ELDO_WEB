@@ -24,16 +24,17 @@ export const RESOURCE_PRODUCTION_PER_LEVEL: Readonly<Partial<Record<BuildingType
   farm: 12,
 };
 
+/** C1 v0.4 food upkeep values; troop upkeep consumes food, not a second gold tax. */
 export const UNIT_UPKEEP_PER_HOUR: Readonly<Record<UnitType, { food: number; gold: number }>> = {
-  spearman: { food: 0.4, gold: 0.05 },
-  archer: { food: 0.35, gold: 0.06 },
-  cavalry: { food: 0.8, gold: 0.2 },
-  ram: { food: 0.6, gold: 0.15 },
-  catapult: { food: 0.8, gold: 0.2 },
+  spearman: { food: 1, gold: 0 },
+  archer: { food: 1, gold: 0 },
+  cavalry: { food: 2, gold: 0 },
+  ram: { food: 2, gold: 0 },
+  catapult: { food: 3, gold: 0 },
 };
 
-/** Fallback upkeep for future house/imperial special units. */
-export const SPECIAL_UNIT_UPKEEP_PER_HOUR = { food: 0.5, gold: 0.1 } as const;
+/** Special legacy units consume food only; they do not create a separate gold upkeep rule. */
+export const SPECIAL_UNIT_UPKEEP_PER_HOUR = { food: 1, gold: 0 } as const;
 
 const RESOURCE_TYPES: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
 
