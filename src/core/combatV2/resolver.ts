@@ -471,8 +471,6 @@ export function resolveCombat(
     : rawAttackerCasualties;
   const defenderCasualties = allocateLosses(defenders, defenderLossRateQ);
   const casualties = [...attackerCasualties, ...defenderCasualties];
-  const survivingRam = attackerCasualties.filter((stack) => stack.unitId === "ram")
-    .reduce((total, stack) => total + stack.survivors, 0);
   const survivingCatapult = attackerCasualties.filter((stack) => stack.unitId === "catapult")
     .reduce((total, stack) => total + stack.survivors, 0);
   const buildingTarget = chooseBuilding(input.territory, input.command.targetBuildingId);
