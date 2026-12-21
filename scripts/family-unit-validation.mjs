@@ -257,6 +257,69 @@ try {
   assert.ok(aiSecondClaimedFaction.legacyProgress.imperialLegacyIds.includes(generatedRuin.imperialLegacy.id),
     "the AI must retain its first imperial legacy after claiming the second");
 
+  // Once both legacies are owned, both canonical units must coexist in one
+  // settlement garrison, survive the V2 world adapter, and enter one real
+  // Combat V2 battle together without tactical matchup multipliers.
+  const firstImperialUnitId = generatedRuin.imperialLegacy.specialUnitId;
+  const secondImperialUnitId = secondGeneratedRuin.imperialLegacy.specialUnitId;
+  assert.notEqual(firstImperialUnitId, secondImperialUnitId,
+    "the two acquired imperial legacies must unlock distinct canonical units");
+  const combinedTarget = aiSecondRuinClaim.state.territories.find((territory) =>
+    territory.kind === "village" && territory.ownerFactionId === null);
+  assert.ok(combinedTarget, "the combined imperial expedition requires a remaining neutral village");
+  const combinedGarrisonState = {
+    ...aiSecondRuinClaim.state,
+    marches: aiSecondRuinClaim.state.marches.filter((march) => march.factionId !== aiFaction.id),
+    territories: aiSecondRuinClaim.state.territories.map((territory) =>
+      territory.id !== aiCapital.id ? territory : {
+        ...territory,
+        combatState: { ...territory.combatState,
+          localGarrison: { spearman: 200, [firstImperialUnitId]: 20, [secondImperialUnitId]: 20 },
+          localBuildings: { ...territory.combatState.localBuildings, legacy_hall: 1 },
+        },
+      }),
+  };
+  const { createCombatWorldFromGameState } = await server.ssrLoadModule("/src/core/combatV2/worldAdapter.ts");
+  const { dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
+  const { deserializeCombatReplayRecord } = await server.ssrLoadModule("/src/core/storage.ts");
+  const adaptedCombinedWorld = createCombatWorldFromGameState(combinedGarrisonState);
+  const adaptedImperialStacks = Object.values(adaptedCombinedWorld.unitStacks).filter((stack) =>
+    stack.sourceUnitId === firstImperialUnitId || stack.sourceUnitId === secondImperialUnitId);
+  assert.deepEqual(adaptedImperialStacks.map((stack) => stack.sourceUnitId).sort(),
+    [firstImperialUnitId, secondImperialUnitId].sort(),
+  "Combat V2 world adaptation must preserve both acquired imperial unit identities");
+  assert.ok(adaptedImperialStacks.every((stack) => stack.combatStats),
+    "both imperial stacks must carry their own authored base combat stats into Combat V2");
+  const combinedMarchState = dispatchMarchToTerritory(combinedGarrisonState, {
+    id: "ai-both-imperial-units-combined-march",
+    factionId: aiFaction.id,
+    targetTerritoryId: combinedTarget.id,
+    originTerritoryId: aiCapital.id,
+    units: { spearman: 50, [firstImperialUnitId]: 10, [secondImperialUnitId]: 10 },
+    combatOrder: "assault",
+  });
+  const combinedMarch = combinedMarchState.marches.find((march) =>
+    march.id === "ai-both-imperial-units-combined-march");
+  assert.equal(combinedMarch.units[firstImperialUnitId], 10);
+  assert.equal(combinedMarch.units[secondImperialUnitId], 10);
+  assert.equal(combinedMarchState.territories.find((territory) => territory.id === aiCapital.id)
+    .combatState.localGarrison[firstImperialUnitId], 10,
+  "dispatch must deduct the first imperial unit from the same settlement garrison");
+  assert.equal(combinedMarchState.territories.find((territory) => territory.id === aiCapital.id)
+    .combatState.localGarrison[secondImperialUnitId], 10,
+  "dispatch must deduct the second imperial unit from the same settlement garrison");
+  const combinedBattle = tickSimulation(combinedMarchState, {
+    dtSeconds: combinedMarch.remainingSeconds, imperialLegacies: imperialDefinitions,
+  });
+  const combinedReplay = deserializeCombatReplayRecord(combinedBattle.state.combatReplays.at(-1));
+  const replayedImperialUnits = combinedReplay.input.attackerStacks
+    .filter((stack) => stack.sourceUnitId === firstImperialUnitId || stack.sourceUnitId === secondImperialUnitId);
+  assert.deepEqual(replayedImperialUnits.map((stack) => stack.sourceUnitId).sort(),
+    [firstImperialUnitId, secondImperialUnitId].sort(),
+  "the saved Combat V2 replay must include both imperial units in the same attacking force");
+  assert.ok(replayedImperialUnits.every((stack) => stack.combatStats),
+    "Combat V2 replay must preserve each imperial unit's base stats without adding matchup bonuses");
+
   const player = initialState.factions.find((faction) => !faction.aiControlled);
   assert.ok(player);
   const baseExcavationState = {
