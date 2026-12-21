@@ -61,6 +61,20 @@ export interface TerritoryCombatRuntimeState {
   combatTerrain: "plains" | "highland" | "forest" | "snow";
 }
 
+export interface SettlementEconomyState {
+  /** Settlement-owned stockpile; no faction-wide pooling is implied. */
+  resources: ResourceAmounts;
+  /** Per-resource caps. Production and transfers may not exceed these values. */
+  storageCapacity: ResourceAmounts;
+  /** Population drives the settlement's gold income. */
+  population: number;
+  /** Lord-castle level is settlement-local and drives gold income/build speed. */
+  lordCastleLevel: number;
+  /** One active construction slot per settlement; recruitment is independent. */
+  buildingQueue: BuildingQueueEntry[];
+  unitQueue: UnitQueueEntry[];
+}
+
 export interface TerritoryState {
   id: string;
   ownerFactionId: string | null;
@@ -68,8 +82,10 @@ export interface TerritoryState {
   kind: "capital" | "city" | "village" | "ruin";
   houseLegacyId?: HouseLegacyId;
   imperialLegacyId?: string;
-  /** Persisted local combat/economy data introduced for the Combat V2 runtime cutover. */
+  /** Persisted local combat state used by the Combat V2 runtime. */
   combatState?: TerritoryCombatRuntimeState;
+  /** Authoritative settlement stockpile, population and independent queues. */
+  economyState?: SettlementEconomyState;
 }
 
 export interface VassalRelationState {
@@ -279,6 +295,19 @@ function isMarch(value: unknown): value is MarchState {
       && value.pathTileKeys.every((key) => typeof key === "string" && key.length > 0));
 }
 
+function isSettlementEconomy(value: unknown): value is SettlementEconomyState {
+  if (!isRecord(value)
+    || !isResourceAmounts(value.resources)
+    || !isResourceAmounts(value.storageCapacity)
+    || !Number.isSafeInteger(value.population) || (value.population as number) < 0
+    || !Number.isSafeInteger(value.lordCastleLevel) || (value.lordCastleLevel as number) < 0
+    || !isBuildingQueue(value.buildingQueue)
+    || !isUnitQueue(value.unitQueue)
+    || value.buildingQueue.length > 1) return false;
+  return (Object.keys(value.resources) as Array<keyof ResourceAmounts>).every((key) =>
+    value.resources[key] <= value.storageCapacity[key]);
+}
+
 function isTerritory(value: unknown): value is TerritoryState {
   if (!isRecord(value)
     || typeof value.id !== "string"
@@ -286,7 +315,8 @@ function isTerritory(value: unknown): value is TerritoryState {
     || !isCoordinate(value.position)
     || !["capital", "city", "village", "ruin"].includes(String(value.kind))
     || (value.houseLegacyId !== undefined && typeof value.houseLegacyId !== "string")
-    || (value.imperialLegacyId !== undefined && typeof value.imperialLegacyId !== "string")) return false;
+    || (value.imperialLegacyId !== undefined && typeof value.imperialLegacyId !== "string")
+    || (value.economyState !== undefined && !isSettlementEconomy(value.economyState))) return false;
   if (value.combatState === undefined) return true;
   const combat = value.combatState;
   return isRecord(combat)
