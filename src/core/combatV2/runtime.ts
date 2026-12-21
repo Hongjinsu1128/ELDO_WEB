@@ -8,7 +8,6 @@ import { hashCombatInputSnapshot } from "./canonical";
 import { resolveCombat } from "./resolver";
 import { applyCombatResult, lockCombatTerritory, reserveCombatStacks } from "./settlement";
 import { createCombatWorldFromGameState } from "./worldAdapter";
-import { NEUTRAL_VILLAGE_GARRISON } from "../legacy";
 import type { CombatCommandType, CombatInputSnapshot, UnitStack } from "./types";
 
 const RESOURCES: readonly ResourceType[] = RESOURCE_TYPES;
@@ -94,37 +93,7 @@ export function resolveMarchCombatV2(
   }
   if (attackerStackIds.length === 0) throw new Error("Arriving march contains no canonical combat units.");
   const defenderFactionId = target.ownerFactionId;
-  if (defenderFactionId === null && target.kind === "village") {
-    const neutralId = `neutral:${target.id}`;
-    const neutralStacks: UnitStack[] = Object.entries(NEUTRAL_VILLAGE_GARRISON).map(([unitId, quantity]) => ({
-      stackId: `garrison:${target.id}:${unitId}`,
-      ownerFactionId: neutralId,
-      unitId: unitId as UnitStack["unitId"],
-      quantity,
-      sourceTerritoryId: target.id,
-      currentLocation: { ...target.position },
-      state: "garrison",
-    }));
-    for (const stack of neutralStacks) unitStacks[stack.stackId] = stack;
-    const factions = { ...world.factions, [neutralId]: {
-      factionId: neutralId,
-      resourcesQ: Object.fromEntries(RESOURCES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>,
-      reservedResourcesQ: Object.fromEntries(RESOURCES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>,
-    } };
-    const previous = world.territories[target.id];
-    world = {
-      ...world,
-      factions,
-      unitStacks,
-      territories: { ...world.territories, [target.id]: {
-        ...previous,
-        loyalty: 0,
-        localGarrison: neutralStacks,
-      } },
-    };
-  } else {
-    world = { ...world, unitStacks };
-  }
+  world = { ...world, unitStacks };
 
   world = lockCombatTerritory(world, target.id, march.id).state;
   world = reserveCombatStacks(world, march.id, attackerStackIds);
