@@ -17,8 +17,8 @@ export type Command =
   | { readonly type: "RequestJointAttack"; readonly overlordFactionId: string; readonly targetTerritoryId: string }
   | { readonly type: "SetVassalTributePolicy"; readonly overlordFactionId: string; readonly vassalFactionId: string; readonly policy: "generous" | "standard" | "harsh" }
   | { readonly type: "ExchangeMarketResources"; readonly factionId: string; readonly resource: MarketResource; readonly lots: number }
-  | { readonly type: "EnqueueBuilding"; readonly factionId: string; readonly buildingType: BuildingType; readonly queueId: string }
-  | { readonly type: "EnqueueUnitTraining"; readonly factionId: string; readonly unitType: UnitType; readonly quantity: number; readonly queueId: string }
+  | { readonly type: "EnqueueBuilding"; readonly factionId: string; readonly buildingType: BuildingType; readonly queueId: string; readonly settlementId?: string }
+  | { readonly type: "EnqueueUnitTraining"; readonly factionId: string; readonly unitType: UnitType; readonly quantity: number; readonly queueId: string; readonly settlementId?: string }
   | { readonly type: "DispatchMarch"; readonly factionId: string; readonly targetTerritoryId: string; readonly units: Partial<Record<UnitType, number>>; readonly marchId: string };
 
 export interface BattleResolvedEvent {
