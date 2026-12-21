@@ -5,7 +5,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: "
 try {
   const temperament = await server.ssrLoadModule("/src/core/aiTemperament.ts");
   const { createInitialState } = await server.ssrLoadModule("/src/core/newGame.ts");
-  const { tickAIFactions } = await server.ssrLoadModule("/src/core/aiFactions.ts");
+  const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
   const { isGameState } = await server.ssrLoadModule("/src/core/storage.ts");
   const {
     AI_TEMPERAMENT_ENABLED, getAiTemperament, getAiTemperaments,
@@ -78,10 +78,25 @@ try {
         } : territory),
       };
       const options = { enabled: true, overrides: { [faction.id]: combinations[index] } };
-      const first = tickAIFactions(armed, 300, options);
-      const replay = tickAIFactions(armed, 300, options);
-      assert.deepEqual(first, replay, `AI decision must replay deterministically for combo ${index}, seed ${seed}`);
-      assert.equal(isGameState(first.state), true, `invalid GameState for combo ${index}, seed ${seed}`);
+      const runScenario = () => {
+        let current = armed;
+        for (let tick = 0; tick < 20; tick++) {
+          current = tickSimulation(current, { dtSeconds: 300, aiTemperament: options }).state;
+          assert.equal(isGameState(current), true, `invalid GameState for combo ${index}, seed ${seed}, tick ${tick}`);
+          assert.equal(new Set(current.marches.map((march) => march.id)).size, current.marches.length,
+            `duplicate march ID for combo ${index}, seed ${seed}, tick ${tick}`);
+          for (const territory of current.territories) {
+            for (const amount of Object.values(territory.economyState?.resources ?? {})) {
+              assert.ok(Number.isFinite(amount) && amount >= 0,
+                `invalid economy amount for combo ${index}, seed ${seed}, tick ${tick}`);
+            }
+          }
+        }
+        return current;
+      };
+      const first = runScenario();
+      const replay = runScenario();
+      assert.deepEqual(first, replay, `20-tick AI simulation must replay deterministically for combo ${index}, seed ${seed}`);
     }
   }
 
