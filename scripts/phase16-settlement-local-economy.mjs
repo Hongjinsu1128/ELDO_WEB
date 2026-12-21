@@ -88,8 +88,8 @@ try {
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
   assert.equal(queuedCapital.economyState.resources.wood, 470,
     "construction costs must be debited from the selected settlement stockpile");
-  assert.equal(construction.factions.find((faction) => faction.id === player.id).resources.wood, 500,
-    "settlement construction must not debit a duplicate faction-wide wallet");
+  assert.equal(construction.factions.find((faction) => faction.id === player.id).resources.wood, 470,
+    "the capital faction wallet must mirror its local stockpile without creating a second debit");
   const completedConstruction = tickQueues(construction, 60).state;
   const completedCapital = completedConstruction.territories.find((territory) => territory.id === capital.id);
   assert.equal(completedCapital.economyState.buildingQueue.length, 0);
