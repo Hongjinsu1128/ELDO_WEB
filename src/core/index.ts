@@ -22,7 +22,7 @@ export {
 } from "./kingdom";
 
 export {
-  AI_FACTION_RULES, RANK_GOVERNANCE_RULES, VASSAL_POLICY_RULES, calculateVassalAcceptanceScore, getVassalPolicy, getVassalState,
+  AI_FACTION_RULES, RANK_GOVERNANCE_RULES, VASSAL_POLICY_RULES, calculateVassalAcceptanceScore, dispatchAILogistics, getVassalPolicy, getVassalState,
 } from "./aiFactions";
 export type { AIFactionEvent, TributePolicy, VassalState } from "./aiFactions";
 
