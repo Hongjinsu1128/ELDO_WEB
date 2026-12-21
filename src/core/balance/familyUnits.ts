@@ -99,7 +99,7 @@ export function getFamilySpecialUnit(unitId:string):FamilySpecialUnitDefinition|
 
 /** Maps each generated imperial ruin to one of the two canonical imperial legacy units. */
 export function getImperialSpecialUnitForLegacyId(legacyId:string):FamilySpecialUnitDefinition|undefined {
- const match=/^imperial_legacy_(\\d+)$/.exec(legacyId);
+ const match=/^imperial_legacy_(\d+)$/.exec(legacyId);
  if(!match)return undefined;
  const index=Number(match[1]);
  if(!Number.isSafeInteger(index)||index<1)return undefined;
