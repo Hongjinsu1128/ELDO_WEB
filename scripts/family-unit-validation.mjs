@@ -22,7 +22,61 @@ try {
   const { serializeGameState, deserializeGameState, isGameState } =
     await server.ssrLoadModule("/src/core/storage.ts");
   const { generateContinentalWorld } = await server.ssrLoadModule("/src/core/worldGen.ts");
+  const { tickAIFactions } = await server.ssrLoadModule("/src/core/aiFactions.ts");
   const initialState = createInitialState({ seed });
+  const aiFaction = initialState.factions.find((faction) => faction.aiControlled);
+  assert.ok(aiFaction, "the deterministic world must contain an AI faction");
+  const aiCapital = initialState.territories.find((territory) =>
+    territory.ownerFactionId === aiFaction.id && territory.kind === "capital");
+  assert.ok(aiCapital, "the AI faction must have a capital settlement");
+  const aiWithImperialLegacy = {
+    ...initialState,
+    factions: initialState.factions.map((faction) => faction.id !== aiFaction.id ? faction : {
+      ...faction,
+      nextAiDecisionAt: 0,
+      legacyProgress: { ...faction.legacyProgress, imperialLegacyIds: ["imperial_legacy_02"] },
+    }),
+    territories: initialState.territories.map((territory) => territory.id !== aiCapital.id ? territory : {
+      ...territory,
+      economyState: { ...territory.economyState,
+        resources: { wood: 1000, stone: 1000, iron: 1000, food: 1000, gold: 1000 },
+        buildingQueue: [{ id: "ai-building-hold", buildingType: "wall", targetLevel: 1, remainingSeconds: 3600 }],
+        unitQueue: [],
+      },
+      combatState: { ...territory.combatState,
+        localBuildings: { ...territory.combatState.localBuildings, legacy_hall: 1 },
+        localGarrison: {},
+      },
+    }),
+  };
+  const aiTraining = tickAIFactions(aiWithImperialLegacy, 0);
+  assert.ok(aiTraining.events.some((event) => event.kind === "ai_training_queued"
+    && event.unitType === "imperial_ancient_repeating_ballista"),
+  "AI must train the canonical imperial unit after acquiring imperial legacy 02");
+  assert.ok(aiTraining.state.territories.find((territory) => territory.id === aiCapital.id)
+    .economyState.unitQueue.some((entry) => entry.unitType === "imperial_ancient_repeating_ballista"),
+  "AI imperial recruitment must use the same validated settlement training queue as player recruitment");
+
+  const aiWithImperialGarrison = {
+    ...aiWithImperialLegacy,
+    factions: aiWithImperialLegacy.factions.map((faction) => faction.id !== aiFaction.id ? faction : {
+      ...faction, nextAiDecisionAt: 0,
+    }),
+    territories: aiWithImperialLegacy.territories.map((territory) => territory.id !== aiCapital.id ? territory : {
+      ...territory,
+      economyState: { ...territory.economyState,
+        buildingQueue: [{ id: "ai-march-hold", buildingType: "wall", targetLevel: 1, remainingSeconds: 3600 }],
+        unitQueue: [{ id: "ai-training-hold", unitType: "spearman", quantity: 1, remainingSeconds: 3600 }],
+      },
+      combatState: { ...territory.combatState,
+        localGarrison: { imperial_ancient_repeating_ballista: 10 },
+      },
+    }),
+  };
+  const aiMarch = tickAIFactions(aiWithImperialGarrison, 0);
+  assert.equal(aiMarch.state.marches[0]?.units.imperial_ancient_repeating_ballista, 5,
+    "AI expansion must dispatch unlocked imperial units through the shared validated march path");
+
   const generatedWorld = generateContinentalWorld(seed, { terrainRevision: "v3" });
   const generatedRuin = generatedWorld.ruins[0];
   assert.ok(generatedRuin, "the deterministic S8 fixture must contain an ancient ruin");
