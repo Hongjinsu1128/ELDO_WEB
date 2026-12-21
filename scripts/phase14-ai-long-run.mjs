@@ -18,6 +18,7 @@ try {
       const result = tickSimulation(state, { dtSeconds: 300, speed: 1 });
       state = result.state;
       aiEventCount += result.aiEvents.length;
+      if (!isGameState(state)) console.error("Invalid AI tick", JSON.stringify({ tick, elapsedSeconds: state.elapsedSeconds, factions: state.factions.map((f) => ({ id: f.id, rank: f.rank, nextAiDecisionAt: f.nextAiDecisionAt })), territories: state.territories.filter((t) => t.ownerFactionId && Object.keys(t.combatState.localGarrison).length).map((t) => ({ id: t.id, owner: t.ownerFactionId, garrison: t.combatState.localGarrison, unitQueue: t.economyState.unitQueue, buildingQueue: t.economyState.buildingQueue })), marches: state.marches }));
       assert.equal(isGameState(state), true, "GameState must remain valid after every AI simulation tick");
       for (const territory of state.territories) {
         for (const [resource, amount] of Object.entries(territory.economyState.resources)) {
