@@ -11,6 +11,7 @@ try {
   const { UNIT_QUEUE_RULES } = await server.ssrLoadModule("/src/core/queues.ts");
   const { UNIT_MOVEMENT_SPEED } = await server.ssrLoadModule("/src/core/march.ts");
   const { UNIT_DEFINITIONS } = await server.ssrLoadModule("/src/core/constants.ts");
+  const { getSpecialUnitMatchupModifier } = await server.ssrLoadModule("/src/core/specialUnits.ts");
 
   // Every base-unit consumer must adapt one canonical archetype. This prevents
   // recruitment, travel, family baselines and combat from silently drifting.
@@ -76,6 +77,16 @@ try {
     stats: FAMILY_UNIT_BASE_STATS[classId], costMultiplier: 1, region: classId === "spearman" ? "north" : "east",
     specialRule: null,
   });
+  const canonicalCombatTargets = [...classIds, "imperial_guard"];
+  for (const unit of ALL_FAMILY_SPECIAL_UNITS) {
+    for (const target of canonicalCombatTargets) {
+      assert.equal(getSpecialUnitMatchupModifier(unit.unitId, target), "1",
+        `special unit ${unit.unitId} must use the shared base-class matchup against ${target}`);
+    }
+    assert.notEqual(unit.specialRule?.code, "S2",
+      `special unit ${unit.unitId} must not bypass the shared matchup matrix`);
+  }
+
   const report = [];
   for (const unit of ALL_FAMILY_SPECIAL_UNITS) {
     const base = baseline(unit.baseClass);
