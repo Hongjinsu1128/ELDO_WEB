@@ -2,12 +2,9 @@ import type { BuildingType, ResourceAmounts } from "./types";
 import type { BuildingQueueEntry, FactionGameState, GameState, TerritoryState, UnitQueueEntry } from "./storage";
 
 /**
- * Read-only bridge from the legacy faction-wide schema-v3 model to settlement UI.
- *
- * This is deliberately a projection, not persisted settlement state. Existing
- * faction buildings/queues/resources are attributed to the capital for display
- * only. Non-capital settlements are shown as having no local facilities until
- * the approved schema-v4/G4 migration introduces authoritative local state.
+ * Stable settlement UI projection. New games read persisted local stockpiles,
+ * buildings and queues directly; faction-wide fields remain a temporary
+ * capital compatibility mirror while older consumers are migrated.
  */
 export interface SettlementProjection {
   readonly territoryId: string;
