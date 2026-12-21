@@ -408,13 +408,13 @@ function queueAutonomousDecision(
   const capital = next.territories.find((territory) =>
     territory.ownerFactionId === factionId && territory.kind === "capital");
   if (!capital) return { state: next, events: [] };
-  if (faction.queues.buildings.length === 0) {
-    // Basic unit training requires a barracks; without it an AI faction could never raise troops,
-    // expand or fight. Build it first, then cycle the lowest-level resource building.
-    const buildingType: BuildingType = (faction.buildings?.barracks ?? 0) < 1
+  if ((capital.economyState?.buildingQueue.length ?? faction.queues.buildings.length) === 0) {
+    // AI decisions inspect the same settlement-local levels and queue as player commands.
+    const localBuildings = capital.combatState?.localBuildings ?? faction.buildings ?? {};
+    const buildingType: BuildingType = (localBuildings.barracks ?? 0) < 1
       ? "barracks"
       : [...RESOURCE_BUILDINGS].sort((a, b) =>
-        (faction.buildings?.[a] ?? 0) - (faction.buildings?.[b] ?? 0))[0];
+        (localBuildings[a] ?? 0) - (localBuildings[b] ?? 0))[0];
     try {
       next = enqueueBuilding(next, factionId, buildingType, `ai-building-${factionId}-${Math.floor(now)}`, capital.id);
       return { state: next, events: [{ kind: "ai_building_queued", factionId, buildingType }] };
@@ -423,7 +423,9 @@ function queueAutonomousDecision(
     }
   }
   const refreshed = factionById(next, factionId);
-  if (refreshed.queues.units.length === 0) {
+  const refreshedCapital = next.territories.find((territory) =>
+    territory.ownerFactionId === factionId && territory.kind === "capital");
+  if ((refreshedCapital?.economyState?.unitQueue.length ?? refreshed.queues.units.length) === 0) {
     try {
       next = enqueueUnitTraining(
         next, factionId, "spearman", AI_FACTION_RULES.trainingBatchSize,
