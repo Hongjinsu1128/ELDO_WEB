@@ -26,6 +26,11 @@ try {
     factions: initial.factions.map((faction) => faction.id === attacker.id
       ? { ...faction, units: { ...faction.units, spearman: 0 } }
       : faction.id === defender.id ? { ...faction, units: defenderUnits } : faction),
+    territories: initial.territories.map((territory) => territory.id === target.id
+      ? { ...territory, combatState: { ...territory.combatState, localGarrison: {
+        spearman: 1, archer: 0, cavalry: 0, ram: 0, catapult: 0,
+      } } }
+      : territory),
     marches: [{
       id: "phase12-report-march",
       factionId: attacker.id,
@@ -33,6 +38,7 @@ try {
       destination: target.position,
       units: { spearman: 30 },
       status: "outbound",
+      combatOrder: "assault",
       remainingSeconds: 1,
       cargo: {},
       pathTileKeys: path,
@@ -58,6 +64,12 @@ try {
     "runtime battle report and chronicle attacker losses must agree");
   assert.equal(chronicle.data.defenderLosses, report.defenderLosses,
     "runtime battle report and chronicle defender losses must agree");
+  assert.equal(first.state.territories.find((territory) => territory.id === target.id)
+    .combatState.localGarrison.spearman, 0,
+    "Combat V2 casualty settlement must update the persisted target garrison");
+  assert.equal(first.state.marches.find((march) => march.id === "phase12-report-march")
+    .units.spearman < 30, true,
+    "Combat V2 casualties must reduce the returning march stack");
   assert.equal(isGameState(first.state), true, "battle reporting must preserve GameState validity");
 
   console.log("Phase 12 battle report: PASS");
