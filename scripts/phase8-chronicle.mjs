@@ -29,7 +29,14 @@ try {
     ...initial,
     factions: initial.factions.map((f) => ({ ...f, aiControlled: false })),
     territories: initial.territories.map((territory) => {
-      if (territory.kind !== "capital" || !territory.combatState) return territory;
+      if (!territory.combatState) return territory;
+      if (territory.kind === "village" && territory.ownerFactionId === null) {
+        // Neutral villages start empty in the campaign; this battle fixture arms
+        // the target explicitly so the one-spearman assault is a genuine defeat.
+        return { ...territory, combatState: { ...territory.combatState, loyalty: 0,
+          localGarrison: { spearman: 15, archer: 10, cavalry: 0, ram: 0, catapult: 0 } } };
+      }
+      if (territory.kind !== "capital") return territory;
       if (territory.ownerFactionId === player.id) {
         return { ...territory, combatState: { ...territory.combatState,
           localGarrison: { spearman: 200, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } };
