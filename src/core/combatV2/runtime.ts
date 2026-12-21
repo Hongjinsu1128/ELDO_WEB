@@ -1,5 +1,6 @@
 import { RESOURCE_TYPES, type ResourceType, type UnitType } from "../types";
 import type { GameState, MarchState, TerritoryState } from "../storage";
+import { getReservedTransportStorage } from "../resourceTransport";
 import { setTerritoryOwner } from "../tileTerritory";
 import { COMBAT_UNIT_IDS } from "./parameters";
 import { COMBAT_RULESET_VERSION, BALANCE_PARAMETER_VERSION } from "./versions";
@@ -111,7 +112,9 @@ export function resolveMarchCombatV2(
       ? decimalToQ(String(target.economyState.resources[resource]))
       : factionAvailable;
     const originCapacity = origin.economyState
-      ? decimalToQ(String(Math.max(0, origin.economyState.storageCapacity[resource] - origin.economyState.resources[resource])))
+      ? decimalToQ(String(Math.max(0, origin.economyState.storageCapacity[resource]
+        - origin.economyState.resources[resource]
+        - getReservedTransportStorage(state, origin.id, resource))))
       : factionAvailable;
     return [resource, [factionAvailable, targetAvailable, originCapacity].reduce((minimum, amount) =>
       amount < minimum ? amount : minimum, factionAvailable)];
