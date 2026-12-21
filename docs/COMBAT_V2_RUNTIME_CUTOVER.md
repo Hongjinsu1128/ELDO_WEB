@@ -26,12 +26,14 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - [x] Food upkeep now counts all owned settlement-local garrisons plus marching units, and avoids double-counting the legacy capital mirror.
 - [x] Neutral villages now start with persisted canonical spearman/archer garrisons and zero loyalty; the world adapter projects them as synthetic neutral defender accounts without inventing faction ownership.
 - [x] Marches can persist RAID/SKIRMISH/ASSAULT intent; legacy marches default to ASSAULT.
+- [x] Army UI now selects the origin settlement and combat order, and caps each unit input against that settlement’s local garrison rather than the faction-wide unit mirror. Friendly-owned targets are blocked until reinforcement orders are implemented.
 - [x] C2-4 first runtime slice: hostile settlement and neutral-village arrivals build a canonical immutable V2 snapshot, lock the target, reserve attacker stacks, resolve, and apply through the transactional settlement function.
 - [x] C2-5 ordinary neutral villages use the same V2 path; ancient ruins remain on the V1 bridge because imperial guardian IDs are not in the canonical five-unit roster.
 - [x] V2 casualties update the returning march and target settlement garrison; wall/building damage, loyalty, capture, and raid loot are projected into GameState. Battle result and capture events enter the World Chronicle.
-- [x] Phase 12 regression now exercises a real V2 hostile arrival and neutral-village assault/capture, deterministic casualty totals, persisted garrison changes, returning survivors, Chronicle consistency, one-time prestige award and GameState validity.
+- [x] Phase 12 regression now exercises a real V2 hostile arrival and neutral-village assault/capture, deterministic casualty totals, persisted garrison changes, returning survivors, Chronicle consistency, house-legacy reward, one-time prestige award, RAID loot and no double-credit on return, and GameState validity.
+- [x] Neutral garrison stacks use a deterministic synthetic neutral defender account; resolver validation explicitly permits that account only for the matching neutral territory.
 - [ ] C2-2 remains incomplete: faction-wide resource wallets and the capital queue compatibility mirror still exist; save schema v3 has not yet been replaced.
-- [ ] C2-3 remains incomplete: the order is persisted and resolved, but UI/AI order selection and the shared high-level order dispatcher need to be completed.
+- [ ] C2-3 remains incomplete: player UI now selects origin and RAID/SKIRMISH/ASSAULT, but AI order selection, reinforcement orders and the shared high-level order dispatcher remain.
 - [ ] C2-6 remains incomplete: replay/report/AI outcome consumers are not yet persisted or surfaced from the exact runtime result.
 - [ ] C2-7 remains incomplete: V1 battle resolver remains for ancient ruins and legacy consumers. Do not claim V1 removal yet.
 
