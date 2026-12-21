@@ -64,6 +64,7 @@ try {
           .replaceAll('from "./losslessJson"', 'from "./losslessJson.js"')
           .replaceAll('from "./migrationPreview"', 'from "./migrationPreview.js"')
           .replaceAll('from "./migrationApply"', 'from "./migrationApply.js"')
+          .replaceAll('from "./combatV2/parameters"', 'from "./combatV2/parameters.js"')
           .replaceAll('from "../worldGen"', 'from "../worldGen.js"')
           .replaceAll('from "../storage"', 'from "../storage.js"')
           .replaceAll('from "../legacy"', 'from "../legacy.js"')
