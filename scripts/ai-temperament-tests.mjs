@@ -5,7 +5,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: "
 try {
   const temperament = await server.ssrLoadModule("/src/core/aiTemperament.ts");
   const { createInitialState } = await server.ssrLoadModule("/src/core/newGame.ts");
-  const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
+  const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");\n  const { tickAIFactions } = await server.ssrLoadModule("/src/core/aiFactions.ts");
   const { isGameState } = await server.ssrLoadModule("/src/core/storage.ts");
   const {
     AI_TEMPERAMENT_ENABLED, getAiTemperament, getAiTemperaments,
@@ -117,6 +117,38 @@ try {
   });
   assert.equal(protectedResult.state.marches.some((march) => march.factionId === survivalFaction.id), false,
     "survival mode must suppress expansion dispatch when food reserves are below six hours of upkeep");
+
+  const threatState = createInitialState({ seed: "temperament-incoming-march" });
+  const threatenedFaction = threatState.factions.find((item) => item.aiControlled);
+  const attackerFaction = threatState.factions.find((item) => item.aiControlled && item.id !== threatenedFaction.id);
+  const threatenedCapital = threatState.territories.find((item) =>
+    item.ownerFactionId === threatenedFaction.id && item.kind === "capital");
+  const attackerCapital = threatState.territories.find((item) =>
+    item.ownerFactionId === attackerFaction.id && item.kind === "capital");
+  const incomingMarch = {
+    id: "incoming-survival-test",
+    factionId: attackerFaction.id,
+    origin: { ...attackerCapital.position },
+    destination: { ...threatenedCapital.position },
+    units: { spearman: 5 },
+    status: "outbound",
+    combatOrder: "assault",
+    remainingSeconds: 3600,
+  };
+  const threatenedState = {
+    ...threatState,
+    marches: [incomingMarch],
+    territories: threatState.territories.map((territory) => territory.id === threatenedCapital.id ? {
+      ...territory,
+      economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, food: 1000 } },
+      combatState: { ...territory.combatState, localGarrison: { ...territory.combatState.localGarrison, spearman: 20 } },
+    } : territory),
+  };
+  const threatenedResult = tickAIFactions(threatenedState, 300, {
+    enabled: true, overrides: { [threatenedFaction.id]: { ambition: 2, means: 0, virtue: 0 } },
+  });
+  assert.equal(threatenedResult.state.marches.some((march) => march.factionId === threatenedFaction.id), false,
+    "survival mode must suppress expansion when an enemy march targets an owned settlement");
 
   assert.equal(AI_TEMPERAMENT_RULES.survivalFoodHours, 6);
   process.stdout.write("AI temperament tests passed: deterministic seed, uniqueness, 35 combinations × 2 seeds, zero parity and survival mode.\n");
