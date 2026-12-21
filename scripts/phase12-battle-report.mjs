@@ -11,6 +11,7 @@ try {
   const { isGameState, getGameStateValidationReport } = await load("/src/core/storage.ts");
   const { chooseAICombatOrder } = await load("/src/core/aiFactions.ts");
   const { deserializeCombatReplayRecord } = await load("/src/core/combatV2/consumers.ts");
+  const { getHouseSpecialUnitDefinition } = await load("/src/core/specialUnits.ts");
 
   const initial = createInitialState({ seed: "phase12-battle-report" });
   const attacker = initial.factions.find((faction) => !faction.aiControlled);
@@ -168,6 +169,15 @@ try {
   assert.equal(Object.hasOwn(specialCapturedVillage.combatState.localGarrison, "imperial_guard"), false,
     "neutral guardian profile must not leak into a captured village garrison");
   assert.equal(isGameState(specialBattle.state), true, "special-unit Combat V2 settlement must preserve GameState validity");
+  const specialReplay = deserializeCombatReplayRecord(specialBattle.state.combatReplays.at(-1));
+  const specialReplayStack = specialReplay.input.attackerStacks.find((stack) =>
+    stack.sourceUnitId === "house_special_01");
+  assert.ok(specialReplayStack, "saved battle replay must retain the original house-specific unit identity");
+  assert.equal(getHouseSpecialUnitDefinition(specialReplayStack.sourceUnitId)?.role, "pike_wall",
+    "battle replay must resolve the correct house-specific tactical role");
+  assert.ok(specialReplay.result.casualties.some((casualty) =>
+    casualty.stackId === specialReplayStack.stackId),
+    "battle report casualty rows must remain joinable to their original house-specific stack");
 
   // RAID loot is settled once by Combat V2; returning the march must not credit it again.
   const raidTarget = target;
