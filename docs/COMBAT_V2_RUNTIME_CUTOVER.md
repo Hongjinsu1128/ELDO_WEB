@@ -29,7 +29,7 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - [x] C2-4 first runtime slice: hostile settlement and neutral-village arrivals build a canonical immutable V2 snapshot, lock the target, reserve attacker stacks, resolve, and apply through the transactional settlement function.
 - [x] C2-5 ordinary neutral villages use the same V2 path; ancient ruins remain on the V1 bridge because imperial guardian IDs are not in the canonical five-unit roster.
 - [x] V2 casualties update the returning march and target settlement garrison; wall/building damage, loyalty, capture, and raid loot are projected into GameState. Battle result and capture events enter the World Chronicle.
-- [x] Phase 12 regression now exercises a real V2 hostile arrival, deterministic casualty totals, persisted garrison changes, returning survivors, Chronicle consistency and GameState validity.
+- [x] Phase 12 regression now exercises a real V2 hostile arrival and neutral-village assault/capture, deterministic casualty totals, persisted garrison changes, returning survivors, Chronicle consistency, one-time prestige award and GameState validity.
 - [ ] C2-2 remains incomplete: faction-wide resource wallets and the capital queue compatibility mirror still exist; save schema v3 has not yet been replaced.
 - [ ] C2-3 remains incomplete: the order is persisted and resolved, but UI/AI order selection and the shared high-level order dispatcher need to be completed.
 - [ ] C2-6 remains incomplete: replay/report/AI outcome consumers are not yet persisted or surfaced from the exact runtime result.
