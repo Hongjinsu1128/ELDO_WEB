@@ -134,7 +134,7 @@ try {
       ...territory,
       economyState: { ...territory.economyState,
         buildingQueue: [{ id: "ai-ruin-building-hold", buildingType: "wall", targetLevel: 1, remainingSeconds: 7200 }],
-        unitQueue: [{ id: "ai-ruin-training-hold", unitType: "spearman", quantity: 1, remainingSeconds: 7200 }],
+        unitQueue: [{ id: "ai-ruin-training-hold", unitType: "spearman", quantity: 1, remainingSeconds: 3600 }],
       },
       combatState: { ...territory.combatState,
         localBuildings: { ...territory.combatState.localBuildings, legacy_hall: 1 },
