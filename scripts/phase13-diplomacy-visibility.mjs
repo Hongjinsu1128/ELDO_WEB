@@ -106,6 +106,7 @@ try {
   };
   const beforeMarketRates = calculateEconomyRates(marketState)[overlord.id];
   assert.equal(beforeMarketRates.gold, 0, "legacy trading_post levels must not generate gold");
+  assert.equal(beforeMarketRates.food, -5, "new-game player starts with five spearmen and pays their food upkeep");
   const exchanged = exchangeMarketResources(marketState, overlord.id, "wood", 3);
   const afterExchange = exchanged.factions.find((faction) => faction.id === overlord.id);
   assert.equal(afterExchange.resources.gold, 70);
