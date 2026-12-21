@@ -53,7 +53,7 @@ export function CombatReplayPanel({ snapshot }: CombatReplayPanelProps) {
                     <span>게임 시간 {Number.isFinite(timeSeconds) ? Math.floor(timeSeconds).toLocaleString() : "?"}초 · 손실 {losses.reduce((sum, row) => sum + row.losses, 0)}명</span>
                   </summary>
                   <div className="combat-replay-details">
-                    <p>결과: {result.resultCode} · 점령 가능 {result.captureEligible ? "예" : "아니오"} · 점령 적용 {result.captureApplied ? "예" : "아니오"}</p>
+                    <p>결과: {result.resultCode} · 점령 판정 {result.captureEligible ? "가능" : "불가"} · 실제 소유권 변경은 연대기 기록 기준</p>
                     <p>공격력 {Number(result.attackPowerQ) / 1_000_000} · 방어력 {Number(result.defensePowerQ) / 1_000_000}</p>
                     <h4>병력 손실</h4>
                     {losses.length === 0 ? <p>손실 없음</p> : (
