@@ -40,8 +40,8 @@ function stackLosses(result: ReturnType<typeof resolveCombat>, ownerFactionId: s
     .reduce((total, casualty) => total + casualty.losses, 0);
 }
 
-function quantityByUnit(stacks: readonly UnitStack[]): Partial<Record<UnitType, number>> {
-  const totals: Partial<Record<UnitType, number>> = {};
+function quantityByUnit(stacks: readonly UnitStack[]): Record<string, number> {
+  const totals: Record<string, number> = {};
   for (const stack of stacks) totals[stack.unitId] = (totals[stack.unitId] ?? 0) + stack.quantity;
   return totals;
 }
@@ -184,6 +184,7 @@ export function resolveMarchCombatV2(
       cavalry: defenderGarrison.cavalry ?? 0,
       ram: defenderGarrison.ram ?? 0,
       catapult: defenderGarrison.catapult ?? 0,
+      imperial_guard: defenderGarrison.imperial_guard ?? 0,
     },
     localBuildings: { ...resolvedTarget.localBuildings },
     wallLevel: resolvedTarget.wallLevel,
