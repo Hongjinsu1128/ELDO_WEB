@@ -90,7 +90,7 @@ export function getFamilyRegionModifiers(region:FamilyRegion,baseClass:FamilyUni
 /** Returns the product of applicable regional and special-rule combat multipliers. */
 export function getFamilyUnitModifierProduct(unit:FamilySpecialUnitDefinition,terrainMultiplier=1):number{
  const regional=getFamilyRegionModifiers(unit.region,unit.baseClass);
- const regionProduct=Math.max(1,...Object.values(regional));
+ const regionProduct=Math.max(1,...Object.values(regional).filter((value):value is number=>typeof value==="number"));
  const special=unit.specialRule?.code==="S1"?unit.specialRule.multiplier:1;
  return regionProduct*special*terrainMultiplier;
 }
@@ -120,7 +120,7 @@ export function validateFamilySpecialUnits(units:readonly FamilySpecialUnitDefin
   const weakness=(["attack","infantryDefense","cavalryDefense","speed","carry"] as const).some(k=>base[k]>0&&u.stats[k]<=base[k]*.85)
    ||u.stats.foodUpkeep>=base.foodUpkeep+1||u.costMultiplier>minCost+1e-9;
   if(!weakness)errors.push(`${u.unitId}: at least one measurable weakness is required.`);
-  if(u.specialRule&& !["S1","S2","S3","S4","S5","S6","S7","S8","S9","SIEGE_COUNTER"].includes(u.specialRule.code))errors.push(`${u.unitId}: special rule is outside the catalogue.`);
+  if(u.specialRule&& !["S1","S2","S3","S4","S5","S6","S7","S8","S9","SIEGE_COUNTER"].includes(u.specialRule.code))errors.push(`${u.unitId}: special rule is outside the catalogue.`);\n  if(getFamilyUnitModifierProduct(u)>1.25+1e-9)errors.push(`${u.unitId}: combined regional/special modifier exceeds the 1.25 cap.`);
  }
  return errors;
 }
