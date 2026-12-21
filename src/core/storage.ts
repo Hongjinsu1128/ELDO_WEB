@@ -10,6 +10,7 @@ import type {
 } from "./types";
 import { isChronicleList, type ChronicleEvent } from "./chronicle";
 import { generateContinentalWorld, generateWorld } from "./worldGen";
+import { HOUSE_LEGACY_DEFINITIONS } from "./constants";
 
 export interface BuildingQueueEntry {
   id: string;
@@ -348,6 +349,9 @@ function isTerritory(value: unknown): value is TerritoryState {
     && isRecord(combat.localGarrison)
     && Object.entries(combat.localGarrison).every(([unit, count]) =>
       (["spearman", "archer", "cavalry", "ram", "catapult"].includes(unit)
+        || (HOUSE_LEGACY_DEFINITIONS.some((legacy) => legacy.specialUnitId === unit)
+          && value.ownerFactionId !== null)
+        || (/^imperial_guard_\d+$/.test(unit) && value.ownerFactionId !== null)
         || (unit === "imperial_guard" && value.kind === "ruin" && value.ownerFactionId === null))
       && isFiniteNonNegative(count))
     && isRecord(combat.localBuildings)
