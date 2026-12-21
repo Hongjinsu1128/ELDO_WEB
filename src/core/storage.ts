@@ -139,6 +139,25 @@ export interface GameState {
   chronicle: ChronicleEvent[];
   /** Canonical, JSON-safe Combat V2 replay envelopes, stored as verified serialized strings. */
   combatReplays?: string[];
+  /** Compact AI-only projections of settled Combat V2 outcomes; never recomputed by AI. */
+  aiCombatAssessments?: AICombatAssessment[];
+}
+
+export interface AICombatAssessment {
+  battleId: string;
+  factionId: string;
+  targetTerritoryId: string;
+  commandType: "raid" | "skirmish" | "assault" | "reinforce" | "vassal_strike";
+  resolvedAtSeconds: number;
+  won: boolean;
+  isAttackerSide: boolean;
+  ownLosses: number;
+  friendlyLosses: number;
+  opposingLosses: number;
+  captureEligible: boolean;
+  resultCode: string;
+  snapshotHash: string;
+  canonicalOutputHash: string;
 }
 
 export interface StorageLike {
@@ -298,6 +317,21 @@ export function isGameState(value: unknown): value is GameState {
     && isChronicleList(value.chronicle)
     && (value.combatReplays === undefined || Array.isArray(value.combatReplays)
       && value.combatReplays.every((record) => typeof record === "string"))
+    && (value.aiCombatAssessments === undefined || Array.isArray(value.aiCombatAssessments)
+      && value.aiCombatAssessments.length <= 500
+      && value.aiCombatAssessments.every((assessment) => isRecord(assessment)
+        && typeof assessment.battleId === "string" && assessment.battleId.length > 0
+        && typeof assessment.factionId === "string" && assessment.factionId.length > 0
+        && typeof assessment.targetTerritoryId === "string" && assessment.targetTerritoryId.length > 0
+        && ["raid", "skirmish", "assault", "reinforce", "vassal_strike"].includes(String(assessment.commandType))
+        && isFiniteNonNegative(assessment.resolvedAtSeconds)
+        && typeof assessment.won === "boolean" && typeof assessment.isAttackerSide === "boolean"
+        && [assessment.ownLosses, assessment.friendlyLosses, assessment.opposingLosses].every((count) =>
+          Number.isSafeInteger(count) && (count as number) >= 0)
+        && typeof assessment.captureEligible === "boolean"
+        && typeof assessment.resultCode === "string"
+        && typeof assessment.snapshotHash === "string" && /^[0-9a-f]{64}$/.test(assessment.snapshotHash)
+        && typeof assessment.canonicalOutputHash === "string" && /^[0-9a-f]{64}$/.test(assessment.canonicalOutputHash)))
     && isGameStateBody(value);
 }
 
