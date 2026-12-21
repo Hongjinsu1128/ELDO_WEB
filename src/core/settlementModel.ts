@@ -1,10 +1,9 @@
 import type { BuildingType, ResourceAmounts } from "./types";
-import type { BuildingQueueEntry, FactionGameState, GameState, TerritoryState, UnitQueueEntry } from "./storage";
+import type { BuildingQueueEntry, GameState, TerritoryState, UnitQueueEntry } from "./storage";
 
 /**
  * Stable settlement UI projection. New games read persisted local stockpiles,
- * buildings and queues directly; faction-wide fields remain a temporary
- * capital compatibility mirror while older consumers are migrated.
+ * buildings and queues directly. Schema v4 has no faction-wide economy mirror.
  */
 export interface SettlementProjection {
   readonly territoryId: string;
@@ -20,71 +19,27 @@ export interface SettlementProjection {
   readonly lordCastleLevel: number;
   readonly buildingQueue: readonly BuildingQueueEntry[];
   readonly unitQueue: readonly UnitQueueEntry[];
-  /** Transitional read-only faction wallet for legacy UI consumers. */
-  readonly sharedFactionResources: Readonly<ResourceAmounts> | null;
-  readonly compatibilityMode: "settlement_local" | "capital_legacy_projection" | "empty_non_capital_projection" | "unowned";
+  readonly compatibilityMode: "settlement_local" | "unowned";
 }
 
-function findFaction(state: GameState, factionId: string | null): FactionGameState | undefined {
-  return factionId === null ? undefined : state.factions.find((faction) => faction.id === factionId);
-}
-
-/** Returns a stable territory-ordered projection without mutating or extending GameState. */
+/** Returns a stable territory-ordered projection without legacy faction fallbacks. */
 export function projectSettlements(state: GameState): SettlementProjection[] {
   return state.territories.map((territory): SettlementProjection => {
-    const faction = findFaction(state, territory.ownerFactionId);
-    const isCapital = territory.kind === "capital" && faction !== undefined;
-    if (!faction) {
-      return {
-        territoryId: territory.id,
-        ownerFactionId: territory.ownerFactionId,
-        position: { ...territory.position },
-        kind: territory.kind,
-        isCapital: territory.kind === "capital",
-        buildingLevels: { ...(territory.combatState?.localBuildings ?? {}) },
-        resources: territory.economyState ? { ...territory.economyState.resources } : null,
-        storageCapacity: territory.economyState ? { ...territory.economyState.storageCapacity } : null,
-        population: territory.economyState?.population ?? 0,
-        lordCastleLevel: territory.economyState?.lordCastleLevel ?? 0,
-        buildingQueue: territory.economyState?.buildingQueue.map((entry) => ({ ...entry })) ?? [],
-        unitQueue: territory.economyState?.unitQueue.map((entry) => ({ ...entry })) ?? [],
-        sharedFactionResources: null,
-        compatibilityMode: "unowned",
-      };
-    }
-    if (!isCapital) {
-      return {
-        territoryId: territory.id,
-        ownerFactionId: territory.ownerFactionId,
-        position: { ...territory.position },
-        kind: territory.kind,
-        isCapital: false,
-        buildingLevels: { ...(territory.combatState?.localBuildings ?? {}) },
-        resources: territory.economyState ? { ...territory.economyState.resources } : null,
-        storageCapacity: territory.economyState ? { ...territory.economyState.storageCapacity } : null,
-        population: territory.economyState?.population ?? 0,
-        lordCastleLevel: territory.economyState?.lordCastleLevel ?? 0,
-        buildingQueue: territory.economyState?.buildingQueue.map((entry) => ({ ...entry })) ?? [],
-        unitQueue: territory.economyState?.unitQueue.map((entry) => ({ ...entry })) ?? [],
-        sharedFactionResources: null,
-        compatibilityMode: territory.economyState ? "settlement_local" : "empty_non_capital_projection",
-      };
-    }
+    const local = territory.economyState;
     return {
       territoryId: territory.id,
       ownerFactionId: territory.ownerFactionId,
       position: { ...territory.position },
       kind: territory.kind,
-      isCapital: true,
-      buildingLevels: { ...(territory.combatState?.localBuildings ?? faction.buildings ?? {}) },
-      resources: territory.economyState ? { ...territory.economyState.resources } : { ...faction.resources },
-      storageCapacity: territory.economyState ? { ...territory.economyState.storageCapacity } : null,
-      population: territory.economyState?.population ?? 0,
-      lordCastleLevel: territory.economyState?.lordCastleLevel ?? 0,
-      buildingQueue: territory.economyState?.buildingQueue.map((entry) => ({ ...entry })) ?? faction.queues.buildings.map((entry) => ({ ...entry })),
-      unitQueue: territory.economyState?.unitQueue.map((entry) => ({ ...entry })) ?? faction.queues.units.map((entry) => ({ ...entry })),
-      sharedFactionResources: { ...faction.resources },
-      compatibilityMode: territory.economyState ? "settlement_local" : "capital_legacy_projection",
+      isCapital: territory.kind === "capital" && territory.ownerFactionId !== null,
+      buildingLevels: { ...(territory.combatState?.localBuildings ?? {}) },
+      resources: local ? { ...local.resources } : null,
+      storageCapacity: local ? { ...local.storageCapacity } : null,
+      population: local?.population ?? 0,
+      lordCastleLevel: local?.lordCastleLevel ?? 0,
+      buildingQueue: local?.buildingQueue.map((entry) => ({ ...entry })) ?? [],
+      unitQueue: local?.unitQueue.map((entry) => ({ ...entry })) ?? [],
+      compatibilityMode: territory.ownerFactionId === null ? "unowned" : "settlement_local",
     };
   });
 }
