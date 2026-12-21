@@ -572,7 +572,6 @@ function dispatchAutonomousExpansion(
   now: number,
 ): GameState {
   if (state.marches.some((march) => march.factionId === factionId)) return state;
-  const faction = factionById(state, factionId);
   const capital = state.territories.find((territory) =>
     territory.ownerFactionId === factionId && territory.kind === "capital");
   const origin = selectMilitaryOrigin(state, factionId);
