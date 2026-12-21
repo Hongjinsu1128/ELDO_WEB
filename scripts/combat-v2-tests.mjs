@@ -298,6 +298,25 @@ try {
   assert.equal(g01.attackPowerQ, 746_500_000n);
   assert.equal(g01.defensePowerQ, 400_000_000n);
   assert.equal(g01.powerRatioQ, 1_866_250n);
+  const houseAttackerInput = makeInput({
+    commandType: "raid", attackerUnit: "spearman", attackerCount: 10,
+    defenderUnit: "spearman", defenderCount: 0,
+    attackerStacks: [{
+      ...makeStack("house-attacker", "attacker", "spearman", 10, "marching"),
+      sourceUnitId: "house_special_03",
+      combatStats: specialUnits.getHouseSpecialUnitDefinition("house_special_03").stats,
+    }],
+  });
+  const houseAttack = resolver.resolveCombat(houseAttackerInput);
+  const baseAttack = resolver.resolveCombat(makeInput({
+    commandType: "raid", attackerUnit: "spearman", attackerCount: 10,
+    defenderUnit: "spearman", defenderCount: 0,
+  }));
+  assert.notEqual(houseAttack.attackPowerQ, baseAttack.attackPowerQ,
+    "Combat V2 must calculate attack power from the house's own stat sheet");
+  assert.equal(houseAttack.attackPowerQ, 1_120_000_000n,
+    "house-specific attack stat must be applied without replacing the shared resolver");
+
 
   const g02Input = makeGoldenInput({
     commandType: "raid", attackers: [["spearman", 10], ["archer", 5]],
