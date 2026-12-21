@@ -43,7 +43,7 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - [ ] C2-3: Complete the canonical order dispatcher for RAID/SKIRMISH/ASSAULT across player and AI. Marches persist the order, player UI selects it, and AI deterministically selects it; reinforcement orders and the unified high-level dispatcher remain.
 - [x] C2-4 first slice: hostile and neutral-village arrival builds a canonical immutable snapshot, reserves attackers, locks the target, resolves and applies atomically. Remaining: duplicate-arrival idempotency across persisted simulation ticks and support stacks.
 - [ ] C2-5: Ordinary neutral villages now use V2; route ancient ruins through V2 after the imperial guardian roster mapping and legacy reward consumers are implemented.
-- [ ] C2-6: Chronicle and battle summaries use V2 result totals; replay verification, persistence and detailed report UI are connected. AI strategic outcome consumption from the exact V2 result/hash remains.
+- [x] C2-6: Chronicle and battle summaries use V2 result totals; replay verification, persistence and detailed report UI are connected. AI participants also receive compact outcome assessments carrying the exact input/output hashes; the AI uses verified prior losses to change subsequent target selection and combat orders.
 - [ ] C2-7: Remove V1 battle resolver and old battle tests after all consumers have migrated.
 - [ ] C2-8: Add integration tests for player/AI parity, casualty conservation, resource accounting, capture/loyalty, siege damage, duplicate arrival/application and full runtime replay/save round-trip. Combat replay serialization and portable-save string round-trip now have separate coverage.
 - [ ] C2-9: Run all CI workflows and browser smoke tests. Only report pass when the exact head commit has successful checks.
@@ -77,3 +77,12 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 
 - Phase 10 portable-save validation now exports/imports a GameState containing a serialized Combat V2 replay string and asserts byte-for-byte replay-string preservation.
 - The same validator rejects non-string replay entries. Canonical replay contents are independently checked by Combat V2 consumer tests using serialize → deserialize → resolver hash verification.
+
+
+## AI combat outcome feedback
+
+- Every settled Combat V2 battle projects the exact resolver result into compact assessments for AI-controlled participants only. The projection records participant side, win/loss, own/friendly/opposing losses, capture eligibility, target, command type, resolved game time, snapshot hash and canonical output hash.
+- Assessments are JSON-safe GameState data (no BigInt values), validated on save/load, capped to the latest 500 entries, and preserved by portable save export/import.
+- AI target selection applies a deterministic retry penalty to targets associated with a previous defeat. When an AI previously lost that target and suffered more own losses than opposing losses, it switches its next attack order to RAID instead of repeating an all-in assault.
+- The AI never recalculates combat power or casualties. It consumes the saved projection from the exact Combat V2 result and hashes.
+- Phase 12 now asserts that an AI defender receives the matching V2 result hash and changes its next order after a costly defeat. Phase 10 covers assessment save round-trip and malformed-assessment rejection.
