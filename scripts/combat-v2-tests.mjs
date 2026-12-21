@@ -71,6 +71,7 @@ try {
   const consumers = await import(pathToFileURL(path.join(output, "combatV2", "consumers.js")).href);
   const losslessJson = await import(pathToFileURL(path.join(output, "combatV2", "losslessJson.js")).href);
   const migrationPreview = await import(pathToFileURL(path.join(output, "combatV2", "migrationPreview.js")).href);
+  const legacyUnitCompatibility = migrationPreview;
   const migrationApply = await import(pathToFileURL(path.join(output, "combatV2", "migrationApply.js")).href);
   const worldGen = await import(pathToFileURL(path.join(output, "worldGen.js")).href);
 
@@ -493,9 +494,27 @@ try {
   assert.equal(migration.projection.elapsedGameSecondsQ, 123_125_000n);
   assert.equal(migration.projection.combatWorld.factions.f1.resourcesQ.wood, 0n);
   assert.equal(migration.projection.combatWorld.factions.f1.resourcesQ.stone, 1_234_568n);
+  // D5: preserve every v3 unit ID in the compatibility reserve and make
+  // all conversions explicit; the generic siege engine requires a user choice.
   assert.equal(migration.projection.legacyUnitReserveByFaction.f1.spearman, 7);
+  assert.equal(migration.projection.legacyUnitReserveByFaction.f1.archer, 4);
   assert.equal(migration.projection.legacyUnitReserveByFaction.f1.heavy_cavalry, 2);
   assert.equal(migration.projection.legacyUnitReserveByFaction.f1.siege_engine, 1);
+  assert.deepEqual(legacyUnitCompatibility.LEGACY_V3_UNIT_COMPATIBILITY, {
+    spearman: { kind: "direct", combatUnitId: "spearman" },
+    archer: { kind: "direct", combatUnitId: "archer" },
+    heavy_cavalry: { kind: "direct", combatUnitId: "cavalry" },
+    siege_engine: { kind: "requires_choice", candidates: ["ram", "catapult"] },
+  });
+  assert.equal(legacyUnitCompatibility.resolveLegacyV3UnitCompatibility("spearman"), "spearman");
+  assert.equal(legacyUnitCompatibility.resolveLegacyV3UnitCompatibility("archer"), "archer");
+  assert.equal(legacyUnitCompatibility.resolveLegacyV3UnitCompatibility("heavy_cavalry"), "cavalry");
+  assert.equal(legacyUnitCompatibility.resolveLegacyV3UnitCompatibility("siege_engine"), null,
+    "legacy siege engine must not be guessed as ram or catapult");
+  assert.equal(legacyUnitCompatibility.resolveLegacyV3UnitCompatibility("siege_engine", "ram"), "ram");
+  assert.equal(legacyUnitCompatibility.resolveLegacyV3UnitCompatibility("siege_engine", "catapult"), "catapult");
+  assert.throws(() => legacyUnitCompatibility.resolveLegacyV3UnitCompatibility("siege_engine", "spearman"),
+    /explicit ram or catapult choice/);
   assert.equal(migration.projection.legacyFactionBuildingsByFaction.f1.barracks, 0);
   assert.equal(migration.projection.legacyFactionBuildingsByFaction.f1.wall, 1);
   assert.equal(migration.projection.combatWorld.territories.t1.localGarrison[0].quantity, 3);
