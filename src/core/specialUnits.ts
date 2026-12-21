@@ -51,10 +51,10 @@ export function getSpecialUnitTrainingRule(unitId: string): SpecialUnitTrainingR
 }
 
 /** Counts a garrison by Combat V2 role, retaining the original persisted keys. */
-export function countGarrisonByCombatProfile(garrison: Readonly<Record<string, number>>, profile: CombatUnitId): number {
+export function countGarrisonByCombatProfile(garrison: Readonly<Partial<Record<string, number>>>, profile: CombatUnitId): number {
   return Object.entries(garrison).reduce((total, [unitId, quantity]) => {
     const mapped = getSpecialUnitCombatProfile(unitId) ?? (isBaseCombatUnit(unitId) ? unitId : null);
-    return total + (mapped === profile ? quantity : 0);
+    return total + (mapped === profile ? quantity ?? 0 : 0);
   }, 0);
 }
 
