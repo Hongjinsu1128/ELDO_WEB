@@ -1,0 +1,24 @@
+# Family special units — data and validation phase
+
+Source: `가문별 고유 병종 설계 초안` (2026-12-21).
+
+## Design implemented
+- 18 named houses each have one named special unit; two additional imperial-legacy units bring the data set to 20.
+- Every unit is a variant of one existing Combat V2 class: spearman, archer, cavalry, ram or catapult. No new CombatUnitId or expanded matchup matrix is introduced by this data module.
+- The data includes base class, six numeric stats, role, regional identity, cost multiplier, matching training-time multiplier and zero-or-one catalogue special rule.
+- Regional passives follow the brief: north spear defense +8%; south archer speed +10%; west cavalry attack +6%; east ram/catapult attack +8% and archer attack +5%. Border regions receive half of each adjacent region's passive.
+- The validation helper checks the family/imperial counts, unique IDs, budget caps (115%/135%), ±40% attack/defense variation, ±30% non-scout speed variation, carry range, mandatory weakness, cost floor (max(1, budget ratio × 1.1)), training-time parity and the 1.25 combined modifier cap.
+
+## Source-table normalization
+The proposed table has a few values outside its own variation constraints. The data uses the nearest boundary values so the validation gate can pass:
+- Vasquez cavalry-defense: 40 → 42 (spear baseline 70, minimum allowed 42).
+- Iron Guard infantry/cavalry defense: 45/65 → 28/63, and speed 9 → 10.
+- Stonehelm infantry/cavalry defense: 15/15 → 14/14.
+- Aurelium imperial cavalry attack/defense: 104/55/80 → 126/28/63.
+- Ancient repeating ballista attack/speed: 85/4 → 84/5.
+These are balance-data corrections only; they do not alter the shared resolver.
+
+## Gate boundary
+`src/core/balance/familyUnits.ts` is canonical design data plus a validator. It is not yet connected to live recruitment or Combat V2 resolution. The earlier resolver-side house matchup implementation remains a separate G3 review item: the design brief requires special units to inherit their base class counters and not create 25×25 matchups. Do not treat the data phase as approval to change the combat rules or save format.
+
+Validation command: `npm run test:family-units`.
