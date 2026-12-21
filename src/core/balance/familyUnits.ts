@@ -12,7 +12,7 @@ export type FamilyUnitSpecialRule =
  | {code:"S7";kind:"ignore_terrain_movement_penalty";terrain:"snow"}
  | {code:"S8";kind:"relic_discovery_bonus"}
  | {code:"S9";kind:"wall_defense_per_level";from:number;to:number}
- | {code:"SIEGE_COUNTER";kind:"counter_multiplier";targets:readonly ["ram","catapult"];multiplier:number};
+;
 export interface FamilySpecialUnitDefinition {
  unitId:string; familyId:string; familyName:string; unitName:string; region:FamilyRegion;
  baseClass:FamilyUnitBaseClass; role:string; stats:FamilyUnitStats; budgetLimit:1.15|1.35;
@@ -52,7 +52,7 @@ export const FAMILY_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[
 ];
 export const IMPERIAL_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[
  {unitId:"imperial_aurelium_heavy_cavalry",familyId:"imperial_legacy_aurelium",familyName:"제국 유산",unitName:"아우렐리움 중장기갑병",region:"north",baseClass:"cavalry",role:"순수 정예 기병",stats:s(126,28,63,10,60,4),budgetLimit:1.35,costMultiplier:2.5,trainingTimeMultiplier:2.5,specialRule:null},
- {unitId:"imperial_ancient_repeating_ballista",familyId:"imperial_legacy_ballista",familyName:"제국 유산",unitName:"고대 연발 노포대",region:"east",baseClass:"archer",role:"공성 병기 저지 전용",stats:s(84,30,20,5,13,3),budgetLimit:1.35,costMultiplier:2.2,trainingTimeMultiplier:2.2,specialRule:{code:"SIEGE_COUNTER",kind:"counter_multiplier",targets:["ram","catapult"],multiplier:1.6}},
+ {unitId:"imperial_ancient_repeating_ballista",familyId:"imperial_legacy_ballista",familyName:"제국 유산",unitName:"고대 연발 노포대",region:"east",baseClass:"archer",role:"정예 원거리 화력",stats:s(84,30,20,5,13,3),budgetLimit:1.35,costMultiplier:2.2,trainingTimeMultiplier:2.2,specialRule:null},
 ];
 export const ALL_FAMILY_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[...FAMILY_SPECIAL_UNITS,...IMPERIAL_SPECIAL_UNITS];
 
@@ -96,12 +96,6 @@ export function getFamilyUnitModifierProduct(unit:FamilySpecialUnitDefinition,te
 }
 
 export function getFamilySpecialUnit(unitId:string):FamilySpecialUnitDefinition|undefined{return ALL_FAMILY_SPECIAL_UNITS.find(unit=>unit.unitId===unitId);}
-/** Imperial repeating ballista: 1.6x attack matchup weight against ram and catapult stacks. */
-export function getSpecialUnitCounterMultiplier(unitId:string,target:FamilyUnitBaseClass):number{
- const rule=getFamilySpecialUnit(unitId)?.specialRule;
- return rule?.code==="SIEGE_COUNTER"&&rule.kind==="counter_multiplier"&&rule.targets.includes(target as "ram"|"catapult")
-  ? rule.multiplier : 1;
-}
 function budgetScore(stats:FamilyUnitStats):number{return stats.attack+(stats.infantryDefense+stats.cavalryDefense)/2;}
 function withinFortyPercent(value:number,base:number):boolean{return value>=base*.6-1e-9&&value<=base*1.4+1e-9;}
 function withinThirtyPercent(value:number,base:number):boolean{return value>=base*.7-1e-9&&value<=base*1.3+1e-9;}
@@ -126,7 +120,7 @@ export function validateFamilySpecialUnits(units:readonly FamilySpecialUnitDefin
   const weakness=(["attack","infantryDefense","cavalryDefense","speed","carry"] as const).some(k=>base[k]>0&&u.stats[k]<=base[k]*.85)
    ||u.stats.foodUpkeep>=base.foodUpkeep+1||u.costMultiplier>minCost+1e-9;
   if(!weakness)errors.push(`${u.unitId}: at least one measurable weakness is required.`);
-  if(u.specialRule&& !["S1","S2","S3","S4","S5","S6","S7","S8","S9","SIEGE_COUNTER"].includes(u.specialRule.code))errors.push(`${u.unitId}: special rule is outside the catalogue.`);
+  if(u.specialRule&& !["S1","S2","S3","S4","S5","S6","S7","S8","S9"].includes(u.specialRule.code))errors.push(`${u.unitId}: special rule is outside the catalogue.`);
   if(getFamilyUnitModifierProduct(u)>1.25+1e-9)errors.push(`${u.unitId}: combined regional/special modifier exceeds the 1.25 cap.`);
  }
  return errors;
