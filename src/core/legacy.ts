@@ -1,4 +1,5 @@
 import { HOUSE_LEGACY_DEFINITIONS, UNIT_TYPE_LIST } from "./constants";
+import { getImperialSpecialUnitForLegacyId } from "./balance/familyUnits";
 import type { FactionGameState, GameState } from "./storage";
 import { setTerritoryOwner } from "./tileTerritory";
 import type {
