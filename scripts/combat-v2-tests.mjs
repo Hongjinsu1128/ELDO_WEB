@@ -306,7 +306,7 @@ try {
     captureProtection: { protected: false, reason: null, source: null },
     occupation: null, visualTerrainId: "plain", combatTerrainId: "plains",
   };
-  const initialAttacker = makeStack("a-1", "attacker", "spearman", 9, "garrison");
+  const initialAttacker = makeStack("a-1", "attacker", "spearman", 12, "garrison");
   const zeroResources = { wood: 0n, stone: 0n, iron: 0n, food: 0n, gold: 0n };
   const fullResources = { wood: 100n * Q, stone: 100n * Q, iron: 100n * Q, food: 100n * Q, gold: 100n * Q };
   const factionAccount = (factionId, resourcesQ) => ({
@@ -346,6 +346,9 @@ try {
     rulesetVersion: "eldoria-combat/1", balanceParameterVersion: "eldoria-balance/1",
   });
   const settlementResult = resolver.resolveCombat(settlementInput);
+  assert.equal(settlementResult.resultCode, "attacker_win");
+  assert.ok(Object.values(settlementResult.lootQ).some((amount) => amount > 0n),
+    "winning raid fixture must produce non-zero loot so transfer assertions are meaningful");
   const duplicateParticipantInput = withSnapshotHash({
     ...settlementInput,
     fieldSupportStacks: [...settlementInput.attackerStacks],
@@ -358,10 +361,19 @@ try {
   assert.throws(() => settlement.lockCombatTerritory(lockedWorld, "target", "other-battle"));
   const applied = settlement.applyCombatResult(lockedWorld, settlementInput, settlementResult);
   assert.equal(applied.idempotent, false);
-  assert.equal(applied.state.unitStacks["a-1"].quantity, 7);
+  assert.equal(
+    applied.state.unitStacks["a-1"].quantity,
+    settlementResult.casualties.find((row) => row.stackId === "a-1").survivors,
+  );
   assert.equal(applied.state.unitStacks["a-1"].state, "returning");
-  assert.equal(applied.state.unitStacks["d-1"].quantity, 6);
-  assert.equal(applied.state.territories.target.localGarrison[0].quantity, 6);
+  assert.equal(
+    applied.state.unitStacks["d-1"].quantity,
+    settlementResult.casualties.find((row) => row.stackId === "d-1").survivors,
+  );
+  assert.equal(
+    applied.state.territories.target.localGarrison[0].quantity,
+    settlementResult.casualties.find((row) => row.stackId === "d-1").survivors,
+  );
   for (const resource of Object.keys(fullResources)) {
     assert.equal(
       applied.state.factions.defender.resourcesQ[resource],
