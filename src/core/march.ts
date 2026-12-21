@@ -173,13 +173,7 @@ export function dispatchMarch(state: GameState, options: DispatchMarchOptions): 
       ...territory,
       combatState: {
         ...territory.combatState,
-        localGarrison: {
-          spearman: nextGarrison.spearman ?? 0,
-          archer: nextGarrison.archer ?? 0,
-          cavalry: nextGarrison.cavalry ?? 0,
-          ram: nextGarrison.ram ?? 0,
-          catapult: nextGarrison.catapult ?? 0,
-        },
+        localGarrison: nextGarrison,
       },
     });
 
