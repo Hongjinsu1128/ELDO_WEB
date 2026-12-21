@@ -104,8 +104,8 @@ export function chooseAICombatOrder(
   const target = state.territories.find((territory) => territory.id === targetTerritoryId);
   if (!target || target.ownerFactionId === null) return "assault";
   if (target.ownerFactionId === factionId) throw new Error("AI cannot select a combat order against its own settlement.");
-  const attackCount = Object.values(committedUnits).reduce((sum, count) => sum + (count ?? 0), 0);
-  const defenseCount = Object.values(target.combatState?.localGarrison ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
+  const attackCount = Object.values(committedUnits).reduce<number>((sum, count) => sum + (count ?? 0), 0);
+  const defenseCount = Object.values(target.combatState?.localGarrison ?? {}).reduce<number>((sum, count) => sum + (count ?? 0), 0);
   const ratio = defenseCount === 0 ? Number.POSITIVE_INFINITY : attackCount / defenseCount;
   const previous = latestVerifiedAICombatAssessment(state, factionId, targetTerritoryId);
   // A verified previous defeat with worse own losses makes the AI switch to a low-commitment raid.
