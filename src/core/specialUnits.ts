@@ -1,4 +1,5 @@
 import type { CombatUnitId } from "./combatV2/types";
+import { FAMILY_SPECIAL_UNITS } from "./balance/familyUnits";
 import type { ResourceAmounts } from "./types";
 
 export interface HouseSpecialCombatStats {
@@ -89,11 +90,23 @@ const HOUSE_ROWS: readonly {
 export const HOUSE_SPECIAL_UNIT_DEFINITIONS: readonly HouseSpecialUnitDefinition[] = HOUSE_ROWS.map((row, index) => ({
   unitId: `house_special_${String(index + 1).padStart(2, "0")}`,
   houseId: `house_${String(index + 1).padStart(2, "0")}`,
-  combatClass: row.combatClass,
+  combatClass: FAMILY_SPECIAL_UNITS[index].baseClass,
   role: HOUSE_ROLE_DATA[index].role,
-  matchups: HOUSE_ROLE_DATA[index].matchups,
-  stats: row.stats,
-  training: { cost: row.cost, durationSeconds: row.durationSeconds },
+  // House identity no longer bypasses the shared base-class counter matrix.
+  matchups: { spearman: "1", archer: "1", cavalry: "1", ram: "1", catapult: "1", imperial_guard: "1" },
+  stats: {
+    atk: String(FAMILY_SPECIAL_UNITS[index].stats.attack),
+    defInf: String(FAMILY_SPECIAL_UNITS[index].stats.infantryDefense),
+    defCav: String(FAMILY_SPECIAL_UNITS[index].stats.cavalryDefense),
+    spd: String(FAMILY_SPECIAL_UNITS[index].stats.speed),
+    carry: String(FAMILY_SPECIAL_UNITS[index].stats.carry),
+    food: String(FAMILY_SPECIAL_UNITS[index].stats.foodUpkeep),
+  },
+  training: {
+    cost: Object.fromEntries(Object.entries(row.cost).map(([resource, amount]) =>
+      [resource, Math.ceil(amount * FAMILY_SPECIAL_UNITS[index].costMultiplier)])),
+    durationSeconds: Math.ceil(row.durationSeconds * FAMILY_SPECIAL_UNITS[index].trainingTimeMultiplier),
+  },
 }));
 
 const HOUSE_BY_UNIT_ID = new Map(HOUSE_SPECIAL_UNIT_DEFINITIONS.map((definition) => [definition.unitId, definition]));
@@ -116,7 +129,8 @@ export function getSpecialUnitCombatProfile(unitId: string): CombatUnitId | null
 }
 
 export function getSpecialUnitMatchupModifier(unitId: string, target: CombatUnitId): string {
-  return getHouseSpecialUnitDefinition(unitId)?.matchups[target] ?? "1";
+  void target;
+  return getHouseSpecialUnitDefinition(unitId) ? "1" : "1";
 }
 
 export function getSpecialUnitMovementSpeed(unitId: string): number | null {
