@@ -13,12 +13,19 @@ export type CanonicalBuildingId =
   | "barracks" | "farm" | "iron_mine" | "legacy_hall" | "lumber_mill"
   | "quarry" | "siege_workshop" | "stable" | "trading_post";
 
-export interface UnitCombatStatOverrides {\n  readonly atk: string; readonly defInf: string; readonly defCav: string;\n  readonly spd: string; readonly carry: string; readonly food: string;\n}\n\nexport interface UnitStack {
+export interface UnitCombatStatOverrides {
+  readonly atk: string; readonly defInf: string; readonly defCav: string;
+  readonly spd: string; readonly carry: string; readonly food: string;
+}
+
+export interface UnitStack {
   readonly stackId: string;
   readonly ownerFactionId: string;
   readonly unitId: CombatUnitId;
   /** Original persisted unit key when a legacy special unit uses a shared V2 profile. */
-  readonly sourceUnitId?: string;\n  /** Per-house numerical overrides; tactical class remains unitId for shared counters/terrain. */\n  readonly combatStats?: UnitCombatStatOverrides;
+  readonly sourceUnitId?: string;
+  /** Per-house numerical overrides; tactical class remains unitId for shared counters/terrain. */
+  readonly combatStats?: UnitCombatStatOverrides;
   readonly quantity: number;
   readonly sourceTerritoryId: string;
   readonly currentLocation: { readonly x: number; readonly y: number };
