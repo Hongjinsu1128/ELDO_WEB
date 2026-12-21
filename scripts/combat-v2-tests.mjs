@@ -71,6 +71,8 @@ try {
           .replaceAll('from "../legacy"', 'from "../legacy.js"')
           .replaceAll('from "../specialUnits"', 'from "../specialUnits.js"')
           .replaceAll('from "../balance/unitArchetypes"', 'from "../balance/unitArchetypes.js"')
+          .replaceAll('from "./balance/unitArchetypes"', 'from "./balance/unitArchetypes.js"')
+          .replaceAll('from "./unitArchetypes"', 'from "./unitArchetypes.js"')
           .replaceAll('from "../balance/familyUnits"', 'from "../balance/familyUnits.js"')
           .replaceAll('from "./legacy"', 'from "./legacy.js"')
           .replaceAll('from "./specialUnits"', 'from "./specialUnits.js"')
