@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+
+const server = await createServer({
+  server: { middlewareMode: true },
+  appType: "custom",
+});
+try {
+  const core = await server.ssrLoadModule("/src/core/index.ts");
+  const initial = core.createInitialState({ seed: "eldoria-basic-campaign-flow-v1" });
+  const player = initial.factions.find((faction) => !faction.aiControlled);
+  assert.ok(player, "new campaign must have one human-controlled faction");
+  const capital = initial.territories.find((territory) =>
+    territory.ownerFactionId === player.id && territory.kind === "capital");
+  assert.ok(capital?.economyState && capital.combatState);
+  assert.equal(capital.combatState.localGarrison.spearman, 5,
+    "the player must start with exactly five spearmen in the capital");
+  assert.ok(initial.factions.filter((faction) => faction.aiControlled).every((faction) =>
+    initial.territories.filter((territory) => territory.ownerFactionId === faction.id)
+      .every((territory) => Object.values(territory.combatState.localGarrison)
+        .every((count) => count === 0))),
+  "AI factions must start without troops");
+
+  const store = core.createGameStore(initial);
+  const advance = (seconds) => {
+    const result = store.dispatch({ type: "AdvanceTick", dtSeconds: seconds, speed: 1 });
+    assert.equal(result.ok, true, result.detail ?? "simulation tick rejected");
+    return result;
+  };
+
+  const construction = store.dispatch({
+    type: "EnqueueBuilding",
+    factionId: player.id,
+    buildingType: "barracks",
+    queueId: "campaign-flow-barracks",
+    settlementId: capital.id,
+  });
+  assert.equal(construction.ok, true, construction.detail ?? "barracks construction rejected");
+  advance(60);
+  assert.equal(store.getSnapshot().territories.find((territory) => territory.id === capital.id)
+    .combatState.localBuildings.barracks, 1,
+  "construction queue must complete and apply its building to the capital");
+
+  const recruitment = store.dispatch({
+    type: "EnqueueUnitTraining",
+    factionId: player.id,
+    unitType: "spearman",
+    quantity: 5,
+    queueId: "campaign-flow-spearmen",
+    settlementId: capital.id,
+  });
+  assert.equal(recruitment.ok, true, recruitment.detail ?? "spearman recruitment rejected");
+  advance(75);
+  const recruitedCapital = store.getSnapshot().territories.find((territory) => territory.id === capital.id);
+  assert.equal(recruitedCapital.combatState.localGarrison.spearman, 10,
+    "completed recruitment must add five new spearmen to the local garrison");
+
+  const target = store.getSnapshot().territories
+    .filter((territory) => territory.ownerFactionId === null && territory.kind === "village")
+    .sort((a, b) => Math.hypot(a.position.x - capital.position.x, a.position.y - capital.position.y)
+      - Math.hypot(b.position.x - capital.position.x, b.position.y - capital.position.y)
+      || a.id.localeCompare(b.id))[0];
+  assert.ok(target, "generated world must contain a neutral village");
+  const march = store.dispatch({
+    type: "DispatchMarch",
+    factionId: player.id,
+    targetTerritoryId: target.id,
+    originTerritoryId: capital.id,
+    combatOrder: "assault",
+    marchId: "campaign-flow-first-capture",
+    units: { spearman: 10 },
+  });
+  assert.equal(march.ok, true, march.detail ?? "validated march dispatch rejected");
+
+  let captured = false;
+  for (let step = 0; step < 1000; step += 1) {
+    const territory = store.getSnapshot().territories.find((item) => item.id === target.id);
+    if (territory.ownerFactionId === player.id) { captured = true; break; }
+    if (!store.getSnapshot().marches.some((item) => item.id === "campaign-flow-first-capture")) break;
+    advance(60);
+  }
+  assert.equal(captured, true,
+    "a dispatched assault must travel, resolve Combat V2 and capture an undefended neutral village");
+  const finalState = store.getSnapshot();
+  assert.ok((finalState.combatReplays ?? []).length > 0,
+    "the first battle must produce a persisted Combat V2 replay");
+  assert.ok(finalState.chronicle.some((event) =>
+    event.type === "territory_captured" && event.territoryId === target.id),
+  "successful capture must be recorded in the world chronicle");
+
+  console.log("Basic campaign loop: PASS");
+  console.log("Checks: new world -> local construction -> recruitment -> march -> Combat V2 -> neutral capture -> replay/chronicle.");
+} finally {
+  await server.close();
+}
