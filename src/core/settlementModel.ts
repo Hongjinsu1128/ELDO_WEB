@@ -18,9 +18,16 @@ export interface SettlementProjection {
   readonly buildingLevels: Readonly<Partial<Record<BuildingType, number>>>;
   readonly buildingQueue: readonly BuildingQueueEntry[];
   readonly unitQueue: readonly UnitQueueEntry[];
-  /** Legacy faction wallet, not a settlement-local stockpile. Capital only. */
+  /** Settlement-owned stockpile; null only for legacy states not yet initialized. */
+  readonly resources: Readonly<ResourceAmounts> | null;
+  readonly storageCapacity: Readonly<ResourceAmounts> | null;
+  readonly population: number;
+  readonly lordCastleLevel: number;
+  readonly buildingQueue: readonly BuildingQueueEntry[];
+  readonly unitQueue: readonly UnitQueueEntry[];
+  /** Transitional read-only faction wallet for legacy UI consumers. */
   readonly sharedFactionResources: Readonly<ResourceAmounts> | null;
-  readonly compatibilityMode: "capital_legacy_projection" | "empty_non_capital_projection" | "unowned";
+  readonly compatibilityMode: "settlement_local" | "capital_legacy_projection" | "empty_non_capital_projection" | "unowned";
 }
 
 function findFaction(state: GameState, factionId: string | null): FactionGameState | undefined {
@@ -42,6 +49,12 @@ export function projectSettlements(state: GameState): SettlementProjection[] {
         buildingLevels: {},
         buildingQueue: [],
         unitQueue: [],
+        resources: territory.economyState ? { ...territory.economyState.resources } : null,
+        storageCapacity: territory.economyState ? { ...territory.economyState.storageCapacity } : null,
+        population: territory.economyState?.population ?? 0,
+        lordCastleLevel: territory.economyState?.lordCastleLevel ?? 0,
+        buildingQueue: territory.economyState?.buildingQueue.map((entry) => ({ ...entry })) ?? [],
+        unitQueue: territory.economyState?.unitQueue.map((entry) => ({ ...entry })) ?? [],
         sharedFactionResources: null,
         compatibilityMode: "unowned",
       };
@@ -56,8 +69,14 @@ export function projectSettlements(state: GameState): SettlementProjection[] {
         buildingLevels: {},
         buildingQueue: [],
         unitQueue: [],
+        resources: territory.economyState ? { ...territory.economyState.resources } : null,
+        storageCapacity: territory.economyState ? { ...territory.economyState.storageCapacity } : null,
+        population: territory.economyState?.population ?? 0,
+        lordCastleLevel: territory.economyState?.lordCastleLevel ?? 0,
+        buildingQueue: territory.economyState?.buildingQueue.map((entry) => ({ ...entry })) ?? [],
+        unitQueue: territory.economyState?.unitQueue.map((entry) => ({ ...entry })) ?? [],
         sharedFactionResources: null,
-        compatibilityMode: "empty_non_capital_projection",
+        compatibilityMode: territory.economyState ? "settlement_local" : "empty_non_capital_projection",
       };
     }
     return {
@@ -69,8 +88,14 @@ export function projectSettlements(state: GameState): SettlementProjection[] {
       buildingLevels: { ...(faction.buildings ?? {}) },
       buildingQueue: faction.queues.buildings.map((entry) => ({ ...entry })),
       unitQueue: faction.queues.units.map((entry) => ({ ...entry })),
+      resources: territory.economyState ? { ...territory.economyState.resources } : { ...faction.resources },
+      storageCapacity: territory.economyState ? { ...territory.economyState.storageCapacity } : null,
+      population: territory.economyState?.population ?? 0,
+      lordCastleLevel: territory.economyState?.lordCastleLevel ?? 0,
+      buildingQueue: territory.economyState?.buildingQueue.map((entry) => ({ ...entry })) ?? faction.queues.buildings.map((entry) => ({ ...entry })),
+      unitQueue: territory.economyState?.unitQueue.map((entry) => ({ ...entry })) ?? faction.queues.units.map((entry) => ({ ...entry })),
       sharedFactionResources: { ...faction.resources },
-      compatibilityMode: "capital_legacy_projection",
+      compatibilityMode: territory.economyState ? "settlement_local" : "capital_legacy_projection",
     };
   });
 }
