@@ -152,25 +152,16 @@ try {
     "all 18 houses must have independently tuned recruitment costs and durations");
   assert.equal(new Set(houseProfiles.map((entry) => entry.role)).size, 18,
     "all 18 houses must have distinct tactical role identities");
-  assert.equal(new Set(houseProfiles.map((entry) => JSON.stringify(entry.matchups))).size, 18,
-    "all 18 houses must have independently differentiated matchup tables");
-  for (const profile of houseProfiles) {
-    assert.equal(Object.keys(profile.matchups).length, 6,
-      `${profile.unitId} must define matchups against all six canonical unit classes`);
-    for (const [target, rawModifier] of Object.entries(profile.matchups)) {
-      const modifier = Number(rawModifier);
-      assert.ok(Number.isFinite(modifier) && modifier >= 0.75 && modifier <= 1.5,
-        `${profile.unitId} has an invalid or extreme matchup against ${target}: ${rawModifier}`);
-    }
-  }
-  assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_01", "cavalry"), "1.32");
-  assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_03", "archer"), "1.28");
+  assert.ok(houseProfiles.every((entry) => Object.values(entry.matchups).every((value) => value === "1")),
+    "family identity must not override the shared canonical class-counter matrix");
+  assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_01", "cavalry"), "1");
+  assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_03", "archer"), "1");
   assert.equal(specialUnits.getSpecialUnitMatchupModifier("unknown_unit", "cavalry"), "1");
 
-  assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_01").stats.atk, "42");
-  assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_18").stats.spd, "15");
-  assert.equal(specialUnits.getSpecialUnitMovementSpeed("house_special_03"), 16);
-  assert.equal(specialUnits.getSpecialUnitFoodUpkeep("house_special_13"), 4);
+  assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_01").stats.atk, "100");
+  assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_18").stats.spd, "10");
+  assert.equal(specialUnits.getSpecialUnitMovementSpeed("house_special_03"), 13);
+  assert.equal(specialUnits.getSpecialUnitFoodUpkeep("house_special_13"), 1);
 
   assert.notDeepEqual(
     specialUnits.getSpecialUnitTrainingRule("house_special_01"),
@@ -182,8 +173,8 @@ try {
 
   const adaptedWorld = worldAdapter.createCombatWorldFromGameState(adapterFixture);
   const adaptedSpecial = adaptedWorld.territories.capital_player.localGarrison.find((stack) => stack.sourceUnitId === "house_special_01");
-  assert.equal(adaptedSpecial.combatStats.atk, "42", "garrison adapter must preserve per-house attack stats");
-  assert.equal(adaptedSpecial.combatStats.defCav, "82", "garrison adapter must preserve per-house defense stats");
+  assert.equal(adaptedSpecial.combatStats.atk, "100", "garrison adapter must use canonical family attack stats");
+  assert.equal(adaptedSpecial.combatStats.defCav, "55", "garrison adapter must use canonical family cavalry defense");
 
   const completedQueues = queues.tickQueues(adapterFixture, 1);
   const specialSpearQueue = queues.enqueueUnitTraining(completedQueues.state, "player", "house_special_01", 1, "train-special-spear", "capital_player");
