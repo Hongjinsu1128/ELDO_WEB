@@ -2,7 +2,7 @@ import type { ImperialLegacyDefinition } from "./types";
 import { establishVassalage, requestJointAttack, setVassalTributePolicy, type AIFactionEvent } from "./aiFactions";
 import type { BattleResolvedEvent, Command, CommandReport, CommandResult, GameState, GameStore } from "./api";
 import { performCoronation, performGrandLordPromotion } from "./kingdom";
-import { dispatchMarch } from "./march";
+import { dispatchMarchToTerritory } from "./march";
 import { enqueueBuilding, enqueueUnitTraining } from "./queues";
 import { exchangeMarketResources } from "./economy";
 import { tickSimulation } from "./simulation";
@@ -78,13 +78,11 @@ function reduce(
       case "EnqueueUnitTraining":
         return { state: enqueueUnitTraining(state, command.factionId, command.unitType, command.quantity, command.queueId, command.settlementId) };
       case "DispatchMarch": {
-        const target = state.territories.find((territory) => territory.id === command.targetTerritoryId);
-        if (!target) throw new Error(`Unknown target territory: ${command.targetTerritoryId}.`);
         return {
-          state: dispatchMarch(state, {
+          state: dispatchMarchToTerritory(state, {
             id: command.marchId,
             factionId: command.factionId,
-            destination: target.position,
+            targetTerritoryId: command.targetTerritoryId,
             units: command.units,
           }),
         };
