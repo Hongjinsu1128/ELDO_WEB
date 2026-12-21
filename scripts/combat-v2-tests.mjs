@@ -127,7 +127,7 @@ try {
           population: 1000, lordCastleLevel: 1,
           buildingQueue: [{ id: "build-wall", buildingType: "wall", targetLevel: 1, remainingSeconds: 1 }],
           unitQueue: [{ id: "train-archers", unitType: "archer", quantity: 2, remainingSeconds: 1 }] },
-        combatState: { loyalty: 100, loyaltyRecoveryProgressSeconds: 0, localGarrison: { spearman: 5, house_special_01: 2, imperial_guard_01: 1 },
+        combatState: { loyalty: 100, loyaltyRecoveryProgressSeconds: 0, localGarrison: { spearman: 5, house_special_01: 2, imperial_ancient_repeating_ballista: 1 },
           localBuildings: { barracks: 1, legacy_hall: 1 }, wallLevel: 0,
           captureProtection: { protected: false, reason: null, source: null },
           occupation: null, combatTerrain: "plains" } },
@@ -147,7 +147,9 @@ try {
   assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_03"), "cavalry");
   assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_04"), "spearman");
   assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_05"), "archer");
-  assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_guard_01"), "imperial_guard");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_guard_01"), "imperial_guard", "neutral guardian compatibility remains supported");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_ancient_repeating_ballista"), "archer");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_aurelium_heavy_cavalry"), "cavalry");
   const houseProfiles = specialUnits.HOUSE_SPECIAL_UNIT_DEFINITIONS;
   assert.equal(houseProfiles.length, 18, "all 18 houses require explicit special-unit definitions");
   assert.equal(new Set(houseProfiles.map((entry) => JSON.stringify(entry.stats))).size, 18,
@@ -169,6 +171,8 @@ try {
   assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_01").stats.atk, "100");
   assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_18").stats.spd, "10");
   assert.equal(specialUnits.getSpecialUnitMovementSpeed("house_special_03"), 13);
+  assert.equal(specialUnits.getSpecialUnitMovementSpeed("imperial_ancient_repeating_ballista"), 5);
+  assert.equal(specialUnits.getSpecialUnitFoodUpkeep("imperial_aurelium_heavy_cavalry"), 4);
   assert.equal(specialUnits.getSpecialUnitFoodUpkeep("house_special_13"), 1);
   assert.equal(specialUnits.getSpecialUnitGoldUpkeep("house_special_09"), 0.2,
     "Vasquez S5 must expose its additional gold upkeep per unit per hour");
@@ -187,10 +191,17 @@ try {
   const adaptedSpecial = adaptedWorld.territories.capital_player.localGarrison.find((stack) => stack.sourceUnitId === "house_special_01");
   assert.equal(adaptedSpecial.combatStats.atk, "100", "garrison adapter must use canonical family attack stats");
   assert.equal(adaptedSpecial.combatStats.defCav, "55", "garrison adapter must use canonical family cavalry defense");
+  const adaptedImperial = adaptedWorld.territories.capital_player.localGarrison.find((stack) => stack.sourceUnitId === "imperial_ancient_repeating_ballista");
+  assert.equal(adaptedImperial.unitId, "archer", "imperial ballista must use its canonical ranged combat class");
+  assert.equal(adaptedImperial.combatStats.atk, "84", "imperial ballista must use its own base attack stat");
 
   const completedQueues = queues.tickQueues(adapterFixture, 1);
   const specialSpearQueue = queues.enqueueUnitTraining(completedQueues.state, "player", "house_special_01", 1, "train-special-spear", "capital_player");
   const specialArcherQueue = queues.enqueueUnitTraining(completedQueues.state, "player", "house_special_02", 1, "train-special-archer", "capital_player");
+  const imperialBallistaQueue = queues.enqueueUnitTraining(completedQueues.state, "player", "imperial_ancient_repeating_ballista", 1, "train-imperial-ballista", "capital_player");
+  assert.ok(imperialBallistaQueue.territories.find((entry) => entry.id === "capital_player").economyState.unitQueue
+    .some((entry) => entry.unitType === "imperial_ancient_repeating_ballista"),
+  "capturing imperial legacy 01 must unlock recruitment of its canonical ballista unit");
   const spearResources = specialSpearQueue.territories.find((entry) => entry.id === "capital_player").economyState.resources;
   const archerResources = specialArcherQueue.territories.find((entry) => entry.id === "capital_player").economyState.resources;
   assert.notDeepEqual(spearResources, archerResources,
@@ -210,7 +221,7 @@ try {
   const specialMarchOrigin = specialMarchState.territories.find((entry) => entry.id === "capital_player");
   assert.equal(specialMarchOrigin.combatState.localGarrison.house_special_01, 1,
     "dispatching one special unit must preserve the remaining special garrison");
-  assert.equal(specialMarchOrigin.combatState.localGarrison.imperial_guard_01, 1,
+  assert.equal(specialMarchOrigin.combatState.localGarrison.imperial_ancient_repeating_ballista, 1,
     "dispatching another unit must not erase a different special garrison");
   assert.equal(specialMarchState.marches.find((entry) => entry.id === "special-unit-dispatch").units.house_special_01, 1,
     "special unit identity must be retained in the march payload");
@@ -224,8 +235,8 @@ try {
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison[1].unitId, "cavalry",
     "house special 01 must use the spearman archetype profile");
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison[1].sourceUnitId, "house_special_01");
-  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[2].unitId, "imperial_guard");
-  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[2].sourceUnitId, "imperial_guard_01");
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[2].unitId, "archer");
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[2].sourceUnitId, "imperial_ancient_repeating_ballista");
   assert.equal(adaptedWorldA.territories.capital_player.localBuildings.barracks, 1);
   assert.equal(adaptedWorldA.territories.neutral_village.localGarrison.length, 0,
     "neutral/non-capital settlements must not inherit faction garrison");
