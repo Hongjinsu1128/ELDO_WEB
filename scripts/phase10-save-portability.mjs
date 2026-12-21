@@ -34,6 +34,45 @@ try {
       canonicalOutputHash: "c".repeat(64),
     }],
   };
+  const neutralTerritory = initial.territories.find((territory) => territory.ownerFactionId === null);
+  assert.ok(neutralTerritory, "fixture must contain a neutral territory for relic excavation persistence");
+  const activeExcavation = {
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id === neutralTerritory.id
+      ? {
+        ...territory,
+        kind: "ruin",
+        imperialLegacyId: "imperial_legacy_01",
+        relicExcavation: {
+          factionId: initial.factions[0].id,
+          remainingSeconds: 2880,
+          startedByMarchId: "phase10-barent-excavation",
+          acceleratedByBarent: true,
+        },
+      }
+      : territory),
+  };
+  assert.equal(isGameState(activeExcavation), true,
+    "an active neutral-ruin excavation must satisfy the persisted game-state contract");
+  const excavationRoundTrip = importGameState(exportGameState(activeExcavation));
+  const restoredExcavation = excavationRoundTrip.territories.find((territory) => territory.id === neutralTerritory.id);
+  assert.deepEqual(restoredExcavation?.relicExcavation, {
+    factionId: initial.factions[0].id,
+    remainingSeconds: 2880,
+    startedByMarchId: "phase10-barent-excavation",
+    acceleratedByBarent: true,
+  }, "portable save export/import must preserve the active excavation timer and its attribution");
+  const invalidExcavationStates = [
+    { ...activeExcavation, territories: activeExcavation.territories.map((territory) => territory.id === neutralTerritory.id
+      ? { ...territory, relicExcavation: { ...territory.relicExcavation, remainingSeconds: -1 } } : territory) },
+    { ...activeExcavation, territories: activeExcavation.territories.map((territory) => territory.id === neutralTerritory.id
+      ? { ...territory, ownerFactionId: initial.factions[0].id } : territory) },
+    { ...activeExcavation, territories: activeExcavation.territories.map((territory) => territory.id === neutralTerritory.id
+      ? { ...territory, kind: "village" } : territory) },
+  ];
+  assert.ok(invalidExcavationStates.every((state) => isGameState(state) === false),
+    "negative timers, owned ruins and non-ruin excavation records must be rejected");
+
   const exported = exportGameState(stateWithReplay);
   const imported = importGameState(exported);
   assert.deepEqual(imported.combatReplays, [replayFixture],
@@ -78,7 +117,7 @@ try {
   }
 
   console.log("Phase 10 portable save: PASS");
-  console.log("Checks: export/import round-trip, progressed state preservation, corrupt format rejection, unsupported version rejection.");
+  console.log("Checks: export/import round-trip, active relic excavation timer persistence, invalid excavation rejection, progressed state preservation, corrupt format rejection, unsupported version rejection.");
 } finally {
   await server.close();
 }
