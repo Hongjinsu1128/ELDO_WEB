@@ -11,7 +11,7 @@ try {
   const { performCoronation, performGrandLordPromotion } = await load("/src/core/kingdom.ts");
   const { recordHegemonyVictory } = await load("/src/core/victory.ts");
   const { isGameState, serializeGameState, deserializeGameState, exportGameState, importGameState,
-    migrateGameState, saveGameState, loadGameState } = await load("/src/core/storage.ts");
+    migrateGameState, saveGameState, loadGameState, getGameStateValidationReport } = await load("/src/core/storage.ts");
   const { createGameStore } = await load("/src/core/store.ts");
   const { loadGame } = await load("/src/core/persistence.ts");
   const { appendChronicle, isChronicleList, queryChronicle, CHRONICLE_EVENT_CATEGORY,
@@ -71,6 +71,7 @@ try {
   assert.equal(battleEvent.primaryFactionName, player.name);
   assert.equal(battleEvent.atSeconds, battle.state.elapsedSeconds);
   assert.deepEqual(log.map((e) => e.id), ["chr_000001", "chr_000002"]);
+  if (!isGameState(battle.state)) console.error("Chronicle capture validation", getGameStateValidationReport(battle.state), JSON.stringify({ territories: battle.state.territories.filter((t) => t.ownerFactionId).map((t) => ({ id: t.id, owner: t.ownerFactionId, kind: t.kind, garrison: t.combatState.localGarrison })), marches: battle.state.marches, assessments: battle.state.aiCombatAssessments }));
   assert.equal(isGameState(battle.state), true);
 
   // Name snapshots do not follow later renames.
