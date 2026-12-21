@@ -106,21 +106,19 @@ try {
   const capitalBuild = enqueueBuilding(initial, overlord.id, "lumber_mill", "capital-build-test", capitalId);
   assert.equal(capitalBuild.factions.find((faction) => faction.id === overlord.id)?.queues.buildings[0]?.remainingSeconds,
     60, "capital construction command must resolve against the capital");
-  const ownedVillageState = {
-    ...initial,
-    territories: initial.territories.map((territory) => territory.id === extraSettlement?.id
-      ? { ...territory, ownerFactionId: overlord.id } : territory),
-  };
-  if (extraSettlement) {
-    assert.throws(() => enqueueBuilding(ownedVillageState, overlord.id, "lumber_mill",
-      "non-capital-build-test", extraSettlement.id), /no independent queue in schema v3/);
-  }
 
   // D6: schema-v3 faction data is projected to the capital only. Other
   // settlements must not receive invented buildings, queues, or local stock.
   const extraSettlement = initial.territories.find((territory) =>
     territory.ownerFactionId === null && territory.kind === "village");
   assert.ok(extraSettlement, "fixture requires an unowned village");
+  const ownedVillageState = {
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id === extraSettlement.id
+      ? { ...territory, ownerFactionId: overlord.id } : territory),
+  };
+  assert.throws(() => enqueueBuilding(ownedVillageState, overlord.id, "lumber_mill",
+    "non-capital-build-test", extraSettlement.id), /no independent queue in schema v3/);
   const projectionState = {
     ...initial,
     territories: initial.territories.map((territory) => territory.id === extraSettlement.id
