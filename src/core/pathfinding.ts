@@ -30,7 +30,9 @@ export function findMarchPath(state: GameState, origin: {x:number;y:number}, des
   const offsets=[{x:0,y:-1},{x:-1,y:0},{x:1,y:0},{x:0,y:1}];
   while(queue.size){const current=queue.pop()!;if(current.cost!==distances.get(current.key)||current.steps!==steps.get(current.key))continue;if(current.key===goalKey)break;
     for(const offset of offsets){const x=current.x+offset.x,y=current.y+offset.y,nextKey=String(x)+","+String(y),tile=tiles.get(nextKey);if(!tile || tile.terrain === "ocean" || tile.terrain === "shallow_water")continue;
-      const nextCost=current.cost+(terrainCosts[tile.terrain]??1),nextSteps=current.steps+1,oldCost=distances.get(nextKey),oldSteps=steps.get(nextKey);
+      const currentTile=tiles.get(current.key)!;
+      const edgeCost=((terrainCosts[currentTile.terrain]??1)+(terrainCosts[tile.terrain]??1))/2;
+      const nextCost=current.cost+edgeCost,nextSteps=current.steps+1,oldCost=distances.get(nextKey),oldSteps=steps.get(nextKey);
       if(oldCost!==undefined&&(nextCost>oldCost||(nextCost===oldCost&&nextSteps>=oldSteps!)))continue;
       distances.set(nextKey,nextCost);steps.set(nextKey,nextSteps);previous.set(nextKey,current.key);queue.push({key:nextKey,x,y,cost:nextCost,steps:nextSteps});
     }
