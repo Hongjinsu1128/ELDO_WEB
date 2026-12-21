@@ -112,6 +112,39 @@ try {
   assert.equal(isGameState(neutralResult.state), true,
     "neutral V2 settlement must preserve GameState validity");
 
+  // RAID loot is settled once by Combat V2; returning the march must not credit it again.
+  const raidTarget = target;
+  const raidPath = path;
+  const raidFixture = {
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id === raidTarget.id
+      ? { ...territory, combatState: { ...territory.combatState, localGarrison: {
+        spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0,
+      } } }
+      : territory),
+    marches: [{
+      id: "phase12-raid-loot-march",
+      factionId: attacker.id,
+      origin: origin.position,
+      destination: raidTarget.position,
+      units: { archer: 100 },
+      status: "outbound",
+      combatOrder: "raid",
+      remainingSeconds: 1,
+      cargo: {},
+      pathTileKeys: raidPath,
+    }],
+  };
+  const raidArrival = tickSimulation(raidFixture, { dtSeconds: 1 });
+  const raidAttackerAfterArrival = raidArrival.state.factions.find((faction) => faction.id === attacker.id);
+  assert.ok(raidAttackerAfterArrival.resources.wood > attacker.resources.wood,
+    "successful V2 RAID must credit loot at settlement");
+  const returningRaid = raidArrival.state.marches.find((march) => march.id === "phase12-raid-loot-march");
+  const raidReturn = tickSimulation(raidArrival.state, { dtSeconds: returningRaid.remainingSeconds });
+  const raidAttackerAfterReturn = raidReturn.state.factions.find((faction) => faction.id === attacker.id);
+  assert.equal(raidAttackerAfterReturn.resources.wood, raidAttackerAfterArrival.resources.wood,
+    "returning march must not credit already-settled RAID loot a second time");
+
   console.log("Phase 12 battle report: PASS");
   console.log("Checks: valid hostile battle fixture, deterministic casualty totals, chronicle/report consistency, valid resulting state.");
 } finally {
