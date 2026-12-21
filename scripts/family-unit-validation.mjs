@@ -13,7 +13,7 @@ try {
     "all 18 family variants and two imperial legacy variants must satisfy the design constraints");
   assert.equal(new Set(FAMILY_SPECIAL_UNITS.map((unit) => unit.familyName)).size, 18);
   assert.equal(new Set(FAMILY_SPECIAL_UNITS.map((unit) => unit.unitName)).size, 18);
-  assert.equal(FAMILY_SPECIAL_UNITS.filter((unit) => unit.specialRule !== null).length, 15);
+  assert.equal(FAMILY_SPECIAL_UNITS.filter((unit) => unit.specialRule !== null).length, 16);
   assert.equal(FAMILY_SPECIAL_UNITS[8].stats.cavalryDefense, 42,
     "Vasquez defense is clamped to the -40% class variation boundary");
   assert.equal(IMPERIAL_SPECIAL_UNITS[0].stats.attack, 126,
