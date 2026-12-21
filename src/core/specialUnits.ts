@@ -82,6 +82,14 @@ export function getSpecialUnitCombatProfile(unitId: string): CombatUnitId | null
   return null;
 }
 
+export function getSpecialUnitMovementSpeed(unitId: string): number | null {
+  return getHouseSpecialUnitDefinition(unitId) ? Number(getHouseSpecialUnitDefinition(unitId)!.stats.spd) : null;
+}
+
+export function getSpecialUnitFoodUpkeep(unitId: string): number | null {
+  return getHouseSpecialUnitDefinition(unitId) ? Number(getHouseSpecialUnitDefinition(unitId)!.stats.food) : null;
+}
+
 export function getSpecialUnitTrainingRule(unitId: string): SpecialUnitTrainingRule | null {
   const house = getHouseSpecialUnitDefinition(unitId);
   if (house) return house.training;
