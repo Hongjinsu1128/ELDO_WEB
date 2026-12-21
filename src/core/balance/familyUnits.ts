@@ -120,7 +120,8 @@ export function validateFamilySpecialUnits(units:readonly FamilySpecialUnitDefin
   const weakness=(["attack","infantryDefense","cavalryDefense","speed","carry"] as const).some(k=>base[k]>0&&u.stats[k]<=base[k]*.85)
    ||u.stats.foodUpkeep>=base.foodUpkeep+1||u.costMultiplier>minCost+1e-9;
   if(!weakness)errors.push(`${u.unitId}: at least one measurable weakness is required.`);
-  if(u.specialRule&& !["S1","S2","S3","S4","S5","S6","S7","S8","S9","SIEGE_COUNTER"].includes(u.specialRule.code))errors.push(`${u.unitId}: special rule is outside the catalogue.`);\n  if(getFamilyUnitModifierProduct(u)>1.25+1e-9)errors.push(`${u.unitId}: combined regional/special modifier exceeds the 1.25 cap.`);
+  if(u.specialRule&& !["S1","S2","S3","S4","S5","S6","S7","S8","S9","SIEGE_COUNTER"].includes(u.specialRule.code))errors.push(`${u.unitId}: special rule is outside the catalogue.`);
+  if(getFamilyUnitModifierProduct(u)>1.25+1e-9)errors.push(`${u.unitId}: combined regional/special modifier exceeds the 1.25 cap.`);
  }
  return errors;
 }
