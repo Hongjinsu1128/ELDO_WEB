@@ -1,7 +1,7 @@
 const ASSET_ATLAS = `${import.meta.env.BASE_URL}assets/eldoria/ui/atlases/building-resource-atlas.webp`;
 import { BUILDING_DEFINITIONS, RESOURCE_DEFINITIONS, type BuildingType } from "../../core";
 import { calculateSettlementEconomyRates, RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
-import { useGameSnapshot } from "../hooks/useGame";
+import { useGameSnapshot, useUiState } from "../hooks/useGame";
 
 const RESOURCE_SITES: { building: BuildingType; asset: string; note: string }[] = [
   { building: "lumber_mill", asset: "lumber_mill", note: "목재 생산" },
@@ -28,27 +28,37 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
   onSelectBuilding: (building: BuildingType) => void;
 }) {
   const snapshot = useGameSnapshot();
+  const { selectedId } = useUiState();
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
   if (!player) return <section className="village-view"><p>통치 세력을 찾을 수 없습니다.</p></section>;
   const capital = snapshot.territories.find((territory) =>
     territory.ownerFactionId === player.id && territory.kind === "capital");
-  if (!capital?.economyState || !capital.combatState) {
-    return <section className="village-view"><p>수도 정착지 데이터를 불러올 수 없습니다.</p></section>;
+  const selectedCoordinates = selectedId?.startsWith("tile:")
+    ? selectedId.slice(5).split(",").map(Number) : null;
+  const selectedTerritory = selectedCoordinates?.length === 2
+    ? snapshot.territories.find((territory) =>
+      territory.position.x === selectedCoordinates[0] && territory.position.y === selectedCoordinates[1])
+    : undefined;
+  const activeSettlement = selectedTerritory?.ownerFactionId === player.id ? selectedTerritory : capital;
+  if (!activeSettlement?.economyState || !activeSettlement.combatState) {
+    return <section className="village-view"><p>정착지 데이터를 불러올 수 없습니다.</p></section>;
   }
-  const rates = calculateSettlementEconomyRates(snapshot, capital.id);
+  const isCapital = activeSettlement.kind === "capital";
+  const settlementLabel = isCapital ? "수도" : activeSettlement.kind === "city" ? "도시" : "마을";
+  const rates = calculateSettlementEconomyRates(snapshot, activeSettlement.id);
   const productionMultiplier = player.relicEffects.filter((effect) => effect.type === "resource_production")
     .reduce((value, effect) => value * (1 + Math.max(0, effect.value)), 1);
-  const localBuildings = capital.combatState.localBuildings;
+  const localBuildings = activeSettlement.combatState.localBuildings;
   const lumberLevel = localBuildings.lumber_mill ?? 0;
   const farmLevel = localBuildings.farm ?? 0;
-  const trainedUnits = Object.values(capital.combatState.localGarrison).reduce<number>((sum, count) => sum + (count ?? 0), 0);
-  const queuedUnits = capital.economyState.unitQueue.reduce((sum, entry) => sum + entry.quantity, 0);
+  const trainedUnits = Object.values(activeSettlement.combatState.localGarrison).reduce<number>((sum, count) => sum + (count ?? 0), 0);
+  const queuedUnits = activeSettlement.economyState.unitQueue.reduce((sum, entry) => sum + entry.quantity, 0);
 
   return (
     <section className="village-view" aria-label="마을 중심 화면">
       <div className="village-view-heading">
-        <div><span className="village-eyebrow">YOUR DOMAIN · CAPITAL</span><h1>{player.name}의 영지</h1></div>
-        <span className="village-population"><i /> 수도 중심지 · 대륙 개척의 시작</span>
+        <div><span className="village-eyebrow">YOUR DOMAIN · {isCapital ? "CAPITAL" : "SETTLEMENT"}</span><h1>{player.name}의 {settlementLabel}</h1></div>
+        <span className="village-population"><i /> {settlementLabel} 관리 · {activeSettlement.id}</span>
       </div>
       <div className="village-layout">
         <section className="village-production" aria-label="생산지">
@@ -95,10 +105,10 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
 
         <section className="village-town" aria-label="마을 건물">
           <div className="village-town-land">
-            <div className="village-town-banner"><span>THE CAPITAL · EST. YEAR 01</span><strong>수도 중심 구역</strong><small>당신의 깃발이 처음 세워진 곳</small></div>
-            <div className="village-castle" aria-label="수도 성채">
+            <div className="village-town-banner"><span>{isCapital ? "THE CAPITAL" : "SETTLEMENT DISTRICT"}</span><strong>{settlementLabel} 중심 구역</strong><small>{activeSettlement.id}</small></div>
+            <div className="village-castle" aria-label={isCapital ? "수도 성채" : "정착지 중심 건물"}>
               <span className="village-castle-art village-asset-sprite asset-castle" style={{ backgroundImage: `url(${ASSET_ATLAS})` }} aria-hidden="true" />
-              <strong>영주의 성</strong><small>왕국의 심장</small>
+              <strong>{isCapital ? "영주의 성" : "마을 중심 건물"}</strong><small>{isCapital ? "왕국의 심장" : "정착지 중심"}</small>
             </div>
             {TOWN_BUILDINGS.map(({ building, asset, slot }) => {
               const level = localBuildings[building] ?? 0;
@@ -112,7 +122,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
                 </button>
               );
             })}
-            <div className="village-district-caption"><span>CAPITAL DISTRICT</span><strong>영주의 수도</strong></div>
+            <div className="village-district-caption"><span>{isCapital ? "CAPITAL DISTRICT" : "SETTLEMENT DISTRICT"}</span><strong>{activeSettlement.id}</strong></div>
           </div>
           <footer className="village-town-legend"><span>시설을 선택해 건설하고 영지를 성장시키세요.</span><span>시설 위치 고정</span></footer>
         </section>
