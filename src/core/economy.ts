@@ -128,7 +128,7 @@ function getSettlementRates(state: GameState, territoryId: string): ResourceRate
   const units = territory.combatState.localGarrison;
   for (const [unitType, quantity] of Object.entries(units)) {
     const upkeep = UNIT_UPKEEP_PER_HOUR[unitType as UnitType] ?? SPECIAL_UNIT_UPKEEP_PER_HOUR;
-    rates.food -= quantity * upkeep.food * (1 - foodUpkeepReduction);
+    rates.food -= (quantity ?? 0) * upkeep.food * (1 - foodUpkeepReduction);
   }
   for (const march of state.marches) {
     if (march.factionId !== faction.id) continue;
