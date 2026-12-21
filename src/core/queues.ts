@@ -1,6 +1,7 @@
 import { BUILDING_DEFINITIONS, HOUSE_LEGACY_DEFINITIONS } from "./constants";
 import { getImperialSpecialUnitForLegacyId } from "./balance/familyUnits";
 import { getSpecialUnitTrainingRule } from "./specialUnits";
+import { BASE_UNIT_ARCHETYPES } from "./balance/unitArchetypes";
 import type { BuildingType, ResourceAmounts, UnitType } from "./types";
 import type {
   BuildingQueueEntry,
@@ -46,13 +47,11 @@ export const BUILDING_QUEUE_RULES: Record<BuildingType, (targetLevel: number) =>
   legacy_hall: (level) => ({ cost: { wood: 100 * level, stone: 100 * level, gold: 50 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
 };
 
-export const UNIT_QUEUE_RULES: Record<UnitType, QueueItemDefinition> = {
-  spearman: { cost: { wood: 10, iron: 2, food: 2 }, durationSeconds: 15 },
-  archer: { cost: { wood: 12, iron: 1, food: 2 }, durationSeconds: 18 },
-  cavalry: { cost: { wood: 15, iron: 20, food: 8, gold: 5 }, durationSeconds: 45 },
-  ram: { cost: { wood: 80, stone: 30, iron: 25, gold: 10 }, durationSeconds: 90 },
-  catapult: { cost: { wood: 100, stone: 60, iron: 35, gold: 15 }, durationSeconds: 120 },
-};
+export const UNIT_QUEUE_RULES: Record<UnitType, QueueItemDefinition> = Object.fromEntries(
+  Object.entries(BASE_UNIT_ARCHETYPES).map(([unitId, unit]) => [unitId, {
+    cost: unit.cost, durationSeconds: unit.trainingDurationSeconds,
+  }]),
+) as Record<UnitType, QueueItemDefinition>;
 
 export interface QueueCompletion {
   factionId: string;
@@ -97,8 +96,9 @@ function hasImperialUnitUnlock(faction: FactionGameState, unitId: string): boole
 }
 
 function unitBuildingRequirement(unitType: string): BuildingType {
-  if (unitType === "cavalry") return "stable";
-  if (unitType === "ram" || unitType === "catapult") return "siege_workshop";
+  if (Object.prototype.hasOwnProperty.call(BASE_UNIT_ARCHETYPES, unitType)) {
+    return BASE_UNIT_ARCHETYPES[unitType as UnitType].requiredBuilding;
+  }
   if (unitType.startsWith("house_special_") || unitType.startsWith("imperial_guard_") || unitType.startsWith("imperial_")) return "legacy_hall";
   return "barracks";
 }
