@@ -382,6 +382,16 @@ try {
   const duplicateApply = settlement.applyCombatResult(applied.state, settlementInput, settlementResult);
   assert.equal(duplicateApply.idempotent, true);
   assert.equal(duplicateApply.state.revision, applied.state.revision);
+  assert.equal(
+    duplicateApply.state.factions.attacker.resourcesQ.wood,
+    applied.state.factions.attacker.resourcesQ.wood,
+    "duplicate battle application must not credit raid loot twice",
+  );
+  assert.equal(
+    duplicateApply.state.factions.defender.resourcesQ.wood,
+    applied.state.factions.defender.resourcesQ.wood,
+    "duplicate battle application must not debit the defender twice",
+  );
 
   const releasedWorld = settlement.releaseCombatReservations(reservedWorld, "settle-test");
   assert.equal(releasedWorld.unitStacks["a-1"].state, "garrison");
