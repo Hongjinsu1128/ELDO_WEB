@@ -137,6 +137,8 @@ export interface GameState {
   victory?: VictoryState;
   /** Append-only World Chronicle (Phase 8.1). Never pruned; see docs/PHASE8_WORLD_CHRONICLE.md. */
   chronicle: ChronicleEvent[];
+  /** Canonical, JSON-safe Combat V2 replay envelopes, stored as verified serialized strings. */
+  combatReplays?: string[];
 }
 
 export interface StorageLike {
@@ -294,6 +296,8 @@ export function isGameState(value: unknown): value is GameState {
   return isRecord(value)
     && value.schemaVersion === GAME_STATE_SCHEMA_VERSION
     && isChronicleList(value.chronicle)
+    && (value.combatReplays === undefined || Array.isArray(value.combatReplays)
+      && value.combatReplays.every((record) => typeof record === "string"))
     && isGameStateBody(value);
 }
 
