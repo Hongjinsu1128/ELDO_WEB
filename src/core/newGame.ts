@@ -34,7 +34,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     relicEffects: [],
   }));
 
-  const territories: TerritoryState[] = [
+  const territories: Array<Omit<TerritoryState, "economyState" | "combatState">> = [
     ...world.factionSpawns.map((spawn): TerritoryState => ({
       id: `capital_${spawn.factionId}`,
       ownerFactionId: spawn.factionId,
@@ -62,10 +62,10 @@ export function createInitialState(options: NewGameOptions): GameState {
 
   // Every generated settlement now receives an explicit local Combat V2 state.
   // All economic and military state is born directly on each settlement in schema v4.
-  const territoriesWithCombatState = territories.map((territory): TerritoryState => {
+  const territoriesWithCombatState: TerritoryState[] = territories.map((territory): TerritoryState => {
     const isCapital = territory.kind === "capital" && territory.ownerFactionId !== null;
-    const faction = isCapital
-      ? factions.find((entry) => entry.id === territory.ownerFactionId)
+    const spawn = isCapital
+      ? world.factionSpawns.find((entry) => entry.factionId === territory.ownerFactionId)
       : undefined;
     const tile = world.tiles.find((entry) =>
       entry.x === territory.position.x && entry.y === territory.position.y);
@@ -78,11 +78,11 @@ export function createInitialState(options: NewGameOptions): GameState {
         : tile.terrain === "snowfield" || tile.terrain === "tundra"
           ? "snow"
           : "plains";
-    const localBuildings = { ...(faction?.buildings ?? {}) };
+    const localBuildings = {};
     return {
       ...territory,
       economyState: {
-        resources: isCapital && faction ? { ...faction.resources } : { ...{"wood":0,"stone":0,"iron":0,"food":0,"gold":0} },
+        resources: isCapital ? { ...PROVISIONAL_START_RESOURCES } : { ...{"wood":0,"stone":0,"iron":0,"food":0,"gold":0} },
         storageCapacity: { ...{"wood":800,"stone":800,"iron":800,"food":800,"gold":800} },
         population: isCapital ? 1000 : territory.kind === "village" ? 250 : 0,
         lordCastleLevel: isCapital ? 1 : 0,
@@ -93,11 +93,11 @@ export function createInitialState(options: NewGameOptions): GameState {
         loyalty: isCapital || territory.kind !== "village" ? 100 : 0,
         loyaltyRecoveryProgressSeconds: 0,
         localGarrison: {
-          spearman: faction?.units.spearman ?? (territory.kind === "village" ? NEUTRAL_VILLAGE_GARRISON.spearman : 0),
-          archer: faction?.units.archer ?? (territory.kind === "village" ? NEUTRAL_VILLAGE_GARRISON.archer : 0),
-          cavalry: faction?.units.cavalry ?? 0,
-          ram: faction?.units.ram ?? 0,
-          catapult: faction?.units.catapult ?? 0,
+          spearman: spawn?.isPlayer ? 5 : territory.kind === "village" ? NEUTRAL_VILLAGE_GARRISON.spearman : 0,
+          archer: territory.kind === "village" ? NEUTRAL_VILLAGE_GARRISON.archer : 0,
+          cavalry: 0,
+          ram: 0,
+          catapult: 0,
         },
         localBuildings,
         wallLevel: localBuildings.wall ?? 0,
