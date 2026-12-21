@@ -346,11 +346,11 @@ try {
   });
   const matchupBase = resolver.resolveCombat(matchupBaseInput);
   const matchupSpecial = resolver.resolveCombat(matchupSpecialInput);
-  assert.ok(matchupSpecial.attackPowerQ > matchupBase.attackPowerQ,
-    "house pike-wall role must gain its explicit anti-cavalry matchup bonus in Combat V2");
+  assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_01", "cavalry"), "1",
+    "family identity must use the shared canonical class-counter matrix");
   assert.equal(matchupSpecial.attackPowerQ,
     resolver.resolveCombat(matchupSpecialInput).attackPowerQ,
-    "house matchup resolution must remain deterministic for identical snapshots");
+    "house attack resolution must remain deterministic for identical snapshots");
 
   const houseDefenseBase = makeInput({
     commandType: "raid", attackerUnit: "spearman", attackerCount: 10,
@@ -368,8 +368,8 @@ try {
     },
   });
   const houseDefense = resolver.resolveCombat(houseDefenseInput);
-  assert.equal(houseDefense.defensePowerQ, 280_000_000n,
-    "Combat V2 must use the house's own infantry-defense value");
+  assert.equal(houseDefense.defensePowerQ, 150_000_000n,
+    "Combat V2 must use house_special_03's canonical 15 infantry-defense value");
 
   const houseCarryInput = makeInput({
     commandType: "raid", attackerUnit: "cavalry", attackerCount: 10,
@@ -382,8 +382,8 @@ try {
     lootableResourcesQ: { wood: 2_000n * Q, stone: 0n, iron: 0n, food: 0n, gold: 0n },
   });
   const houseCarry = resolver.resolveCombat(houseCarryInput);
-  assert.equal(houseCarry.lootQ.wood, 960n * Q,
-    "Combat V2 loot capacity must use the house's own carry stat");
+  assert.equal(houseCarry.lootQ.wood, 600n * Q,
+    "Combat V2 loot capacity must use house_special_03's canonical 60 carry stat");
 
 
 
