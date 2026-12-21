@@ -158,21 +158,14 @@ try {
   assert.equal(familyUnits.getImperialSpecialUnitForLegacyId("imperial_legacy_02").unitId, "imperial_ancient_repeating_ballista");
   const houseProfiles = specialUnits.HOUSE_SPECIAL_UNIT_DEFINITIONS;
   assert.equal(houseProfiles.length, 18, "all 18 houses require explicit special-unit definitions");
+  assert.ok(houseProfiles.every((entry) => !("matchups" in entry)),
+    "family units must use the shared canonical matchup matrix without per-unit overrides");
   assert.equal(new Set(houseProfiles.map((entry) => JSON.stringify(entry.stats))).size, 18,
     "all 18 houses must have independently differentiated six-stat profiles");
   assert.equal(new Set(houseProfiles.map((entry) => JSON.stringify(entry.training))).size, 18,
     "all 18 houses must have independently tuned recruitment costs and durations");
   assert.equal(new Set(houseProfiles.map((entry) => entry.role)).size, 18,
     "all 18 houses must have distinct tactical role identities");
-  assert.ok(houseProfiles.every((entry) => Object.values(entry.matchups).every((value) => value === "1")),
-    "family identity must not override the shared canonical class-counter matrix");
-  assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_01", "cavalry"), "1");
-  assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_03", "archer"), "1");
-  assert.equal(specialUnits.getSpecialUnitMatchupModifier("unknown_unit", "cavalry"), "1");
-  assert.equal(specialUnits.ignoresCavalryCounter("house_special_07"), true,
-    "family S2 must remove the canonical cavalry counter for its designated unit");
-  assert.equal(specialUnits.ignoresCavalryCounter("house_special_06"), false,
-    "family units without S2 must retain the canonical class counter");
 
   assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_01").stats.atk, "100");
   assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_18").stats.spd, "10");
