@@ -170,7 +170,7 @@ export function dispatchMarch(state: GameState, options: DispatchMarchOptions): 
     ? territory
     : {
       ...territory,
-      combatState: territory.combatState ? {
+      combatState: {
         ...territory.combatState,
         localGarrison: {
           spearman: nextGarrison.spearman ?? 0,
@@ -179,7 +179,7 @@ export function dispatchMarch(state: GameState, options: DispatchMarchOptions): 
           ram: nextGarrison.ram ?? 0,
           catapult: nextGarrison.catapult ?? 0,
         },
-      } : undefined,
+      },
     });
 
   const march: MarchState = {
