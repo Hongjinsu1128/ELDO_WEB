@@ -393,14 +393,18 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
               ? <p className="hud-muted">활성화된 AI 세력이 없습니다.</p>
               : <ul className="hud-queue ai-faction-status">
                 {snapshot.factions.filter((faction) => faction.aiControlled).map((faction) => {
-                  const owned = snapshot.territories.filter((territory) => territory.ownerFactionId === faction.id).length;
-                  const army = Object.values(faction.units).reduce<number>((sum, count) => sum + (count ?? 0), 0);
+                  const factionSettlements = snapshot.territories.filter((territory) => territory.ownerFactionId === faction.id);
+                  const owned = factionSettlements.length;
+                  const army = factionSettlements.reduce((sum, territory) => sum
+                    + Object.values(territory.combatState?.localGarrison ?? {}).reduce<number>((total, count) => total + (count ?? 0), 0), 0);
+                  const buildingQueueCount = factionSettlements.reduce((sum, territory) => sum + (territory.economyState?.buildingQueue.length ?? 0), 0);
+                  const unitQueueCount = factionSettlements.reduce((sum, territory) => sum + (territory.economyState?.unitQueue.length ?? 0), 0);
                   const activeMarches = snapshot.marches.filter((march) => march.factionId === faction.id);
                   return (
                     <li key={faction.id}>
                       <strong>{faction.name}</strong>
                       <span>거점 {owned} · 병력 {army} · 진행 행군 {activeMarches.length}</span>
-                      <span>건설 대기 {faction.queues.buildings.length} · 훈련 대기 {faction.queues.units.length}</span>
+                      <span>건설 대기 {buildingQueueCount} · 훈련 대기 {unitQueueCount}</span>
                       <span>다음 판단: {faction.nextAiDecisionAt === undefined
                         ? "예약 없음" : formatAiCountdown(faction.nextAiDecisionAt - snapshot.elapsedSeconds)}</span>
                     </li>
