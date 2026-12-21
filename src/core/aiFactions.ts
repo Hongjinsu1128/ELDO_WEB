@@ -6,6 +6,7 @@ import type { BuildingType, ResourceType } from "./types";
 import type { FactionGameState, GameState } from "./storage";
 import { appendChronicle } from "./chronicle";
 import { getUnlockedUnitTypes } from "./legacy";
+import { countGarrisonByCombatProfile, getSpecialUnitCombatProfile } from "./specialUnits";
 import { deserializeCombatReplayRecord, toCombatAIOutcome } from "./combatV2/consumers";
 
 export type TributePolicy = "generous" | "standard" | "harsh";
@@ -480,7 +481,13 @@ function queueAutonomousDecision(
       .filter((unitId) => !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unitId))
       .sort();
     const trainingCandidates = (refreshedCapital.combatState.localBuildings.legacy_hall ?? 0) > 0
-      ? [...unlockedSpecialUnits, "spearman"]
+      ? unlockedSpecialUnits.sort((a, b) => {
+        const profileA = getSpecialUnitCombatProfile(a);
+        const profileB = getSpecialUnitCombatProfile(b);
+        const countA = profileA ? countGarrisonByCombatProfile(refreshedCapital.combatState.localGarrison, profileA) : 0;
+        const countB = profileB ? countGarrisonByCombatProfile(refreshedCapital.combatState.localGarrison, profileB) : 0;
+        return countA - countB || a.localeCompare(b);
+      }).concat("spearman")
       : ["spearman"];
     for (const unitType of trainingCandidates) {
       try {
