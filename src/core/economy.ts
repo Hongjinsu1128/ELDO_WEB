@@ -1,6 +1,7 @@
 import { BUILDING_DEFINITIONS } from "./constants";
 import type { BuildingType, ResourceAmounts, ResourceType, UnitType } from "./types";
 import type { FactionGameState, GameState, MarchState } from "./storage";
+import { getReservedTransportStorage } from "./resourceTransport";
 
 /** Simulation speed is a multiplier over real elapsed seconds. */
 export type GameSpeed = 1 | 5 | 20;
@@ -165,7 +166,10 @@ export function exchangeMarketResources(
   const received = lots * MARKET_EXCHANGE_RULES[`${resource}PerLot`];
   if (!Number.isSafeInteger(goldCost) || !Number.isSafeInteger(received)) throw new Error("Market exchange amount is outside the safe integer range.");
   if (local.resources.gold < goldCost) throw new Error("Insufficient settlement gold for market exchange.");
-  if (local.resources[resource] + received > local.storageCapacity[resource]) throw new Error("Market exchange would exceed this settlement's storage capacity.");
+  const reservedIncoming = getReservedTransportStorage(state, settlement.id, resource);
+  if (local.resources[resource] + received + reservedIncoming > local.storageCapacity[resource]) {
+    throw new Error("Market exchange would exceed unreserved settlement storage capacity.");
+  }
   const resources = { ...local.resources, gold: local.resources.gold - goldCost, [resource]: local.resources[resource] + received };
   const territories = state.territories.map((territory) => territory.id === settlement.id
     ? { ...territory, economyState: { ...local, resources } } : territory);
@@ -274,10 +278,17 @@ export function tickEconomy(
     const localRates = getSettlementRates(state, territory.id);
     const resources = { ...territory.economyState.resources };
     for (const resource of RESOURCE_TYPES) {
-      resources[resource] = Math.min(
-        territory.economyState.storageCapacity[resource],
-        Math.max(0, resources[resource] + localRates[resource] * hours),
-      );
+      const nextBalance = Math.max(0, resources[resource] + localRates[resource] * hours);
+      if (localRates[resource] >= 0) {
+        const reservedStorage = getReservedTransportStorage(state, territory.id, resource);
+        const effectiveCapacity = Math.max(
+          resources[resource],
+          territory.economyState.storageCapacity[resource] - reservedStorage,
+        );
+        resources[resource] = Math.min(effectiveCapacity, nextBalance);
+      } else {
+        resources[resource] = nextBalance;
+      }
     }
     return { ...territory, economyState: { ...territory.economyState, resources } };
   });
