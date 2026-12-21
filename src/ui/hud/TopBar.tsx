@@ -28,6 +28,9 @@ export function TopBar() {
   const importInput = useRef<HTMLInputElement>(null);
   const [fileStatus, setFileStatus] = useState("");
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
+  const capital = snapshot.territories.find((territory) =>
+    territory.ownerFactionId === player?.id && territory.kind === "capital");
+  const capitalResources = capital?.economyState?.resources;
   const saveLabel = runtimeState.saveStatus === "saving" ? "저장 중…"
     : runtimeState.saveStatus === "saved" ? "저장 완료"
       : runtimeState.saveStatus === "failed" ? "저장 실패" : "";
@@ -55,7 +58,7 @@ export function TopBar() {
         {RESOURCE_ORDER.map(({ key, asset, short }) => (
           <div className="hud-resource" key={key} title={RESOURCE_DEFINITIONS[key].description}>
             <span><i className={`hud-resource-icon village-asset-sprite asset-${asset}`} style={{ backgroundImage: `url(${ASSET_ATLAS})` }} aria-hidden="true" />{short}</span>
-            <strong>{Math.floor(player?.resources[key] ?? 0).toLocaleString("ko-KR")}</strong>
+            <strong>{Math.floor(capitalResources?.[key] ?? 0).toLocaleString("ko-KR")}</strong>
           </div>
         ))}
       </div>
