@@ -16,8 +16,6 @@ export interface SettlementProjection {
   readonly kind: TerritoryState["kind"];
   readonly isCapital: boolean;
   readonly buildingLevels: Readonly<Partial<Record<BuildingType, number>>>;
-  readonly buildingQueue: readonly BuildingQueueEntry[];
-  readonly unitQueue: readonly UnitQueueEntry[];
   /** Settlement-owned stockpile; null only for legacy states not yet initialized. */
   readonly resources: Readonly<ResourceAmounts> | null;
   readonly storageCapacity: Readonly<ResourceAmounts> | null;
@@ -46,9 +44,7 @@ export function projectSettlements(state: GameState): SettlementProjection[] {
         position: { ...territory.position },
         kind: territory.kind,
         isCapital: territory.kind === "capital",
-        buildingLevels: {},
-        buildingQueue: [],
-        unitQueue: [],
+        buildingLevels: { ...(territory.combatState?.localBuildings ?? {}) },
         resources: territory.economyState ? { ...territory.economyState.resources } : null,
         storageCapacity: territory.economyState ? { ...territory.economyState.storageCapacity } : null,
         population: territory.economyState?.population ?? 0,
@@ -66,9 +62,7 @@ export function projectSettlements(state: GameState): SettlementProjection[] {
         position: { ...territory.position },
         kind: territory.kind,
         isCapital: false,
-        buildingLevels: {},
-        buildingQueue: [],
-        unitQueue: [],
+        buildingLevels: { ...(territory.combatState?.localBuildings ?? {}) },
         resources: territory.economyState ? { ...territory.economyState.resources } : null,
         storageCapacity: territory.economyState ? { ...territory.economyState.storageCapacity } : null,
         population: territory.economyState?.population ?? 0,
@@ -85,9 +79,7 @@ export function projectSettlements(state: GameState): SettlementProjection[] {
       position: { ...territory.position },
       kind: territory.kind,
       isCapital: true,
-      buildingLevels: { ...(faction.buildings ?? {}) },
-      buildingQueue: faction.queues.buildings.map((entry) => ({ ...entry })),
-      unitQueue: faction.queues.units.map((entry) => ({ ...entry })),
+      buildingLevels: { ...(territory.combatState?.localBuildings ?? faction.buildings ?? {}) },
       resources: territory.economyState ? { ...territory.economyState.resources } : { ...faction.resources },
       storageCapacity: territory.economyState ? { ...territory.economyState.storageCapacity } : null,
       population: territory.economyState?.population ?? 0,
