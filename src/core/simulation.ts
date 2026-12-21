@@ -2,7 +2,7 @@ import type { ImperialLegacyDefinition } from "./types";
 import { tickEconomy, type GameSpeed } from "./economy";
 import { tickQueues } from "./queues";
 import { tickMarches, type MarchArrivalEvent } from "./march";
-import { conquerNeutralTerritory } from "./legacy";
+import { claimTerritoryLegacy, conquerNeutralTerritory } from "./legacy";
 import { resolveMarchCombatV2 } from "./combatV2/runtime";
 import { tickAIFactions, type AIFactionEvent } from "./aiFactions";
 import { recordHegemonyVictory } from "./victory";
@@ -120,7 +120,12 @@ export function tickSimulation(
     if ((territory.ownerFactionId === null && territory.kind === "village")
       || (territory.ownerFactionId !== null && territory.ownerFactionId !== arrival.factionId)) {
       const combat = resolveMarchCombatV2(state, arrival.marchId, territory.id);
-      state = combat.captured ? awardCapturePrestige(combat.state, arrival.factionId) : combat.state;
+      if (combat.captured && combat.defenderFactionId === null && territory.kind === "village") {
+        const claimed = claimTerritoryLegacy(combat.state, arrival.factionId, territory.id, options.imperialLegacies);
+        state = awardCapturePrestige(claimed.state, arrival.factionId);
+      } else {
+        state = combat.captured ? awardCapturePrestige(combat.state, arrival.factionId) : combat.state;
+      }
       const territoryName = territorySnapshotName(territory.kind, territory.position);
       state = appendChronicle(state, [
         {
