@@ -654,13 +654,24 @@ function dispatchAutonomousExpansion(
     && territory.ownerFactionId !== factionId
     && territory.ownerFactionId !== overlordId);
   const candidates = neutralTargets.length > 0 ? neutralTargets : hostileTargets;
+  const faction = factionById(state, factionId);
+  const unclaimedImperialRuinPriority = (territory: GameState["territories"][number]): number =>
+    territory.kind === "ruin"
+      && typeof territory.imperialLegacyId === "string"
+      && !faction.legacyProgress.imperialLegacyIds.includes(territory.imperialLegacyId)
+      ? 0 : 1;
   const retryPenalty = (territoryId: string): number => {
     const previous = latestVerifiedAICombatAssessment(state, factionId, territoryId);
     if (!previous) return 0;
     return previous.won ? 0 : 1000 + Math.max(0, previous.ownLosses - previous.opposingLosses);
   };
   const target = [...candidates].sort((a, b) =>
-    retryPenalty(a.id) - retryPenalty(b.id) || distance(a) - distance(b) || a.id.localeCompare(b.id))[0];
+    (neutralTargets.length > 0
+      ? unclaimedImperialRuinPriority(a) - unclaimedImperialRuinPriority(b)
+      : 0)
+    || retryPenalty(a.id) - retryPenalty(b.id)
+    || distance(a) - distance(b)
+    || a.id.localeCompare(b.id))[0];
   if (!target) return state;
 
   const units: Record<string, number> = {};
