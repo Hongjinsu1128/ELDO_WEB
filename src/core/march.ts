@@ -308,13 +308,7 @@ export function tickMarches(
       ...territory,
       ...(territory.combatState ? { combatState: {
         ...territory.combatState,
-        localGarrison: {
-          spearman: localGarrison.spearman ?? 0,
-          archer: localGarrison.archer ?? 0,
-          cavalry: localGarrison.cavalry ?? 0,
-          ram: localGarrison.ram ?? 0,
-          catapult: localGarrison.catapult ?? 0,
-        },
+        localGarrison,
       } } : {}),
       ...(territory.economyState ? { economyState: { ...territory.economyState, resources } } : {}),
     };
