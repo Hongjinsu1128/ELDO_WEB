@@ -3,7 +3,7 @@ import type { GameState, MarchState, TerritoryState } from "../storage";
 import { getReservedTransportStorage } from "../resourceTransport";
 import { setTerritoryOwner } from "../tileTerritory";
 import { COMBAT_UNIT_IDS } from "./parameters";
-import { getHouseSpecialUnitDefinition, getSpecialUnitCombatProfile } from "../specialUnits";
+import { getSpecialUnitCombatProfile, getSpecialUnitCombatStats } from "../specialUnits";
 import { COMBAT_RULESET_VERSION, BALANCE_PARAMETER_VERSION } from "./versions";
 import { decimalToQ, qToDecimal } from "./fixedPoint";
 import { hashCombatInputSnapshot } from "./canonical";
@@ -101,7 +101,7 @@ export function resolveMarchCombatV2(
       ownerFactionId: march.factionId,
       unitId,
       sourceUnitId,
-      ...(getHouseSpecialUnitDefinition(sourceUnitId) ? { combatStats: getHouseSpecialUnitDefinition(sourceUnitId)!.stats } : {}),
+      ...(getSpecialUnitCombatStats(sourceUnitId) ? { combatStats: getSpecialUnitCombatStats(sourceUnitId)! } : {}),
       quantity: quantity ?? 0,
       sourceTerritoryId: origin.id,
       currentLocation: { ...target.position },
