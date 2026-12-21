@@ -106,7 +106,7 @@ export function tickSimulation(
       item.position.x === arrival.position.x && item.position.y === arrival.position.y);
     if (!territory) continue;
 
-    if (territory.ownerFactionId === null && territory.kind === "ruin") {
+    if (territory.ownerFactionId === null && territory.kind === "ruin" && !territory.relicExcavation) {
       const legacy = options.imperialLegacies?.find((item) => item.id === territory.imperialLegacyId);
       if (!legacy) continue;
       const combat = resolveMarchCombatV2(state, arrival.marchId, territory.id, {
