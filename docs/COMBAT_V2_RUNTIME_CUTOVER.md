@@ -57,3 +57,8 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 ## Replay persistence
 
 - Canonical Combat V2 replay records are generated when an arriving march settles and persisted in `GameState.combatReplays` as verified JSON-safe serialized strings. Each record retains the input snapshot, ruleset/balance versions, snapshot hash, and canonical output hash.
+
+
+## AI tactical orders
+
+- AI expansion, vassal joint attacks, and rebellion marches now select RAID / SKIRMISH / ASSAULT deterministically from target ownership and the ratio of committed troops to the target settlement's local garrison. Neutral villages are approached with ASSAULT. Regression coverage checks the weaker / near-parity / stronger thresholds.
