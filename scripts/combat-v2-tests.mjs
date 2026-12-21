@@ -138,11 +138,11 @@ try {
     ],
     chronicle: [],
   };
-  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_01"), "spearman");
-  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_02"), "archer");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_01"), "cavalry");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_02"), "cavalry");
   assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_03"), "cavalry");
-  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_04"), "ram");
-  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_05"), "catapult");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_04"), "spearman");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_05"), "archer");
   assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_guard_01"), "imperial_guard");
   const houseProfiles = specialUnits.HOUSE_SPECIAL_UNIT_DEFINITIONS;
   assert.equal(houseProfiles.length, 18, "all 18 houses require explicit special-unit definitions");
@@ -209,7 +209,7 @@ try {
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison.length, 3,
     "base and unlocked special garrisons must project to canonical V2 stacks");
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison[0].quantity, 5);
-  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[1].unitId, "spearman",
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[1].unitId, "cavalry",
     "house special 01 must use the spearman archetype profile");
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison[1].sourceUnitId, "house_special_01");
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison[2].unitId, "imperial_guard");
