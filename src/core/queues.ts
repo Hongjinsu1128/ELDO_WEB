@@ -32,16 +32,16 @@ export function getBuildingConstructionDurationSeconds(targetLevel: number): num
 }
 
 export const BUILDING_QUEUE_RULES: Record<BuildingType, (targetLevel: number) => QueueItemDefinition> = {
-  lumber_mill: (level) => ({ cost: { wood: 40 * level, stone: 10 * level }, durationSeconds: 60 * level }),
-  quarry: (level) => ({ cost: { wood: 35 * level, stone: 15 * level }, durationSeconds: 60 * level }),
-  iron_mine: (level) => ({ cost: { wood: 50 * level, stone: 20 * level }, durationSeconds: 90 * level }),
-  farm: (level) => ({ cost: { wood: 30 * level, stone: 10 * level }, durationSeconds: 45 * level }),
-  trading_post: (level) => ({ cost: { wood: 60 * level, stone: 25 * level }, durationSeconds: 90 * level }),
-  barracks: (level) => ({ cost: { wood: 100 * level, stone: 60 * level }, durationSeconds: 120 * level }),
-  stable: (level) => ({ cost: { wood: 120 * level, stone: 50 * level, gold: 20 * level }, durationSeconds: 150 * level }),
-  siege_workshop: (level) => ({ cost: { wood: 140 * level, stone: 100 * level, iron: 30 * level }, durationSeconds: 180 * level }),
-  wall: (level) => ({ cost: { stone: 80 * level, iron: 10 * level }, durationSeconds: 120 * level }),
-  legacy_hall: (level) => ({ cost: { wood: 100 * level, stone: 100 * level, gold: 50 * level }, durationSeconds: 180 * level }),
+  lumber_mill: (level) => ({ cost: { wood: 40 * level, stone: 10 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  quarry: (level) => ({ cost: { wood: 35 * level, stone: 15 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  iron_mine: (level) => ({ cost: { wood: 50 * level, stone: 20 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  farm: (level) => ({ cost: { wood: 30 * level, stone: 10 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  trading_post: (level) => ({ cost: { wood: 60 * level, stone: 25 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  barracks: (level) => ({ cost: { wood: 100 * level, stone: 60 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  stable: (level) => ({ cost: { wood: 120 * level, stone: 50 * level, gold: 20 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  siege_workshop: (level) => ({ cost: { wood: 140 * level, stone: 100 * level, iron: 30 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  wall: (level) => ({ cost: { stone: 80 * level, iron: 10 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  legacy_hall: (level) => ({ cost: { wood: 100 * level, stone: 100 * level, gold: 50 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
 };
 
 export const UNIT_QUEUE_RULES: Record<UnitType, QueueItemDefinition> = {
@@ -101,13 +101,25 @@ function unitBuildingRequirement(unitType: string): BuildingType {
   return "barracks";
 }
 
+function assertSettlementCommandTarget(state: GameState, factionId: string, settlementId?: string): void {
+  if (settlementId === undefined) return; // Backward-compatible legacy command.
+  const settlement = state.territories.find((territory) => territory.id === settlementId);
+  if (!settlement) throw new Error(`Unknown settlement: ${settlementId}.`);
+  if (settlement.ownerFactionId !== factionId) throw new Error("Settlement is not owned by this faction.");
+  if (settlement.kind !== "capital") {
+    throw new Error("This settlement has no independent queue in schema v3; non-capital construction requires the gated schema-v4 migration.");
+  }
+}
+
 /** Enqueues and immediately pays for one building level. */
 export function enqueueBuilding(
   state: GameState,
   factionId: string,
   buildingType: BuildingType,
   queueId: string,
+  settlementId?: string,
 ): GameState {
+  assertSettlementCommandTarget(state, factionId, settlementId);
   if (!queueId.trim()) throw new Error("Queue entry ID must not be empty.");
   const faction = state.factions.find((item) => item.id === factionId);
   if (!faction) throw new Error(`Unknown faction: ${factionId}.`);
@@ -151,7 +163,9 @@ export function enqueueUnitTraining(
   unitType: UnitType | string,
   quantity: number,
   queueId: string,
+  settlementId?: string,
 ): GameState {
+  assertSettlementCommandTarget(state, factionId, settlementId);
   assertPositiveInteger(quantity, "Training quantity");
   if (!queueId.trim()) throw new Error("Queue entry ID must not be empty.");
   const faction = state.factions.find((item) => item.id === factionId);
