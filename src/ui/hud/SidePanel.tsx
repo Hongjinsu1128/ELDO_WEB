@@ -73,6 +73,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const [transportDestinationId, setTransportDestinationId] = useState("");
   const [transportResource, setTransportResource] = useState<"wood" | "stone" | "iron" | "food" | "gold">("wood");
   const [transportAmount, setTransportAmount] = useState(100);
+  const [activeSettlementId, setActiveSettlementId] = useState("");
   const [feedback, setFeedback] = useState("");
 
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
@@ -85,6 +86,21 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const ownedSettlements = player
     ? snapshot.territories.filter((territory) => territory.ownerFactionId === player.id)
     : [];
+  const selectedCoordinates = selectedId?.startsWith("tile:")
+    ? selectedId.slice(5).split(",").map(Number) : null;
+  const selectedTerritory = selectedCoordinates?.length === 2
+    ? snapshot.territories.find((territory) =>
+      territory.position.x === selectedCoordinates[0] && territory.position.y === selectedCoordinates[1])
+    : undefined;
+  const selectedOwnedSettlement = selectedTerritory?.ownerFactionId === playerId ? selectedTerritory : undefined;
+  const activeSettlement = selectedOwnedSettlement
+    ?? ownedSettlements.find((territory) => territory.id === activeSettlementId)
+    ?? capitalTerritory ?? ownedSettlements[0];
+  const localBuildingLevel = activeSettlement?.combatState?.localBuildings[buildingType] ?? 0;
+  const localResources = activeSettlement?.economyState?.resources ?? player?.resources;
+  const localBuildingQueue = activeSettlement?.economyState?.buildingQueue ?? [];
+  const localUnitQueue = activeSettlement?.economyState?.unitQueue ?? [];
+  const localGarrison = activeSettlement?.combatState?.localGarrison ?? {};
   const marchOriginTerritory = ownedSettlements.find((territory) => territory.id === marchOriginId)
     ?? capitalTerritory ?? ownedSettlements[0];
   const transportOrigin = ownedSettlements.find((territory) => territory.id === transportOriginId)
@@ -102,18 +118,12 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const trainingBuilding: BuildingType = unitType === "cavalry"
     ? "stable"
     : unitType === "ram" || unitType === "catapult" ? "siege_workshop" : "barracks";
-  const trainingBuildingReady = (player?.buildings?.[trainingBuilding] ?? 0) > 0;
-  const maxTrainable = player && trainingBuildingReady
+  const trainingBuildingReady = (activeSettlement?.combatState?.localBuildings[trainingBuilding] ?? 0) > 0;
+  const maxTrainable = activeSettlement?.economyState && trainingBuildingReady
     ? Math.max(0, Math.min(...Object.entries(UNIT_QUEUE_RULES[unitType].cost).map(([resource, amount]) =>
-      Math.floor(player.resources[resource as keyof typeof player.resources] / (amount ?? 1)))))
+      Math.floor(activeSettlement.economyState!.resources[resource as keyof typeof activeSettlement.economyState.resources] / (amount ?? 1)))))
     : 0;
   const trainingQuantity = maxTrainable > 0 ? Math.max(1, Math.min(quantity, maxTrainable)) : 0;
-  const selectedCoordinates = selectedId?.startsWith("tile:")
-    ? selectedId.slice(5).split(",").map(Number) : null;
-  const selectedTerritory = selectedCoordinates?.length === 2
-    ? snapshot.territories.find((territory) =>
-      territory.position.x === selectedCoordinates[0] && territory.position.y === selectedCoordinates[1])
-    : undefined;
   const selectedTileText = selectedCoordinates
     ? `좌표 ${selectedCoordinates[0]}, ${selectedCoordinates[1]}`
     : "지도에서 타일을 선택하세요.";
@@ -131,14 +141,14 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
 
   const submitBuilding = () => {
     if (!playerId || !player) return;
-    const queueId = `ui-building-${playerId}-${buildingType}-${Math.floor(snapshot.elapsedSeconds)}-${(player.buildings?.[buildingType] ?? 0)}-${player.queues.buildings.length}`;
-    if (!capitalTerritory) { setFeedback("소유한 수도 거점을 찾을 수 없습니다."); return; }
-    runCommand({ type: "EnqueueBuilding", factionId: playerId, buildingType, queueId, settlementId: capitalTerritory.id }, `${BUILDING_DEFINITIONS[buildingType].name} 건설 대기열에 추가했습니다.`);
+    if (!activeSettlement) { setFeedback("관리할 정착지를 선택하세요."); return; }
+    const queueId = `ui-building-${playerId}-${activeSettlement.id}-${buildingType}-${Math.floor(snapshot.elapsedSeconds)}-${localBuildingQueue.length}`;
+    runCommand({ type: "EnqueueBuilding", factionId: playerId, buildingType, queueId, settlementId: activeSettlement.id }, `${activeSettlement.id}: ${BUILDING_DEFINITIONS[buildingType].name} 건설을 예약했습니다.`);
   };
   const submitTraining = () => {
-    if (!playerId || !capitalTerritory) { setFeedback("소유한 수도 거점을 찾을 수 없습니다."); return; }
-    const queueId = `ui-training-${playerId}-${unitType}-${Math.floor(snapshot.elapsedSeconds)}-${player?.queues.units.length}`;
-    runCommand({ type: "EnqueueUnitTraining", factionId: playerId, unitType, quantity: trainingQuantity, queueId, settlementId: capitalTerritory.id }, `${UNIT_DEFINITIONS[unitType].name} ${trainingQuantity}명 훈련을 시작했습니다.`);
+    if (!playerId || !activeSettlement) { setFeedback("훈련할 정착지를 선택하세요."); return; }
+    const queueId = `ui-training-${playerId}-${activeSettlement.id}-${unitType}-${Math.floor(snapshot.elapsedSeconds)}-${localUnitQueue.length}`;
+    runCommand({ type: "EnqueueUnitTraining", factionId: playerId, unitType, quantity: trainingQuantity, queueId, settlementId: activeSettlement.id }, `${activeSettlement.id}: ${UNIT_DEFINITIONS[unitType].name} ${trainingQuantity}명 훈련을 시작했습니다.`);
   };
   const submitTransport = () => {
     if (!playerId || !transportOrigin || !transportDestination) {
@@ -188,14 +198,20 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
         {activeTab === "economy" && (
           <section>
             <h3>건물 건설</h3>
-            <p className="hud-muted">v3 호환 모드: 현재 건설·훈련 대기열은 수도에 귀속됩니다. 다른 거점의 독립 대기열은 저장 데이터 v4 전환 후 활성화됩니다.</p>
-            <p className="hud-building-focus">{BUILDING_DEFINITIONS[buildingType].name} · 현재 레벨 {player.buildings?.[buildingType] ?? 0}</p>
-            <p className="hud-cost">{formatCost(BUILDING_QUEUE_RULES[buildingType]((player.buildings?.[buildingType] ?? 0) + 1).cost)}</p>
-            <p className="hud-muted">예상 건설 시간 {formatDuration(BUILDING_QUEUE_RULES[buildingType]((player.buildings?.[buildingType] ?? 0) + 1).durationSeconds)}</p>
-            <button type="button" className="hud-primary" onClick={submitBuilding} disabled={!capitalTerritory}>{(player.buildings?.[buildingType] ?? 0) > 0 ? "레벨 업그레이드 예약" : "건설 대기열 추가"}</button>
+            <label className="hud-field">관리 정착지
+              <select value={activeSettlement?.id ?? ""} onChange={(event) => setActiveSettlementId(event.target.value)}>
+                {ownedSettlements.map((territory) => <option key={territory.id} value={territory.id}>
+                  {territory.id} · {territory.kind === "capital" ? "수도" : territory.kind === "city" ? "도시" : "마을"}
+                </option>)}
+              </select>
+            </label>
+            <p className="hud-building-focus">{activeSettlement?.id ?? "정착지 없음"} · {BUILDING_DEFINITIONS[buildingType].name} Lv.{localBuildingLevel}</p>
+            <p className="hud-cost">{formatCost(BUILDING_QUEUE_RULES[buildingType](localBuildingLevel + 1).cost)}</p>
+            <p className="hud-muted">예상 건설 시간 {formatDuration(BUILDING_QUEUE_RULES[buildingType](localBuildingLevel + 1).durationSeconds)} · 정착지별 건설 1개 대기열</p>
+            <button type="button" className="hud-primary" onClick={submitBuilding} disabled={!activeSettlement}>{localBuildingLevel > 0 ? "레벨 업그레이드 예약" : "건설 대기열 추가"}</button>
             <h3>건설 대기열</h3>
-            {player.queues.buildings.length === 0 ? <p className="hud-muted">진행 중인 건설이 없습니다.</p> : (
-              <ul className="hud-queue">{player.queues.buildings.map((entry) => <li key={entry.id}>
+            {localBuildingQueue.length === 0 ? <p className="hud-muted">이 정착지에 진행 중인 건설이 없습니다.</p> : (
+              <ul className="hud-queue">{localBuildingQueue.map((entry) => <li key={entry.id}>
                 <strong>{BUILDING_DEFINITIONS[entry.buildingType].name} Lv.{entry.targetLevel}</strong>
                 <span>{formatDuration(entry.remainingSeconds)} 남음</span>
               </li>)}</ul>
@@ -247,7 +263,14 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
         {activeTab === "army" && (
           <section>
             <h3>병력 훈련</h3>
-            <p className="hud-muted">현재 v3 호환 모드에서는 수도의 훈련 대기열을 사용합니다. 비수도별 훈련은 v4 저장 구조 전환 전까지 실행되지 않습니다.</p>
+            <label className="hud-field">훈련 정착지
+              <select value={activeSettlement?.id ?? ""} onChange={(event) => setActiveSettlementId(event.target.value)}>
+                {ownedSettlements.map((territory) => <option key={territory.id} value={territory.id}>
+                  {territory.id} · {territory.kind === "capital" ? "수도" : territory.kind === "city" ? "도시" : "마을"}
+                </option>)}
+              </select>
+            </label>
+            <p className="hud-muted">훈련은 선택한 정착지의 시설·자원·주둔군에 적용됩니다.</p>
             <div className="army-unit-grid" aria-label="훈련할 병종 선택">
               {UNIT_KEYS.map((id) => (
                 <button type="button" key={id} className={`army-unit-card ${unitType === id ? "is-selected" : ""}`}
@@ -264,27 +287,27 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
             </div>
             <div className="army-training-selection">
               <strong>{UNIT_DEFINITIONS[unitType].name} 훈련</strong>
-              <span>현재 보유 {player.units[unitType] ?? 0}</span>
+              <span>현재 보유 {localGarrison[unitType] ?? 0}</span>
             </div>
             <label className="hud-field">훈련 수량
               <input type="number" min="1" max={maxTrainable} value={trainingQuantity || ""} disabled={maxTrainable === 0}
                 onChange={(event) => setQuantity(Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
             </label>
-            <p className="hud-muted">현재 자원 기준 최대 모집 가능 {maxTrainable}명 · 필요 시설 {BUILDING_DEFINITIONS[trainingBuilding].name}</p>
+            <p className="hud-muted">현재 정착지 자원 기준 최대 모집 가능 {maxTrainable}명 · 필요 시설 {BUILDING_DEFINITIONS[trainingBuilding].name}</p>
             <p className="hud-cost">{formatCost(Object.fromEntries(Object.entries(UNIT_QUEUE_RULES[unitType].cost).map(([key, value]) => [key, (value ?? 0) * trainingQuantity])) as Record<string, number>)}</p>
             <p className="hud-muted">예상 훈련 시간 {formatDuration(UNIT_QUEUE_RULES[unitType].durationSeconds * trainingQuantity)} · 병종별 건물 및 유산 해금 조건 적용</p>
-            <button type="button" className="hud-primary" onClick={submitTraining} disabled={maxTrainable === 0 || !capitalTerritory}>훈련 시작</button>
+            <button type="button" className="hud-primary" onClick={submitTraining} disabled={maxTrainable === 0 || !activeSettlement}>훈련 시작</button>
             <h3>보유 병력</h3>
             <ul className="hud-stat-list army-owned-list">{UNIT_KEYS.map((id) => <li key={id}>
               <span className="army-owned-unit">
                 {UNIT_ART[id] ? <img src={UNIT_ART[id]} alt="" loading="lazy" /> : <span className="army-owned-placeholder" aria-hidden="true">⚒</span>}
                 <span>{UNIT_DEFINITIONS[id].name}</span>
               </span>
-              <strong>{player.units[id] ?? 0}</strong>
+              <strong>{localGarrison[id] ?? 0}</strong>
             </li>)}</ul>
             <h3>훈련 대기열</h3>
-            {player.queues.units.length === 0 ? <p className="hud-muted">진행 중인 훈련이 없습니다.</p> : (
-              <ul className="hud-queue">{player.queues.units.map((entry) => <li key={entry.id}>
+            {localUnitQueue.length === 0 ? <p className="hud-muted">이 정착지에 진행 중인 훈련이 없습니다.</p> : (
+              <ul className="hud-queue">{localUnitQueue.map((entry) => <li key={entry.id}>
                 <strong>{UNIT_DEFINITIONS[entry.unitType as UnitType]?.name ?? entry.unitType} × {entry.quantity}</strong>
                 <span>{formatDuration(entry.remainingSeconds)} 남음</span>
               </li>)}</ul>
