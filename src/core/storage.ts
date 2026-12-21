@@ -46,6 +46,17 @@ export interface MarchState {
   pathTileKeys?: string[];
 }
 
+export interface ResourceTransportState {
+  id: string;
+  factionId: string;
+  originSettlementId: string;
+  destinationSettlementId: string;
+  cargo: ResourceAmounts;
+  status: "outbound" | "returning";
+  remainingSeconds: number;
+  travelSeconds: number;
+}
+
 export interface TerritoryCombatRuntimeState {
   /** 0–100; siege assaults reduce this until ownership can change. */
   loyalty: number;
@@ -146,6 +157,8 @@ export interface GameState {
   elapsedSeconds: number;
   factions: FactionGameState[];
   marches: MarchState[];
+  /** Active settlement-to-settlement merchant convoys. */
+  resourceTransports?: ResourceTransportState[];
   territories: TerritoryState[];
   /** Optional for backwards compatibility with saves created before Phase 4.2. */
   vassalRelations?: VassalRelationState[];
@@ -295,6 +308,21 @@ function isMarch(value: unknown): value is MarchState {
       && value.pathTileKeys.every((key) => typeof key === "string" && key.length > 0));
 }
 
+function isResourceTransport(value: unknown): value is ResourceTransportState {
+  return isRecord(value)
+    && typeof value.id === "string" && value.id.length > 0
+    && typeof value.factionId === "string" && value.factionId.length > 0
+    && typeof value.originSettlementId === "string" && value.originSettlementId.length > 0
+    && typeof value.destinationSettlementId === "string" && value.destinationSettlementId.length > 0
+    && value.originSettlementId !== value.destinationSettlementId
+    && isResourceAmounts(value.cargo)
+    && Object.values(value.cargo).some((amount) => amount > 0)
+    && (value.status === "outbound" || value.status === "returning")
+    && isFiniteNonNegative(value.remainingSeconds)
+    && Number.isSafeInteger(value.travelSeconds) && (value.travelSeconds as number) > 0
+    && value.remainingSeconds <= value.travelSeconds;
+}
+
 function isSettlementEconomy(value: unknown): value is SettlementEconomyState {
   if (!isRecord(value)
     || !isResourceAmounts(value.resources)
@@ -347,6 +375,10 @@ export function isGameState(value: unknown): value is GameState {
   return isRecord(value)
     && value.schemaVersion === GAME_STATE_SCHEMA_VERSION
     && isChronicleList(value.chronicle)
+    && (value.resourceTransports === undefined || Array.isArray(value.resourceTransports)
+      && value.resourceTransports.length <= 10000
+      && value.resourceTransports.every(isResourceTransport)
+      && new Set(value.resourceTransports.map((transport) => transport.id)).size === value.resourceTransports.length)
     && (value.combatReplays === undefined || Array.isArray(value.combatReplays)
       && value.combatReplays.every((record) => typeof record === "string"))
     && (value.aiCombatAssessments === undefined || Array.isArray(value.aiCombatAssessments)
@@ -430,6 +462,18 @@ function hasValidGameStateReferences(value: Record<string, unknown>): boolean {
   const assessments = (value.aiCombatAssessments ?? []) as AICombatAssessment[];
   if (assessments.some((assessment) => !factionIds.has(assessment.factionId)
     || !territoryIds.has(assessment.targetTerritoryId))) return false;
+
+  const transports = (value.resourceTransports ?? []) as ResourceTransportState[];
+  if (transports.some((transport) => {
+    const origin = territories.find((territory) => territory.id === transport.originSettlementId);
+    const destination = territories.find((territory) => territory.id === transport.destinationSettlementId);
+    return !factionIds.has(transport.factionId)
+      || !origin || !destination
+      || !origin.economyState || !destination.economyState
+      || (transport.status === "outbound" && origin.ownerFactionId !== transport.factionId)
+      || (transport.status === "returning" && destination.ownerFactionId === transport.factionId
+        && origin.ownerFactionId !== transport.factionId);
+  })) return false;
 
   const marches = value.marches as MarchState[];
   const marchIds = new Set<string>();
