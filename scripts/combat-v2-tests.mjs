@@ -359,6 +359,50 @@ try {
     resolver.resolveCombat(matchupSpecialInput).attackPowerQ,
     "house attack resolution must remain deterministic for identical snapshots");
 
+  const { getFamilySpecialUnit } = await load("/src/core/balance/familyUnits.ts");
+  const ballistaDefinition = getFamilySpecialUnit("imperial_ancient_repeating_ballista");
+  assert.ok(ballistaDefinition, "imperial repeating ballista must have a canonical combat definition");
+  const ballistaBaseInput = makeInput({
+    commandType: "raid", attackerUnit: "archer", attackerCount: 10,
+    defenderUnit: "ram", defenderCount: 10,
+  });
+  const ballistaCounterInput = withSnapshotHash({
+    ...ballistaBaseInput,
+    attackerStacks: [{
+      ...ballistaBaseInput.attackerStacks[0],
+      sourceUnitId: "imperial_ancient_repeating_ballista",
+      combatStats: {
+        atk: String(ballistaDefinition.stats.attack),
+        defInf: String(ballistaDefinition.stats.infantryDefense),
+        defCav: String(ballistaDefinition.stats.cavalryDefense),
+        spd: String(ballistaDefinition.stats.speed),
+        carry: String(ballistaDefinition.stats.carry),
+        food: String(ballistaDefinition.stats.foodUpkeep),
+      },
+    }],
+  });
+  const ballistaBaseResult = resolver.resolveCombat(ballistaBaseInput);
+  const ballistaCounterResult = resolver.resolveCombat(ballistaCounterInput);
+  assert.equal(ballistaCounterResult.attackPowerQ, ballistaBaseResult.attackPowerQ * 16n / 10n,
+    "SIEGE_COUNTER must apply its 1.6x matchup multiplier against ram stacks");
+  const ballistaAgainstInfantry = resolver.resolveCombat(withSnapshotHash({
+    ...ballistaBaseInput,
+    territory: {
+      ...ballistaBaseInput.territory,
+      localGarrison: [makeStack("ballista-infantry-target", "defender", "spearman", 10, "garrison")],
+    },
+    attackerStacks: ballistaCounterInput.attackerStacks,
+  }));
+  const ordinaryAgainstInfantry = resolver.resolveCombat(withSnapshotHash({
+    ...ballistaBaseInput,
+    territory: {
+      ...ballistaBaseInput.territory,
+      localGarrison: [makeStack("ordinary-infantry-target", "defender", "spearman", 10, "garrison")],
+    },
+  }));
+  assert.equal(ballistaAgainstInfantry.attackPowerQ, ordinaryAgainstInfantry.attackPowerQ,
+    "SIEGE_COUNTER must not boost attacks against non-siege units");
+
   const houseDefenseBase = makeInput({
     commandType: "raid", attackerUnit: "spearman", attackerCount: 10,
     defenderUnit: "spearman", defenderCount: 10,
