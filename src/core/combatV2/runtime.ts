@@ -56,7 +56,7 @@ export function resolveMarchCombatV2(
   state: GameState,
   marchId: string,
   targetTerritoryId: string,
-  neutralGuardian?: { readonly unitId: string; readonly quantity: number },
+  neutralGuardian?: { readonly quantity: number },
 ): RuntimeCombatOutcome {
   const march = state.marches.find((item) => item.id === marchId);
   if (!march) throw new Error(`Unknown arriving march: ${marchId}`);
@@ -196,7 +196,7 @@ export function resolveMarchCombatV2(
     },
     combatTerrain: resolvedTarget.combatTerrainId,
   };
-  const survivorUnits: Partial<Record<UnitType, number>> = {};
+  const survivorUnits: Partial<Record<UnitType | string, number>> = {};
   for (const stackId of attackerStackIds) {
     const stack = applied.state.unitStacks[stackId];
     if (stack.quantity > 0) survivorUnits[stack.unitId] = (survivorUnits[stack.unitId] ?? 0) + stack.quantity;
