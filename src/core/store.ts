@@ -72,7 +72,7 @@ function reduce(
       case "SetVassalTributePolicy":
         return { state: setVassalTributePolicy(state, command.overlordFactionId, command.vassalFactionId, command.policy) };
       case "ExchangeMarketResources":
-        return { state: exchangeMarketResources(state, command.factionId, command.resource, command.lots) };
+        return { state: exchangeMarketResources(state, command.factionId, command.resource, command.lots, command.settlementId) };
       case "EnqueueBuilding":
         return { state: enqueueBuilding(state, command.factionId, command.buildingType, command.queueId, command.settlementId) };
       case "EnqueueUnitTraining":
