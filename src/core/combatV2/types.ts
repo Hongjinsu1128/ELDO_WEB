@@ -17,6 +17,8 @@ export interface UnitStack {
   readonly stackId: string;
   readonly ownerFactionId: string;
   readonly unitId: CombatUnitId;
+  /** Original persisted unit key when a legacy special unit uses a shared V2 profile. */
+  readonly sourceUnitId?: string;
   readonly quantity: number;
   readonly sourceTerritoryId: string;
   readonly currentLocation: { readonly x: number; readonly y: number };
