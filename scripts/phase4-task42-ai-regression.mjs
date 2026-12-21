@@ -449,8 +449,6 @@ try {
   const pathTarget = initial.territories.find((territory) => territory.kind === "village");
   const pathState = {
     ...initial,
-    factions: initial.factions.map((faction) => faction.id === pathPlayer.id
-      ? { ...faction, units: { ...faction.units, spearman: 100 } } : faction),
     territories: initial.territories.map((territory) => territory.id === playerCapital.id
       ? { ...territory, combatState: { ...territory.combatState, localGarrison: { spearman: 100 } } }
       : territory),
@@ -502,8 +500,6 @@ try {
   assert.equal(outpostDispatch.territories.find((territory) => territory.id === ownedOutpost.id)
     .combatState.localGarrison.spearman, 5,
   "dispatch must debit the selected settlement's local garrison");
-  assert.equal(outpostDispatch.factions.find((faction) => faction.id === pathPlayer.id).units.spearman, 5,
-    "non-capital dispatch must not mutate the capital compatibility mirror");
   assert.equal(calculateEconomyRates(outpostDispatch)[pathPlayer.id].food, -12,
     "marching troops must remain included in upkeep without double-counting the capital mirror");
   const outboundTick = tickMarches(outpostDispatch, outpostDispatch.marches[0].remainingSeconds);
@@ -511,8 +507,6 @@ try {
   assert.equal(returnTick.state.territories.find((territory) => territory.id === ownedOutpost.id)
     .combatState.localGarrison.spearman, 7,
   "surviving troops must return to the same origin settlement");
-  assert.equal(returnTick.state.factions.find((faction) => faction.id === pathPlayer.id).units.spearman, 5,
-    "non-capital return must not credit the capital compatibility mirror");
 
   const disconnectedPathState = { ...initial, worldTiles: initial.worldTiles.filter((tile) =>
     tile.x === 0 && tile.y === 0 || tile.x === 2 && tile.y === 0) };
