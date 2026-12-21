@@ -6,6 +6,7 @@ import type {
   ClimateZone,
   ResourceAmounts,
   UnitType,
+  WorldTileState,
 } from "./types";
 import { isChronicleList, type ChronicleEvent } from "./chronicle";
 
