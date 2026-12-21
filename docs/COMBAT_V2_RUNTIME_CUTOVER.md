@@ -157,3 +157,8 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 - The V1 battle applier now refuses faction-versus-faction settlement. Runtime faction battles already use Combat V2; the remaining V1 bridge is limited to neutral ancient ruins while their special guardian unit IDs remain outside the canonical five-unit roster.
 - Schema v1–v3 saves are intentionally rejected with an explicit new-campaign requirement. The approved project direction confirms there are no active saves that need preservation; no lossy automatic migration is attempted.
 - Phase 10 now checks V4 round-trip, rejection of missing local state, rejection of faction resource mirrors, and rejection of V3 saves.
+
+
+## Selected-settlement HUD
+- The village view now follows the currently selected owned tile and displays that settlement's buildings, queues, garrison and local production rates; if no owned settlement is selected it falls back to the capital.
+- The top resource bar follows the same selected-settlement rule, so the HUD no longer silently displays capital stock when another owned village is selected.
