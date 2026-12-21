@@ -1,4 +1,4 @@
-/** Canonical family/imperial special-unit definitions and balance validation. S1-S7 and S9 have runtime hooks; S8 awaits the relic-discovery gameplay flow. */
+/** Canonical family/imperial special-unit definitions and balance validation. S1-S9 have runtime hooks. */
 export type FamilyUnitBaseClass = "spearman"|"archer"|"cavalry"|"ram"|"catapult";
 export type FamilyRegion = "north"|"south"|"west"|"east"|"northwest"|"northeast"|"southwest"|"southeast";
 export interface FamilyUnitStats { attack:number; infantryDefense:number; cavalryDefense:number; speed:number; carry:number; foodUpkeep:number }
@@ -124,4 +124,16 @@ export function validateFamilySpecialUnits(units:readonly FamilySpecialUnitDefin
   if(getFamilyUnitModifierProduct(u)>1.25+1e-9)errors.push(`${u.unitId}: combined regional/special modifier exceeds the 1.25 cap.`);
  }
  return errors;
+}
+
+
+/** Base duration for a successful ancient-ruin excavation, measured in game seconds. */
+export const RELIC_EXCAVATION_BASE_SECONDS = 60 * 60;
+/** Barent's S8 unit reduces the excavation duration by 20% when present in the victorious march. */
+export const BARRENT_RELIC_EXCAVATION_MULTIPLIER = 0.8;
+
+export function getRelicExcavationDurationSeconds(units: Readonly<Record<string, number>>): number {
+  const hasBarentExcavationUnit = (units.house_special_14 ?? 0) > 0;
+  return RELIC_EXCAVATION_BASE_SECONDS
+    * (hasBarentExcavationUnit ? BARRENT_RELIC_EXCAVATION_MULTIPLIER : 1);
 }
