@@ -91,9 +91,9 @@ export interface TerritoryState {
   houseLegacyId?: HouseLegacyId;
   imperialLegacyId?: string;
   /** Persisted local combat state used by the Combat V2 runtime. */
-  combatState?: TerritoryCombatRuntimeState;
+  combatState: TerritoryCombatRuntimeState;
   /** Authoritative settlement stockpile, population and independent queues. */
-  economyState?: SettlementEconomyState;
+  economyState: SettlementEconomyState;
 }
 
 export interface VassalRelationState {
