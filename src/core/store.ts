@@ -4,7 +4,8 @@ import type { BattleResolvedEvent, Command, CommandReport, CommandResult, GameSt
 import { performCoronation, performGrandLordPromotion } from "./kingdom";
 import { dispatchMarch } from "./march";
 import { enqueueBuilding, enqueueUnitTraining } from "./queues";
-import { exchangeMarketResources } from "./economy";\nimport { tickSimulation } from "./simulation";
+import { exchangeMarketResources } from "./economy";
+import { tickSimulation } from "./simulation";
 import { isGameState } from "./storage";
 import { isGameSpeed, MAX_ADVANCE_GAME_SECONDS, planSimulationSteps } from "./timeStep";
 import { generateWorld } from "./worldGen";
@@ -70,7 +71,9 @@ function reduce(
         return { state: requestJointAttack(state, command.overlordFactionId, command.targetTerritoryId) };
       case "SetVassalTributePolicy":
         return { state: setVassalTributePolicy(state, command.overlordFactionId, command.vassalFactionId, command.policy) };
-      case "ExchangeMarketResources":\n        return { state: exchangeMarketResources(state, command.factionId, command.resource, command.lots) };\n      case "EnqueueBuilding":
+      case "ExchangeMarketResources":
+        return { state: exchangeMarketResources(state, command.factionId, command.resource, command.lots) };
+      case "EnqueueBuilding":
         return { state: enqueueBuilding(state, command.factionId, command.buildingType, command.queueId, command.settlementId) };
       case "EnqueueUnitTraining":
         return { state: enqueueUnitTraining(state, command.factionId, command.unitType, command.quantity, command.queueId, command.settlementId) };
