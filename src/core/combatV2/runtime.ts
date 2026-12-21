@@ -192,21 +192,25 @@ export function resolveMarchCombatV2(
 
   const resolvedTarget = applied.state.territories[target.id];
   const defenderGarrison = quantityByUnit(resolvedTarget.localGarrison);
+  const persistedGarrison: Record<string, number> = {
+    spearman: defenderGarrison.spearman ?? 0,
+    archer: defenderGarrison.archer ?? 0,
+    cavalry: defenderGarrison.cavalry ?? 0,
+    ram: defenderGarrison.ram ?? 0,
+    catapult: defenderGarrison.catapult ?? 0,
+    ...Object.fromEntries(Object.entries(defenderGarrison).filter(([unit]) =>
+      !["spearman", "archer", "cavalry", "ram", "catapult", "imperial_guard"].includes(unit))),
+  };
+  // The generic guardian profile is a neutral ruin defender only. Do not persist
+  // an imperial_guard: 0 key on villages or captured settlements.
+  if (target.kind === "ruin" && target.ownerFactionId === null
+    && result.winnerFactionId !== march.factionId && (defenderGarrison.imperial_guard ?? 0) > 0) {
+    persistedGarrison.imperial_guard = defenderGarrison.imperial_guard;
+  }
   const nextCombatState = {
     loyalty: resolvedTarget.loyalty,
     loyaltyRecoveryProgressSeconds: Number(qToDecimal(resolvedTarget.loyaltyRecoveryProgressSecondsQ)),
-    localGarrison: {
-      spearman: defenderGarrison.spearman ?? 0,
-      archer: defenderGarrison.archer ?? 0,
-      cavalry: defenderGarrison.cavalry ?? 0,
-      ram: defenderGarrison.ram ?? 0,
-      catapult: defenderGarrison.catapult ?? 0,
-      ...Object.fromEntries(Object.entries(defenderGarrison).filter(([unit]) =>
-        !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unit))),
-      // Neutral guardians are consumed when the ruin is successfully claimed;
-      // they must never become recruitable player garrison units.
-      imperial_guard: result.winnerFactionId === march.factionId ? 0 : defenderGarrison.imperial_guard ?? 0,
-    },
+    localGarrison: persistedGarrison,
     localBuildings: { ...resolvedTarget.localBuildings },
     wallLevel: resolvedTarget.wallLevel,
     captureProtection: { ...resolvedTarget.captureProtection },
