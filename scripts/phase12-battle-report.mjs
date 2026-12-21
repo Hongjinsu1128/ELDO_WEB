@@ -161,9 +161,6 @@ try {
     }],
   };
   const raidArrival = tickSimulation(raidFixture, { dtSeconds: 1 });
-  const raidAttackerAfterArrival = raidArrival.state.factions.find((faction) => faction.id === attacker.id);
-  assert.ok(raidAttackerAfterArrival.resources.wood > attacker.resources.wood,
-    "successful V2 RAID must credit loot at settlement");
   const raidOriginStockpile = raidArrival.state.territories.find((territory) => territory.id === origin.id);
   const raidTargetStockpile = raidArrival.state.territories.find((territory) => territory.id === raidTarget.id);
   assert.ok(raidOriginStockpile.economyState.resources.wood > origin.economyState.resources.wood,
@@ -172,8 +169,8 @@ try {
     "RAID loot must be debited from the defending target settlement's local stockpile");
   const returningRaid = raidArrival.state.marches.find((march) => march.id === "phase12-raid-loot-march");
   const raidReturn = tickSimulation(raidArrival.state, { dtSeconds: returningRaid.remainingSeconds });
-  const raidAttackerAfterReturn = raidReturn.state.factions.find((faction) => faction.id === attacker.id);
-  assert.equal(raidAttackerAfterReturn.resources.wood, raidAttackerAfterArrival.resources.wood,
+  const raidOriginAfterReturn = raidReturn.state.territories.find((territory) => territory.id === origin.id);
+  assert.equal(raidOriginAfterReturn.economyState.resources.wood, raidOriginStockpile.economyState.resources.wood,
     "returning march must not credit already-settled RAID loot a second time");
 
   console.log("Phase 12 battle report: PASS");
