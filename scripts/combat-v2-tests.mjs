@@ -68,6 +68,7 @@ try {
           .replaceAll('from "./legacy"', 'from "./legacy.js"')
           .replaceAll('from "./combat"', 'from "./combat.js"')
           .replaceAll('from "./tileTerritory"', 'from "./tileTerritory.js"')
+          .replaceAll('from "./pathfinding"', 'from "./pathfinding.js"')
           .replaceAll('from "./constants"', 'from "./constants.js"')
           .replaceAll('from "./settlementTypes"', 'from "./settlementTypes.js"')
           .replaceAll('from "./types"', 'from "./types.js"')
