@@ -1,4 +1,5 @@
 import { RESOURCE_TYPES, type ResourceType } from "../types";
+import { getSpecialUnitMatchupModifier } from "../specialUnits";
 import { canonicalJson, hashCombatInputSnapshot, sha256Hex } from "./canonical";
 import { COMBAT_PARAMETER_MANIFEST, COMBAT_UNIT_IDS, validateCombatParameterManifest } from "./parameters";
 import { decimalToQ, divQ, mulQ, powRationalQ } from "./fixedPoint";
@@ -191,17 +192,24 @@ function calculateAttackPower(
   let attack = 0n;
   for (const unit of UNIT_ORDER) {
     if (attacker[unit] === 0n) continue;
-    let counterWeightQ = Q;
-    if (defenderTotal > 0n) {
-      const weighted = sum(UNIT_ORDER.map((target) =>
-        defenders[target] * decimalToQ(manifest.counters[unit][target])));
-      counterWeightQ = weighted / defenderTotal;
-    }
     const terrainRaw = unit === "cavalry" ? terrainRow.cavalryAttack
       : unit === "archer" ? terrainRow.archerAttack : "1";
-    const baseAttackQ = sum(attackerStacks.filter((stack) => stack.unitId === unit).map((stack) =>
-      BigInt(stack.quantity) * (stack.combatStats ? decimalToQ(stack.combatStats.atk) : unitStatQ(manifest, unit, "atk"))));
-    attack += mulQ(mulQ(baseAttackQ, counterWeightQ), decimalToQ(terrainRaw));
+    const unitStacks = attackerStacks.filter((stack) => stack.unitId === unit);
+    for (const stack of unitStacks) {
+      let matchupWeightQ = Q;
+      if (defenderTotal > 0n) {
+        const sourceUnitId = stack.sourceUnitId ?? stack.unitId;
+        const weighted = sum(UNIT_ORDER.map((target) => {
+          const baseCounterQ = decimalToQ(manifest.counters[unit][target]);
+          const houseMatchupQ = decimalToQ(getSpecialUnitMatchupModifier(sourceUnitId, target));
+          return defenders[target] * mulQ(baseCounterQ, houseMatchupQ);
+        }));
+        matchupWeightQ = weighted / defenderTotal;
+      }
+      const baseAttackQ = BigInt(stack.quantity)
+        * (stack.combatStats ? decimalToQ(stack.combatStats.atk) : unitStatQ(manifest, unit, "atk"));
+      attack += mulQ(mulQ(baseAttackQ, matchupWeightQ), decimalToQ(terrainRaw));
+    }
   }
   return attack;
 }
