@@ -27,7 +27,7 @@ try {
       : faction),
     territories: specialFixture.territories.map((territory) => territory.id === specialCapital.id
       ? { ...territory,
-        economyState: { ...territory.economyState, resources: { wood: 100000, stone: 100000, iron: 100000, food: 100000, gold: 100000 }, buildingQueue: [], unitQueue: [] },
+        economyState: { ...territory.economyState, resources: { wood: 100000, stone: 100000, iron: 100000, food: 100000, gold: 100000 }, buildingQueue: [{ id: "ai-special-fixture-build", buildingType: "farm", targetLevel: 2, remainingSeconds: 1000 }], unitQueue: [] },
         combatState: { ...territory.combatState, localBuildings: { barracks: 1, legacy_hall: 1 },
           localGarrison: { ...territory.combatState.localGarrison, house_special_01: 10 } },
       }
