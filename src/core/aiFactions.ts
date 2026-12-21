@@ -511,7 +511,7 @@ function queueAutonomousDecision(
   state: GameState,
   factionId: string,
   now: number,
-  trainingBatchSize = AI_FACTION_RULES.trainingBatchSize,
+  trainingBatchSize: number = AI_FACTION_RULES.trainingBatchSize,
 ): { state: GameState; events: AIFactionEvent[] } {
   let next = state;
   const capital = next.territories.find((territory) =>
@@ -656,7 +656,7 @@ function dispatchAutonomousExpansion(
   state: GameState,
   factionId: string,
   now: number,
-  dispatchShare = AI_FACTION_RULES.jointAttackGarrisonShare,
+  dispatchShare: number = AI_FACTION_RULES.jointAttackGarrisonShare,
   survivalMode = false,
 ): GameState {
   if (survivalMode || state.marches.some((march) => march.factionId === factionId)) return state;
