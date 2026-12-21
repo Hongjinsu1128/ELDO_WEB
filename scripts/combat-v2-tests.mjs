@@ -316,6 +316,39 @@ try {
     "Combat V2 must calculate attack power from the house's own stat sheet");
   assert.equal(houseAttack.attackPowerQ, 1_120_000_000n,
     "house-specific attack stat must be applied without replacing the shared resolver");
+  const houseDefenseBase = makeInput({
+    commandType: "raid", attackerUnit: "spearman", attackerCount: 10,
+    defenderUnit: "spearman", defenderCount: 10,
+  });
+  const houseDefenseInput = withSnapshotHash({
+    ...houseDefenseBase,
+    territory: {
+      ...houseDefenseBase.territory,
+      localGarrison: [{
+        ...makeStack("house-defender", "defender", "cavalry", 10, "garrison"),
+        sourceUnitId: "house_special_03",
+        combatStats: specialUnits.getHouseSpecialUnitDefinition("house_special_03").stats,
+      }],
+    },
+  });
+  const houseDefense = resolver.resolveCombat(houseDefenseInput);
+  assert.equal(houseDefense.defensePowerQ, 280_000_000n,
+    "Combat V2 must use the house's own infantry-defense value");
+
+  const houseCarryInput = makeInput({
+    commandType: "raid", attackerUnit: "cavalry", attackerCount: 10,
+    defenderUnit: "spearman", defenderCount: 0,
+    attackerStacks: [{
+      ...makeStack("house-carrier", "attacker", "cavalry", 10, "marching"),
+      sourceUnitId: "house_special_03",
+      combatStats: specialUnits.getHouseSpecialUnitDefinition("house_special_03").stats,
+    }],
+    lootableResourcesQ: { wood: 2_000n * Q, stone: 0n, iron: 0n, food: 0n, gold: 0n },
+  });
+  const houseCarry = resolver.resolveCombat(houseCarryInput);
+  assert.equal(houseCarry.lootQ.wood, 960n * Q,
+    "Combat V2 loot capacity must use the house's own carry stat");
+
 
 
   const g02Input = makeGoldenInput({
