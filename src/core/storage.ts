@@ -93,6 +93,8 @@ export interface TerritoryState {
   kind: "capital" | "city" | "village" | "ruin";
   houseLegacyId?: HouseLegacyId;
   imperialLegacyId?: string;
+  /** Active post-battle relic excavation; absent on ordinary territories and completed ruins. */
+  relicExcavation?: { factionId: string; remainingSeconds: number; startedByMarchId: string; acceleratedByBarent: boolean };
   /** Persisted local combat state used by the Combat V2 runtime. */
   combatState: TerritoryCombatRuntimeState;
   /** Authoritative settlement stockpile, population and independent queues. */
@@ -341,6 +343,12 @@ function isTerritory(value: unknown): value is TerritoryState {
     || !["capital", "city", "village", "ruin"].includes(String(value.kind))
     || (value.houseLegacyId !== undefined && typeof value.houseLegacyId !== "string")
     || (value.imperialLegacyId !== undefined && typeof value.imperialLegacyId !== "string")
+    || (value.relicExcavation !== undefined && (!isRecord(value.relicExcavation)
+      || typeof value.relicExcavation.factionId !== "string" || value.relicExcavation.factionId.length === 0
+      || !isFiniteNonNegative(value.relicExcavation.remainingSeconds)
+      || typeof value.relicExcavation.startedByMarchId !== "string" || value.relicExcavation.startedByMarchId.length === 0
+      || typeof value.relicExcavation.acceleratedByBarent !== "boolean"
+      || value.kind !== "ruin" || value.ownerFactionId !== null))
     || !isSettlementEconomy(value.economyState)
     || !isRecord(value.combatState)) return false;
   const combat = value.combatState;
