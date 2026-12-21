@@ -65,7 +65,7 @@ try {
   assert.equal(combinations.length, 35);
   for (let index = 0; index < combinations.length; index++) {
     for (const seed of ["temperament-long-a", "temperament-long-b"]) {
-      const state = createInitialState({ seed: `${seed}-${index}` });
+      const state = createInitialState({ seed: `${seed}-${index}` });\n      assert.equal(isGameState(state), true, `invalid generated state for combo ${index}, seed ${seed}`);
       const faction = state.factions.find((item) => item.aiControlled);
       assert.ok(faction);
       const capital = state.territories.find((item) => item.ownerFactionId === faction.id && item.kind === "capital");
@@ -74,7 +74,6 @@ try {
         ...state,
         territories: state.territories.map((territory) => territory.id === capital.id ? {
           ...territory,
-          economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, food: 1000 } },
           combatState: { ...territory.combatState, localGarrison: { ...territory.combatState.localGarrison, spearman: 20 } },
         } : territory),
       };
@@ -142,7 +141,6 @@ try {
     marches: [incomingMarch],
     territories: threatState.territories.map((territory) => territory.id === threatenedCapital.id ? {
       ...territory,
-      economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, food: 1000 } },
       combatState: { ...territory.combatState, localGarrison: { ...territory.combatState.localGarrison, spearman: 20 } },
     } : territory),
   };
