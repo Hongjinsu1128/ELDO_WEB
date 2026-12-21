@@ -1,7 +1,7 @@
 import type { ResourceType } from "../types";
 import type { COMBAT_RULESET_VERSION, BALANCE_PARAMETER_VERSION } from "./versions";
 
-export type CombatUnitId = "spearman" | "archer" | "cavalry" | "ram" | "catapult";
+export type CombatUnitId = "spearman" | "archer" | "cavalry" | "ram" | "catapult" | "imperial_guard";
 export type CombatCommandType = "raid" | "skirmish" | "assault" | "reinforce" | "vassal_strike";
 export type CombatTerrain = "plains" | "highland" | "forest" | "snow";
 export type UnitStackState = "garrison" | "marching" | "reserved" | "returning" | "occupying" | "stationed" | "disbanded";
