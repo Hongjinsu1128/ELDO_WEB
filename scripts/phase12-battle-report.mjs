@@ -8,6 +8,8 @@ try {
   const { findMarchPath } = await load("/src/core/pathfinding.ts");
   const { tickSimulation } = await load("/src/core/simulation.ts");
   const { isGameState } = await load("/src/core/storage.ts");
+  const { chooseAICombatOrder } = await load("/src/core/aiFactions.ts");
+  const { deserializeCombatReplayRecord } = await load("/src/core/combatV2/consumers.ts");
 
   const initial = createInitialState({ seed: "phase12-battle-report" });
   const attacker = initial.factions.find((faction) => !faction.aiControlled);
@@ -71,6 +73,22 @@ try {
     .units.spearman, 30 - report.attackerLosses,
     "Combat V2 casualty totals must match the returning march stack");
   assert.equal(isGameState(first.state), true, "battle reporting must preserve GameState validity");
+  const defenderAssessment = first.state.aiCombatAssessments?.find((assessment) =>
+    assessment.factionId === defender.id && assessment.targetTerritoryId === target.id);
+  assert.ok(defenderAssessment, "AI participant must receive a persisted Combat V2 outcome projection");
+  assert.equal(defenderAssessment.won, false, "AI outcome must reflect the exact V2 winner");
+  const replay = deserializeCombatReplayRecord(first.state.combatReplays?.[0] ?? "");
+  assert.equal(defenderAssessment.canonicalOutputHash, replay.canonicalOutputHash,
+    "AI assessment must carry the exact canonical output hash used by the saved replay");
+  assert.equal(defenderAssessment.snapshotHash, replay.snapshotHash,
+    "AI assessment must carry the exact input snapshot hash");
+  const strategicState = {
+    ...first.state,
+    territories: first.state.territories.map((territory) => territory.id === target.id
+      ? { ...territory, ownerFactionId: attacker.id } : territory),
+  };
+  assert.equal(chooseAICombatOrder(strategicState, defender.id, target.id, { spearman: 1000 }),
+    "raid", "AI must switch to RAID after a verified prior defeat with heavier own losses");
 
   // Ordinary neutral villages use the same V2 assault resolver and transactional capture.
   const neutralTarget = initial.territories.find((territory) =>
