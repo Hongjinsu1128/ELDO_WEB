@@ -86,3 +86,10 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - AI target selection applies a deterministic retry penalty to targets associated with a previous defeat. When an AI previously lost that target and suffered more own losses than opposing losses, it switches its next attack order to RAID instead of repeating an all-in assault.
 - The AI never recalculates combat power or casualties. It consumes the saved projection from the exact Combat V2 result and hashes.
 - Phase 12 now asserts that an AI defender receives the matching V2 result hash and changes its next order after a costly defeat. Phase 10 covers assessment save round-trip and malformed-assessment rejection.
+
+
+### AI assessment verification gate
+
+- Before any AI strategic reaction, the assessment must match a serialized replay for the same battle.
+- The AI deserializes and replays the canonical record, then compares snapshot/output hashes, participant-side result, win/loss, casualty totals, capture eligibility and result code. Missing, malformed or mismatched records are ignored; the AI falls back to current local force ratios.
+- This prevents an edited or stale summary field from steering AI strategy without a matching canonical Combat V2 result.
