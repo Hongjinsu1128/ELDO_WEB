@@ -5,7 +5,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: "
 try {
   const load = (path) => server.ssrLoadModule(path);
   const { createInitialState, PROVISIONAL_START_RESOURCES } = await load("/src/core/newGame.ts");
-  const { tickEconomy, calculateEconomyRates, exchangeMarketResources } = await load("/src/core/economy.ts");
+  const { tickEconomy, calculateEconomyRates, calculateSettlementEconomyRates, exchangeMarketResources } = await load("/src/core/economy.ts");
   const { enqueueBuilding, enqueueUnitTraining, tickQueues } = await load("/src/core/queues.ts");
   const { isGameState } = await load("/src/core/storage.ts");
   const { dispatchResourceTransport, tickResourceTransports } = await load("/src/core/resourceTransport.ts");
@@ -56,6 +56,31 @@ try {
   assert.equal(economyTick.state.territories.find((territory) => territory.id === neutral.id)
     .economyState.resources.wood, 0, "one settlement's production must never leak into another stockpile");
   assert.equal(isGameState(economyTick.state), true);
+
+  const vasquezFixture = {
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id !== capital.id ? territory : ({
+      ...territory,
+      economyState: {
+        ...territory.economyState,
+        resources: { ...territory.economyState.resources, gold: 10 },
+        population: 0,
+        lordCastleLevel: 0,
+      },
+      combatState: {
+        ...territory.combatState,
+        localGarrison: { house_special_09: 10 },
+      },
+    })),
+  };
+  const vasquezRates = calculateSettlementEconomyRates(vasquezFixture, capital.id);
+  assert.equal(vasquezRates.gold, -2,
+    "Vasquez S5 must consume 0.2 gold per unit per game hour from its local settlement");
+  assert.equal(vasquezRates.food, -10,
+    "Vasquez's canonical food upkeep must remain active alongside S5 gold upkeep");
+  const vasquezTick = tickEconomy(vasquezFixture, 3600).state.territories.find((territory) => territory.id === capital.id);
+  assert.equal(vasquezTick.economyState.resources.gold, 8,
+    "S5 gold upkeep must be debited by the settlement-local economy tick");
 
   const cappedFixture = {
     ...economyFixture,
