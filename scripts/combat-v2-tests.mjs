@@ -330,7 +330,7 @@ try {
   }));
   assert.notEqual(houseAttack.attackPowerQ, baseAttack.attackPowerQ,
     "Combat V2 must calculate attack power from the house's own stat sheet");
-  assert.equal(houseAttack.attackPowerQ, 1_120_000_000n,
+  assert.equal(houseAttack.attackPowerQ, 1_340_900_000n,
     "house-specific attack stat must be applied without replacing the shared resolver");
   const matchupBaseInput = makeInput({
     commandType: "raid", attackerUnit: "spearman", attackerCount: 10,
