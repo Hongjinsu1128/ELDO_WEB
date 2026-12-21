@@ -1,4 +1,4 @@
-import { dispatchMarch } from "./march";
+import { dispatchMarchToTerritory } from "./march";
 import { calculateEconomyRates } from "./economy";
 import { enqueueBuilding, enqueueUnitTraining } from "./queues";
 import type { BuildingType, ResourceType } from "./types";
@@ -411,10 +411,10 @@ function dispatchVassalAttack(
   const marchId = `vassal-attack-${relation.vassalFactionId}-${targetTerritoryId}-${Math.floor(now)}`;
   try {
     return {
-      state: dispatchMarch(state, {
+      state: dispatchMarchToTerritory(state, {
         id: marchId,
         factionId: relation.vassalFactionId,
-        destination: target.position,
+        targetTerritoryId,
         units,
       }),
       event: { kind: "joint_attack_dispatched", overlordFactionId: relation.overlordFactionId,
@@ -463,10 +463,10 @@ function dispatchAutonomousExpansion(
   }
   if (Object.values(units).reduce((sum, count) => sum + count, 0) < 5) return state;
   try {
-    return dispatchMarch(state, {
+    return dispatchMarchToTerritory(state, {
       id: `ai-expansion-${factionId}-${target.id}-${Math.floor(now)}`,
       factionId,
-      destination: target.position,
+      targetTerritoryId: target.id,
       units,
     });
   } catch {
@@ -512,7 +512,12 @@ export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTi
           }
           if (Object.keys(units).length) {
             marchId = "vassal-rebellion-" + vassal.id + "-" + hour;
-            try { next = dispatchMarch(next, { id: marchId, factionId: vassal.id, destination: capital.position, units }); }
+            try { next = dispatchMarchToTerritory(next, {
+              id: marchId,
+              factionId: vassal.id,
+              targetTerritoryId: capital.id,
+              units,
+            }); }
             catch { marchId = undefined; }
           }
         }
