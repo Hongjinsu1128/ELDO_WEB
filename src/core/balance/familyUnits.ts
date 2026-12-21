@@ -132,7 +132,7 @@ export const RELIC_EXCAVATION_BASE_SECONDS = 60 * 60;
 /** Barent's S8 unit reduces the excavation duration by 20% when present in the victorious march. */
 export const BARRENT_RELIC_EXCAVATION_MULTIPLIER = 0.8;
 
-export function getRelicExcavationDurationSeconds(units: Readonly<Record<string, number>>): number {
+export function getRelicExcavationDurationSeconds(units: Readonly<Partial<Record<string, number>>>): number {
   const hasBarentExcavationUnit = (units.house_special_14 ?? 0) > 0;
   return RELIC_EXCAVATION_BASE_SECONDS
     * (hasBarentExcavationUnit ? BARRENT_RELIC_EXCAVATION_MULTIPLIER : 1);
