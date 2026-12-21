@@ -333,7 +333,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
             <label className="hud-field">출발 정착지
               <select value={marchOriginTerritory?.id ?? ""} onChange={(event) => {
                 setMarchOriginId(event.target.value);
-                setMarchUnits({ spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 });
+                setMarchUnits({ spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0, ...Object.fromEntries(unlockedSpecialUnits.map((unit) => [unit.unitId, 0])) });
               }}>
                 {ownedSettlements.map((territory) => <option key={territory.id} value={territory.id}>
                   {territory.id} · {territory.kind === "capital" ? "수도" : territory.kind === "city" ? "도시" : "마을"}
