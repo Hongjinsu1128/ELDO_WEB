@@ -1,7 +1,8 @@
 import type { ResourceAmounts, ResourceType, UnitType } from "./types";
 import type { FactionGameState, GameState, MarchState } from "./storage";
 import { findMarchPath } from "./pathfinding";
-import { getSpecialUnitMovementSpeed } from "./specialUnits";
+import { getSpecialUnitMovementSpeed, ignoresTerrainMovementPenalty } from "./specialUnits";
+import { COMBAT_PARAMETER_MANIFEST } from "./combatV2/parameters";
 
 export type MarchSpeed = 1 | 5 | 20;
 export type MarchArrivalKind = "destination_reached" | "returned_home";
@@ -83,12 +84,48 @@ function travelSecondsForDistance(
   return distanceInTiles / getTravelSpeed(units, faction) * 3600;
 }
 
+function isSnowTerrain(terrain: string): boolean {
+  return terrain === "snowfield" || terrain === "tundra" || terrain === "snow_mountain";
+}
+
+function getSnowMovementCost(units: MarchState["units"]): number {
+  const deployed = Object.entries(units).filter(([, count]) => (count ?? 0) > 0);
+  const entireMarchIgnoresSnow = deployed.length > 0
+    && deployed.every(([unitId]) => ignoresTerrainMovementPenalty(unitId, "snow"));
+  if (entireMarchIgnoresSnow) return 1;
+  const snowMarchSpeed = Number(COMBAT_PARAMETER_MANIFEST.terrain.snow.marchSpeed);
+  if (!Number.isFinite(snowMarchSpeed) || snowMarchSpeed <= 0) {
+    throw new Error("Snow marchSpeed must be a positive finite value.");
+  }
+  return 1 / snowMarchSpeed;
+}
+
+function terrainCostForTile(terrain: string, snowCost: number): number {
+  return isSnowTerrain(terrain) ? snowCost : 1;
+}
+
+function getMarchTerrainCosts(units: MarchState["units"]): Partial<Record<import("./worldGen").TerrainType, number>> {
+  const snowCost = getSnowMovementCost(units);
+  return { snowfield: snowCost, tundra: snowCost, snow_mountain: snowCost };
+}
+
 function travelSecondsForPath(
+  state: GameState,
   pathTileKeys: string[],
   units: MarchState["units"],
   faction: FactionGameState,
 ): number {
-  return travelSecondsForDistance(pathTileKeys.length - 1, units, faction);
+  if (pathTileKeys.length <= 1) return 0;
+  const snowCost = getSnowMovementCost(units);
+  const tiles = new Map(state.worldTiles.map((tile) => [`${tile.x},${tile.y}`, tile]));
+  const pathCosts = pathTileKeys.map((key) => {
+    const tile = tiles.get(key);
+    if (!tile) throw new Error(`March path references missing tile: ${key}.`);
+    return terrainCostForTile(tile.terrain, snowCost);
+  });
+  let weightedDistance = (pathCosts[0] + pathCosts[pathCosts.length - 1]) / 2;
+  for (let index = 1; index < pathCosts.length - 1; index += 1) weightedDistance += pathCosts[index];
+  return travelSecondsForDistance(weightedDistance, units, faction);
 }
 
 function cloneCargo(cargo?: Partial<ResourceAmounts>): Partial<ResourceAmounts> {
@@ -158,9 +195,9 @@ export function dispatchMarch(state: GameState, options: DispatchMarchOptions): 
   }
   const origin = originTerritory.position;
   const marchUnits = units as MarchState["units"];
-  const pathTileKeys = findMarchPath(state, origin, options.destination);
+  const pathTileKeys = findMarchPath(state, origin, options.destination, getMarchTerrainCosts(marchUnits));
   if (!pathTileKeys) throw new Error("March route is outside the generated tile map.");
-  const remainingSeconds = travelSecondsForPath(pathTileKeys, marchUnits, faction);
+  const remainingSeconds = travelSecondsForPath(state, pathTileKeys, marchUnits, faction);
 
   const nextGarrison = { ...availableGarrison };
   for (const [unitType, count] of Object.entries(units)) {
@@ -264,7 +301,7 @@ export function tickMarches(
       });
       const returnPath = march.pathTileKeys ? [...march.pathTileKeys].reverse() : [];
       const returnTime = returnPath.length > 0
-        ? travelSecondsForPath(returnPath, march.units, faction)
+        ? travelSecondsForPath(state, returnPath, march.units, faction)
         // Older saves may contain active marches created before tile routes were persisted.
         : travelSecondsForDistance(Math.hypot(
             march.destination.x - march.origin.x,
