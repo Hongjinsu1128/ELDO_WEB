@@ -158,8 +158,10 @@ function validateSnapshot(input: CombatInputSnapshot, manifest: CombatParameterM
     if (ids.has(stack.stackId)) throw new Error(`Duplicate unit stack in combat snapshot: ${stack.stackId}`);
     ids.add(stack.stackId);
   }
-  if (localGarrison.some((stack) => stack.ownerFactionId !== input.territory.ownerFactionId)) {
-    throw new Error("Local garrison stack owner must match the territory owner.");
+  const localGarrisonOwnerId = input.territory.ownerFactionId
+    ?? `neutral:${input.territory.territoryId}`;
+  if (localGarrison.some((stack) => stack.ownerFactionId !== localGarrisonOwnerId)) {
+    throw new Error("Local garrison stack owner must match the territory owner or its canonical neutral defender account.");
   }
   const defenders = [...localGarrison, ...support];
   return { attacker, localGarrison, support, defenders };
