@@ -10,17 +10,18 @@ import { ChroniclePanel } from "./ChroniclePanel";
 import { useUiState, useGameSnapshot } from "../hooks/useGame";
 
 export type PanelTab = "economy" | "world" | "army" | "legacy" | "realm" | "chronicle";
-const UNIT_KEYS: UnitType[] = ["spearman", "archer", "heavy_cavalry", "siege_engine"];
+const UNIT_KEYS: UnitType[] = ["spearman", "archer", "cavalry", "ram", "catapult"];
 const UNIT_ART: Partial<Record<UnitType, string>> = {
   spearman: "/assets/eldoria/units/portraits/spearman.webp",
   archer: "/assets/eldoria/units/portraits/archer.webp",
-  heavy_cavalry: "/assets/eldoria/units/portraits/heavy_cavalry.webp",
+  cavalry: "/assets/eldoria/units/portraits/heavy_cavalry.webp",
 };
 const UNIT_ROLE_LABELS: Record<UnitType, string> = {
   spearman: "보병",
   archer: "원거리",
-  heavy_cavalry: "기병",
-  siege_engine: "공성",
+  cavalry: "기병",
+  ram: "공성추",
+  catapult: "투석기",
 };
 const RESOURCE_NAMES: Record<string, string> = { wood: "목재", stone: "석재", iron: "철광", food: "식량", gold: "금화" };
 
@@ -63,7 +64,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const [unitType, setUnitType] = useState<UnitType>("spearman");
   const [quantity, setQuantity] = useState(5);
   const [marchUnits, setMarchUnits] = useState<Record<UnitType, number>>({
-    spearman: 0, archer: 0, heavy_cavalry: 0, siege_engine: 0,
+    spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0,
   });
   const [feedback, setFeedback] = useState("");
 
@@ -74,9 +75,9 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const capitalTerritory = player
     ? snapshot.territories.find((territory) => territory.ownerFactionId === player.id && territory.kind === "capital")
     : undefined;
-  const trainingBuilding: BuildingType = unitType === "heavy_cavalry"
+  const trainingBuilding: BuildingType = unitType === "cavalry"
     ? "stable"
-    : unitType === "siege_engine" ? "siege_workshop" : "barracks";
+    : unitType === "ram" || unitType === "catapult" ? "siege_workshop" : "barracks";
   const trainingBuildingReady = (player?.buildings?.[trainingBuilding] ?? 0) > 0;
   const maxTrainable = player && trainingBuildingReady
     ? Math.max(0, Math.min(...Object.entries(UNIT_QUEUE_RULES[unitType].cost).map(([resource, amount]) =>
