@@ -170,16 +170,22 @@ try {
   assert.equal(getVassalState(90), "rebellion", "discontent 90 must become rebellion");
   const policyFixture = {
     ...vassalState,
-    factions: vassalState.factions.map((f) => f.id === hostile.id
-      ? { ...f, units: { ...f.units, spearman: 20 }, buildings: { ...f.buildings, lumber_mill: 10 },
-        resources: { ...f.resources, wood: 100 } }
-      : f.id === player.id ? { ...f, units: { ...f.units, spearman: 100 } } : f),
-    territories: vassalState.territories.map((territory) => territory.ownerFactionId === hostile.id
-      && territory.kind === "capital" ? {
+    factions: vassalState.factions.map((f) => f.id === player.id ? { ...f, isKing: true } : f),
+    territories: vassalState.territories.map((territory) => {
+      if (territory.ownerFactionId === hostile.id && territory.kind === "capital") return {
         ...territory,
         economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, wood: 100 } },
-        combatState: { ...territory.combatState, localBuildings: { ...territory.combatState.localBuildings, lumber_mill: 10 } },
-      } : territory),
+        combatState: { ...territory.combatState,
+          localGarrison: { spearman: 20, archer: 0, cavalry: 0, ram: 0, catapult: 0 },
+          localBuildings: { ...territory.combatState.localBuildings, lumber_mill: 10 } },
+      };
+      if (territory.ownerFactionId === player.id && territory.kind === "capital") return {
+        ...territory,
+        combatState: { ...territory.combatState,
+          localGarrison: { spearman: 100, archer: 0, cavalry: 0, ram: 0, catapult: 0 } },
+      };
+      return territory;
+    }),
     vassalRelations: vassalState.vassalRelations.map((relation) => ({
       ...relation, tributePolicy: "standard", tributeRate: 0.2, discontent: 39, nextTributeAt: 0,
     })),
@@ -270,11 +276,11 @@ try {
       imperialLegacyIds: [],
     },
   };
-  const promotionTerritories = [
-    { id: "promotion_capital", ownerFactionId: player.id, position: { x: 2, y: 2 }, kind: "capital" },
-    { id: "promotion_city", ownerFactionId: player.id, position: { x: 3, y: 2 }, kind: "city" },
-    { id: "promotion_village", ownerFactionId: player.id, position: { x: 4, y: 2 }, kind: "village" },
-  ];
+  const promotionTerritories = initial.territories.slice(0, 3).map((territory, index) => ({
+    ...territory,
+    ownerFactionId: player.id,
+    kind: index === 0 ? "capital" : index === 1 ? "city" : "village",
+  }));
   const promotionState = {
     ...initial,
     factions: initial.factions.map((f) => f.id === player.id ? promotionFaction : f),
@@ -285,8 +291,11 @@ try {
   const promoted = performGrandLordPromotion(promotionState, player.id);
   assert.equal(promoted.factions.find((f) => f.id === player.id).rank, "grand_lord",
     "eligible faction must receive grand-lord rank");
-  assert.equal(promoted.factions.find((f) => f.id === player.id).resources.gold,
-    promotionFaction.resources.gold, "grand-lord promotion must not invent a resource cost");
+  assert.equal(promoted.territories.find((territory) => territory.ownerFactionId === player.id
+    && territory.kind === "capital").economyState.resources.gold,
+    promotionState.territories.find((territory) => territory.ownerFactionId === player.id
+      && territory.kind === "capital").economyState.resources.gold,
+    "grand-lord promotion must not invent a settlement resource cost");
   assert.equal(isGameState(promoted), true, "grand-lord rank must pass save-state validation");
 
   const belowPromotion = {
@@ -321,8 +330,8 @@ try {
   const world = generateWorld(initial.worldSeed);
   const regionA = getWorldRegionId(1, 1, world.width, world.height);
   const regionB = getWorldRegionId(world.width - 2, world.height - 2, world.width, world.height);
-  const coronationTerritories = Array.from({ length: 8 }, (_, index) => ({
-    id: "coronation_" + index,
+  const coronationTerritories = initial.territories.slice(0, 8).map((territory, index) => ({
+    ...territory,
     ownerFactionId: player.id,
     position: index < 4
       ? { x: 1 + index, y: 1 }
@@ -348,8 +357,11 @@ try {
   const crowned = performCoronation(coronationState, player.id);
   assert.equal(crowned.factions.find((f) => f.id === player.id).isKing, true,
     "eligible faction must be crowned");
-  assert.equal(crowned.factions.find((f) => f.id === player.id).resources.gold,
-    coronationFaction.resources.gold, "CORE SPEC coronation does not define an undocumented ceremony cost");
+  assert.equal(crowned.territories.find((territory) => territory.ownerFactionId === player.id
+    && territory.kind === "capital").economyState.resources.gold,
+    coronationState.territories.find((territory) => territory.ownerFactionId === player.id
+      && territory.kind === "capital").economyState.resources.gold,
+    "CORE SPEC coronation does not define an undocumented settlement resource cost");
   const belowPrestige = {
     ...coronationState,
     factions: coronationState.factions.map((f) => f.id === player.id ? { ...f, prestige: 1199 } : f),
@@ -362,12 +374,8 @@ try {
     ...promotionFaction,
     rank: "grand_lord",
     isKing: false,
-    units: { ...promotionFaction.units, spearman: 100 },
   };
-  const grandLordVassal = {
-    ...hostile,
-    units: { ...hostile.units, spearman: 20 },
-  };
+  const grandLordVassal = { ...hostile };
   const thirdFaction = initial.factions.find((f) => f.id !== player.id && f.id !== hostile.id);
   assert.ok(thirdFaction, "fixture needs another faction for grand-lord vassalage");
   const grandLordState = {
@@ -375,8 +383,12 @@ try {
     factions: initial.factions.map((f) => f.id === player.id ? grandLord
       : f.id === hostile.id ? grandLordVassal : f),
     territories: [
-      ...initial.territories.filter((t) => t.id !== hostileCapital.id),
-      { ...hostileCapital, position: { x: playerCapital.position.x + 1, y: playerCapital.position.y } },
+      ...initial.territories.filter((t) => t.id !== hostileCapital.id && t.id !== playerCapital.id),
+      { ...playerCapital, combatState: { ...playerCapital.combatState,
+        localGarrison: { spearman: 100, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } },
+      { ...hostileCapital, position: { x: playerCapital.position.x + 1, y: playerCapital.position.y },
+        combatState: { ...hostileCapital.combatState,
+          localGarrison: { spearman: 20, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } },
     ],
   };
   assert.ok(calculateVassalAcceptanceScore(grandLordState, player.id, hostile.id) >= 100,
