@@ -19,9 +19,6 @@ async function runBattleArrival(speed) {
 
     state = {
       ...state,
-      factions: state.factions.map((faction) => faction.id === "player"
-        ? { ...faction, units: { ...faction.units, spearman: 20 } }
-        : faction),
       territories: state.territories.map((territory) =>
         territory.kind === "capital" && territory.ownerFactionId === "player"
           ? { ...territory, combatState: { ...territory.combatState, localGarrison: {
@@ -63,7 +60,7 @@ async function runBattleArrival(speed) {
 
     const serialized = JSON.stringify({
       format: "eldoria-save",
-      version: 3,
+      version: 4,
       savedAt: new Date().toISOString(),
       state,
     });
