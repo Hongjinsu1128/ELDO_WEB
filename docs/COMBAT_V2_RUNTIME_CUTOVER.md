@@ -105,3 +105,8 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 - Construction and recruitment validate and debit the selected settlement's stockpile; completions update its local buildings and garrison. The market exchange command accepts an optional settlement ID and requires a completed local market.
 - The faction wallet/queue/unit/building fields remain temporary capital compatibility mirrors for older consumers. They are not debited as a second wallet by the new local queue and market commands. Schema remains v3 until all consumers have moved and the v4 cutover can be validated atomically.
 - `scripts/phase16-settlement-local-economy.mjs` covers local stockpiles, production, upkeep, gold income, storage caps, market exchange, construction and recruitment. The build test command now runs this regression alongside Combat V2 tests.
+
+
+## CI checkpoint — settlement-local economy slice
+
+On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHub Actions checks completed successfully: TypeScript, production build (including Phase 16 settlement-local economy tests), Phase 4.2 AI faction regression, Phase 8.1 World Chronicle, Phase 9 state integrity, Phase 10 portable saves, Phase 12 battle report/RAID loot, Phase 13 diplomacy and settlement-local market/queue validation, Phase 14 AI long-run reliability, Phase 15 release readiness, and T8 battle-arrival browser E2E. Runtime Browser Smoke is still executing its Chromium time-control check at the time of this note.
