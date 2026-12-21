@@ -543,16 +543,6 @@ function queueAutonomousDecision(
     const unlockedSpecialUnits = getUnlockedUnitTypes(factionById(next, factionId))
       .filter((unitId) => !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unitId))
       .sort();
-    const nearestHostile = next.territories
-      .filter((territory) => territory.ownerFactionId !== null
-        && territory.ownerFactionId !== factionId && territory.combatState !== undefined)
-      .sort((a, b) => {
-        const distanceA = Math.abs(a.position.x - refreshedCapital.position.x)
-          + Math.abs(a.position.y - refreshedCapital.position.y);
-        const distanceB = Math.abs(b.position.x - refreshedCapital.position.x)
-          + Math.abs(b.position.y - refreshedCapital.position.y);
-        return distanceA - distanceB || a.id.localeCompare(b.id);
-      })[0];
     const trainingCandidates = (refreshedCapital.combatState.localBuildings.legacy_hall ?? 0) > 0
       ? unlockedSpecialUnits.sort((a, b) => {
         const exactCountA = refreshedCapital.combatState.localGarrison[a] ?? 0;
