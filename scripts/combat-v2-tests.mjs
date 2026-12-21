@@ -30,6 +30,9 @@ try {
     "src/core/storage.ts",
     "src/core/queues.ts",
     "src/core/chronicle.ts",
+    "src/core/combat.ts",
+    "src/core/tileTerritory.ts",
+    "src/core/legacy.ts",
   ];
   const compile = spawnSync(process.execPath, [path.join(root, "node_modules", "typescript", "bin", "tsc"),
     ...sources, "--target", "ES2022", "--module", "ESNext", "--moduleResolution", "bundler",
@@ -59,6 +62,10 @@ try {
           .replaceAll('from "./migrationApply"', 'from "./migrationApply.js"')
           .replaceAll('from "../worldGen"', 'from "../worldGen.js"')
           .replaceAll('from "../storage"', 'from "../storage.js"')
+          .replaceAll('from "../legacy"', 'from "../legacy.js"')
+          .replaceAll('from "./legacy"', 'from "./legacy.js"')
+          .replaceAll('from "./combat"', 'from "./combat.js"')
+          .replaceAll('from "./tileTerritory"', 'from "./tileTerritory.js"')
           .replaceAll('from "./constants"', 'from "./constants.js"')
           .replaceAll('from "./settlementTypes"', 'from "./settlementTypes.js"')
           .replaceAll('from "./types"', 'from "./types.js"')
