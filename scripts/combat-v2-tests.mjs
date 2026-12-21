@@ -362,11 +362,15 @@ try {
 
   const ballistaDefinition = familyUnits.getFamilySpecialUnit("imperial_ancient_repeating_ballista");
   assert.ok(ballistaDefinition, "imperial repeating ballista must have a canonical combat definition");
+  assert.equal(ballistaDefinition.specialRule, null,
+    "imperial repeating ballista must not receive target-specific combat multipliers");
+  assert.equal(ballistaDefinition.stats.attack, 84,
+    "ballista's superior attack must come from its intrinsic base stats");
   const ballistaBaseInput = makeInput({
     commandType: "raid", attackerUnit: "archer", attackerCount: 10,
     defenderUnit: "ram", defenderCount: 10,
   });
-  const ballistaCounterInput = withSnapshotHash({
+  const ballistaStatInput = withSnapshotHash({
     ...ballistaBaseInput,
     attackerStacks: [{
       ...ballistaBaseInput.attackerStacks[0],
@@ -381,27 +385,10 @@ try {
       },
     }],
   });
-  const ballistaBaseResult = resolver.resolveCombat(ballistaBaseInput);
-  const ballistaCounterResult = resolver.resolveCombat(ballistaCounterInput);
-  assert.equal(ballistaCounterResult.attackPowerQ, ballistaBaseResult.attackPowerQ * 16n / 10n,
-    "SIEGE_COUNTER must apply its 1.6x matchup multiplier against ram stacks");
-  const ballistaAgainstInfantry = resolver.resolveCombat(withSnapshotHash({
-    ...ballistaBaseInput,
-    territory: {
-      ...ballistaBaseInput.territory,
-      localGarrison: [makeStack("ballista-infantry-target", "defender", "spearman", 10, "garrison")],
-    },
-    attackerStacks: ballistaCounterInput.attackerStacks,
-  }));
-  const ordinaryAgainstInfantry = resolver.resolveCombat(withSnapshotHash({
-    ...ballistaBaseInput,
-    territory: {
-      ...ballistaBaseInput.territory,
-      localGarrison: [makeStack("ordinary-infantry-target", "defender", "spearman", 10, "garrison")],
-    },
-  }));
-  assert.equal(ballistaAgainstInfantry.attackPowerQ, ordinaryAgainstInfantry.attackPowerQ,
-    "SIEGE_COUNTER must not boost attacks against non-siege units");
+  const ballistaStatResult = resolver.resolveCombat(ballistaStatInput);
+  const ordinaryArcherResult = resolver.resolveCombat(ballistaBaseInput);
+  assert.equal(ballistaStatResult.attackPowerQ, ordinaryArcherResult.attackPowerQ * 14n / 10n,
+    "ballista's attack advantage must be its 1.4x intrinsic attack stat, not a matchup multiplier");
 
   const houseDefenseBase = makeInput({
     commandType: "raid", attackerUnit: "spearman", attackerCount: 10,
