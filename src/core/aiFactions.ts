@@ -482,11 +482,13 @@ function queueAutonomousDecision(
       .sort();
     const trainingCandidates = (refreshedCapital.combatState.localBuildings.legacy_hall ?? 0) > 0
       ? unlockedSpecialUnits.sort((a, b) => {
+        const exactCountA = refreshedCapital.combatState.localGarrison[a] ?? 0;
+        const exactCountB = refreshedCapital.combatState.localGarrison[b] ?? 0;
         const profileA = getSpecialUnitCombatProfile(a);
         const profileB = getSpecialUnitCombatProfile(b);
-        const countA = profileA ? countGarrisonByCombatProfile(refreshedCapital.combatState.localGarrison, profileA) : 0;
-        const countB = profileB ? countGarrisonByCombatProfile(refreshedCapital.combatState.localGarrison, profileB) : 0;
-        return countA - countB || a.localeCompare(b);
+        const roleCountA = profileA ? countGarrisonByCombatProfile(refreshedCapital.combatState.localGarrison, profileA) : 0;
+        const roleCountB = profileB ? countGarrisonByCombatProfile(refreshedCapital.combatState.localGarrison, profileB) : 0;
+        return exactCountA - exactCountB || roleCountA - roleCountB || a.localeCompare(b);
       }).concat("spearman")
       : ["spearman"];
     for (const unitType of trainingCandidates) {
