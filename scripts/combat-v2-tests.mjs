@@ -168,6 +168,10 @@ try {
   assert.equal(specialUnits.getHouseSpecialUnitDefinition("house_special_18").stats.spd, "10");
   assert.equal(specialUnits.getSpecialUnitMovementSpeed("house_special_03"), 13);
   assert.equal(specialUnits.getSpecialUnitFoodUpkeep("house_special_13"), 1);
+  assert.equal(specialUnits.getSpecialUnitGoldUpkeep("house_special_09"), 0.2,
+    "Vasquez S5 must expose its additional gold upkeep per unit per hour");
+  assert.equal(specialUnits.getSpecialUnitGoldUpkeep("house_special_08"), 0,
+    "units without S5 must not incur special gold upkeep");
 
   assert.notDeepEqual(
     specialUnits.getSpecialUnitTrainingRule("house_special_01"),
@@ -555,6 +559,18 @@ try {
     localBuildings: { farm: 4, barracks: 4 },
   }));
   assert.equal(siege.wallDamage, 1);
+  const ardenStats = specialUnits.getHouseSpecialUnitDefinition("house_special_12").stats;
+  const ardenSiege = resolver.resolveCombat(makeInput({
+    commandType: "assault", attackerUnit: "ram", attackerCount: 72,
+    defenderUnit: "spearman", defenderCount: 0, wallLevel: 5,
+    attackerStacks: [{
+      ...makeStack("arden-ram", "attacker", "ram", 72, "marching"),
+      sourceUnitId: "house_special_12",
+      combatStats: ardenStats,
+    }],
+  }));
+  assert.equal(ardenSiege.wallDamage, 4,
+    "Arden S6 must use its 3.6 wall-damage divisor instead of the standard 4.0");
   assert.equal(siege.selectedBuildingId, "barracks");
   assert.equal(siege.buildingDamage, 1);
   assert.equal(siege.loyaltyDamage, 40);
