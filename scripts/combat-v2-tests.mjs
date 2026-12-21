@@ -113,7 +113,7 @@ try {
           population: 1000, lordCastleLevel: 1,
           buildingQueue: [{ id: "build-wall", buildingType: "wall", targetLevel: 1, remainingSeconds: 1 }],
           unitQueue: [{ id: "train-archers", unitType: "archer", quantity: 2, remainingSeconds: 1 }] },
-        combatState: { loyalty: 100, loyaltyRecoveryProgressSeconds: 0, localGarrison: { spearman: 5 },
+        combatState: { loyalty: 100, loyaltyRecoveryProgressSeconds: 0, localGarrison: { spearman: 5, house_special_01: 2, imperial_guard_01: 1 },
           localBuildings: { barracks: 1 }, wallLevel: 0,
           captureProtection: { protected: false, reason: null, source: null },
           occupation: null, combatTerrain: "plains" } },
@@ -140,9 +140,13 @@ try {
   const adaptedWorldA = worldAdapter.createCombatWorldFromGameState(adapterFixture);
   const adaptedWorldB = worldAdapter.createCombatWorldFromGameState(adapterFixture);
   assert.deepEqual(adaptedWorldA, adaptedWorldB, "GameState to Combat V2 world adapter must be deterministic");
-  assert.equal(adaptedWorldA.territories.capital_player.localGarrison.length, 1,
-    "capital legacy garrison must project to one canonical V2 stack");
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison.length, 3,
+    "base and unlocked special garrisons must project to canonical V2 stacks");
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison[0].quantity, 5);
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[1].unitId, "imperial_guard");
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[1].sourceUnitId, "house_special_01");
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[2].unitId, "imperial_guard");
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[2].sourceUnitId, "imperial_guard_01");
   assert.equal(adaptedWorldA.territories.capital_player.localBuildings.barracks, 1);
   assert.equal(adaptedWorldA.territories.neutral_village.localGarrison.length, 0,
     "neutral/non-capital settlements must not inherit faction garrison");
