@@ -30,9 +30,10 @@ try {
   const firstTick = tickSimulation(initial, { dtSeconds: 1 });
   assert.ok(firstTick.aiEvents.some((event) => event.kind === "ai_building_queued"),
     "central simulation tick must invoke autonomous AI decisions");
-  assert.ok(firstTick.state.factions.filter((f) => f.aiControlled)
-    .some((f) => f.queues.buildings.length > 0 || f.queues.units.length > 0),
-    "AI factions must enqueue autonomous production");
+  assert.ok(firstTick.state.territories.some((territory) => territory.ownerFactionId
+    && territory.kind === "capital" && territory.economyState
+    && (territory.economyState.buildingQueue.length > 0 || territory.economyState.unitQueue.length > 0)),
+    "AI factions must enqueue autonomous production in their own capital queues");
 
   // AI economy/building/recruitment must use the same validated queue reducers as the player.
   const queueAi = aiFactions[0];
@@ -43,10 +44,12 @@ try {
     `ai-building-${queueAi.id}-0`, queueAiCapital.id);
   const aiBuildingActual = tickAIFactions(initial, 0).state.factions.find((faction) => faction.id === queueAi.id);
   const aiBuildingExpectedFaction = aiBuildingExpected.factions.find((faction) => faction.id === queueAi.id);
-  assert.deepEqual(aiBuildingActual.queues.buildings, aiBuildingExpectedFaction.queues.buildings,
-    "AI construction must use the same queue slot, cost, duration and target validation as the player reducer");
-  assert.deepEqual(aiBuildingActual.resources, aiBuildingExpectedFaction.resources,
-    "AI construction must pay the exact same resource cost as the player reducer");
+  const expectedBuildingCapital = aiBuildingExpected.territories.find((territory) => territory.id === queueAiCapital.id);
+  const actualBuildingCapital = tickAIFactions(initial, 0).state.territories.find((territory) => territory.id === queueAiCapital.id);
+  assert.deepEqual(actualBuildingCapital.economyState.buildingQueue, expectedBuildingCapital.economyState.buildingQueue,
+    "AI construction must use the same settlement queue slot, cost, duration and target validation as the player reducer");
+  assert.deepEqual(actualBuildingCapital.economyState.resources, expectedBuildingCapital.economyState.resources,
+    "AI construction must pay from the same local stockpile as the player reducer");
 
   const trainingFixture = {
     ...initial,
@@ -56,28 +59,41 @@ try {
       queues: { ...faction.queues, buildings: [{ id: "ai-existing-build", buildingType: "farm",
         targetLevel: 1, remainingSeconds: 300 }] },
     } : faction),
+    territories: initial.territories.map((territory) => territory.id === queueAiCapital.id ? {
+      ...territory,
+      combatState: { ...territory.combatState, localBuildings: { ...territory.combatState.localBuildings, barracks: 1 } },
+      economyState: { ...territory.economyState, buildingQueue: [{ id: "ai-existing-build",
+        buildingType: "farm", targetLevel: 1, remainingSeconds: 300 }] },
+    } : territory),
   };
   const aiTrainingExpected = enqueueUnitTraining(trainingFixture, queueAi.id, "spearman", 5,
     `ai-training-${queueAi.id}-0`, queueAiCapital.id);
   const aiTrainingActual = tickAIFactions(trainingFixture, 0).state.factions.find((faction) => faction.id === queueAi.id);
   const aiTrainingExpectedFaction = aiTrainingExpected.factions.find((faction) => faction.id === queueAi.id);
-  assert.deepEqual(aiTrainingActual.queues.units, aiTrainingExpectedFaction.queues.units,
+  const expectedTrainingCapital = aiTrainingExpected.territories.find((territory) => territory.id === queueAiCapital.id);
+  const actualTrainingCapital = tickAIFactions(trainingFixture, 0).state.territories.find((territory) => territory.id === queueAiCapital.id);
+  assert.deepEqual(actualTrainingCapital.economyState.unitQueue, expectedTrainingCapital.economyState.unitQueue,
     "AI recruitment must use the same quantity, building, queue and affordability validation as the player reducer");
-  assert.deepEqual(aiTrainingActual.resources, aiTrainingExpectedFaction.resources,
-    "AI recruitment must pay the exact same resource cost as the player reducer");
+  assert.deepEqual(actualTrainingCapital.economyState.resources, expectedTrainingCapital.economyState.resources,
+    "AI recruitment must pay the exact same local resource cost as the player reducer");
 
   const unaffordableTrainingFixture = {
     ...trainingFixture,
     factions: trainingFixture.factions.map((faction) => faction.id === queueAi.id ? {
       ...faction, resources: { ...faction.resources, wood: 0, iron: 0, food: 0 },
     } : faction),
+    territories: trainingFixture.territories.map((territory) => territory.id === queueAiCapital.id ? {
+      ...territory,
+      economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, wood: 0, iron: 0, food: 0 } },
+    } : territory),
   };
   const unaffordableTraining = tickAIFactions(unaffordableTrainingFixture, 0)
     .state.factions.find((faction) => faction.id === queueAi.id);
-  assert.equal(unaffordableTraining.queues.units.length, 0,
+  const unaffordableCapital = unaffordableTrainingFixture.territories.find((territory) => territory.id === queueAiCapital.id);
+  assert.equal(unaffordableCapital.economyState.unitQueue.length, 0,
     "AI must not bypass player recruitment affordability validation");
-  assert.equal(unaffordableTraining.resources.wood, 0,
-    "rejected AI recruitment must not create or debit resources");
+  assert.equal(unaffordableCapital.economyState.resources.wood, 0,
+    "rejected AI recruitment must not create or debit local resources");
 
 
   const factions = initial.factions.map((f) => f.id === player.id
