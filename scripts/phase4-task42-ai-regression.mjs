@@ -125,6 +125,11 @@ try {
     ...vassalState,
     factions: vassalState.factions.map((f) => f.id === hostile.id
       ? { ...f, buildings: { ...f.buildings, lumber_mill: 10 } } : f),
+    territories: vassalState.territories.map((territory) => territory.ownerFactionId === hostile.id
+      && territory.kind === "capital" ? {
+        ...territory,
+        combatState: { ...territory.combatState, localBuildings: { ...territory.combatState.localBuildings, lumber_mill: 10 } },
+      } : territory),
     vassalRelations: vassalState.vassalRelations.map((relation) => ({
       ...relation, nextTributeAt: 0,
     })),
@@ -179,6 +184,12 @@ try {
       ? { ...f, units: { ...f.units, spearman: 20 }, buildings: { ...f.buildings, lumber_mill: 10 },
         resources: { ...f.resources, wood: 100 } }
       : f.id === player.id ? { ...f, units: { ...f.units, spearman: 100 } } : f),
+    territories: vassalState.territories.map((territory) => territory.ownerFactionId === hostile.id
+      && territory.kind === "capital" ? {
+        ...territory,
+        economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, wood: 100 } },
+        combatState: { ...territory.combatState, localBuildings: { ...territory.combatState.localBuildings, lumber_mill: 10 } },
+      } : territory),
     vassalRelations: vassalState.vassalRelations.map((relation) => ({
       ...relation, tributePolicy: "standard", tributeRate: 0.2, discontent: 39, nextTributeAt: 0,
     })),
