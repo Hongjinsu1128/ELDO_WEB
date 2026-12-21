@@ -506,7 +506,7 @@ export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTi
         if (capital && !next.marches.some(m => m.factionId === vassal.id)) {
           const units: Record<string, number> = {};
           const share = VASSAL_POLICY_RULES.strikeDispatchRate[policy];
-          for (const type of ["spearman","archer","heavy_cavalry","siege_engine"]) {
+          for (const type of ["spearman","archer","cavalry","ram","catapult"]) {
             const count = Math.floor((vassal.units[type] ?? 0) * share);
             if (count > 0) units[type] = count;
           }
