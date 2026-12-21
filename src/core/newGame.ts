@@ -35,20 +35,20 @@ export function createInitialState(options: NewGameOptions): GameState {
   }));
 
   const territories: Array<Omit<TerritoryState, "economyState" | "combatState">> = [
-    ...world.factionSpawns.map((spawn): TerritoryState => ({
+    ...world.factionSpawns.map((spawn): Omit<TerritoryState, "economyState" | "combatState"> => ({
       id: `capital_${spawn.factionId}`,
       ownerFactionId: spawn.factionId,
       position: { ...spawn.position },
       kind: "capital",
     })),
-    ...world.villages.map((village): TerritoryState => ({
+    ...world.villages.map((village): Omit<TerritoryState, "economyState" | "combatState"> => ({
       id: village.id,
       ownerFactionId: null,
       position: { ...village.position },
       kind: "village",
       houseLegacyId: village.houseLegacyId,
     })),
-    ...world.ruins.map((ruin): TerritoryState => ({
+    ...world.ruins.map((ruin): Omit<TerritoryState, "economyState" | "combatState"> => ({
       id: ruin.id,
       ownerFactionId: null,
       position: { ...ruin.position },
