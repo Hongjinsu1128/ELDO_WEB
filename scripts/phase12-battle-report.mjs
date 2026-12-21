@@ -21,8 +21,6 @@ try {
   const path = findMarchPath(initial, origin.position, target.position);
   assert.ok(path && path.length > 1, "fixture requires a deterministic route");
 
-  const defenderUnits = Object.fromEntries(Object.keys(defender.units).map((key) => [key, 0]));
-  defenderUnits.spearman = 1;
   const fixture = {
     ...initial,
     territories: initial.territories.map((territory) => territory.id === target.id
