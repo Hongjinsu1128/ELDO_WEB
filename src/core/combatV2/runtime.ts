@@ -77,7 +77,7 @@ export function resolveMarchCombatV2(
     if (COMBAT_UNIT_IDS.includes(sourceUnitId as typeof COMBAT_UNIT_IDS[number]) && sourceUnitId !== "imperial_guard") {
       return sourceUnitId as typeof COMBAT_UNIT_IDS[number];
     }
-    if (/^(house_special_\\d{2}|imperial_guard_\\d{2})$/.test(sourceUnitId)) return "imperial_guard" as const;
+    if (/^(house_special_\d{2}|imperial_guard_\d{2})$/.test(sourceUnitId)) return "imperial_guard" as const;
     return null;
   };
   const unsupportedUnits = Object.entries(march.units).filter(([unitId, quantity]) =>
