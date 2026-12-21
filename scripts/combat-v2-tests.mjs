@@ -29,6 +29,8 @@ try {
     "src/core/types.ts",
     "src/core/storage.ts",
     "src/core/queues.ts",
+    "src/core/pathfinding.ts",
+    "src/core/march.ts",
     "src/core/chronicle.ts",
     "src/core/combat.ts",
     "src/core/tileTerritory.ts",
@@ -88,6 +90,7 @@ try {
   const worldGen = await import(pathToFileURL(path.join(output, "worldGen.js")).href);
   const worldAdapter = await import(pathToFileURL(path.join(output, "combatV2", "worldAdapter.js")).href);
   const queues = await import(pathToFileURL(path.join(output, "queues.js")).href);
+  const march = await import(pathToFileURL(path.join(output, "march.js")).href);
 
   // Settlement-local persisted state maps to a stable V2 world without inventing non-capital data.
   const adapterFixture = {
@@ -136,6 +139,18 @@ try {
     "completed wall construction must update the capital-local V2 wall level");
   assert.equal(syncedCapital.combatState.localBuildings.wall, 1,
     "completed building construction must update the capital-local V2 building ledger");
+
+  const specialMarchState = march.dispatchMarch(adapterFixture, {
+    id: "special-unit-dispatch", factionId: "player", destination: { x: 1, y: 0 },
+    units: { house_special_01: 1 },
+  });
+  const specialMarchOrigin = specialMarchState.territories.find((entry) => entry.id === "capital_player");
+  assert.equal(specialMarchOrigin.combatState.localGarrison.house_special_01, 1,
+    "dispatching one special unit must preserve the remaining special garrison");
+  assert.equal(specialMarchOrigin.combatState.localGarrison.imperial_guard_01, 1,
+    "dispatching another unit must not erase a different special garrison");
+  assert.equal(specialMarchState.marches.find((entry) => entry.id === "special-unit-dispatch").units.house_special_01, 1,
+    "special unit identity must be retained in the march payload");
 
   const adaptedWorldA = worldAdapter.createCombatWorldFromGameState(adapterFixture);
   const adaptedWorldB = worldAdapter.createCombatWorldFromGameState(adapterFixture);
