@@ -153,6 +153,15 @@ try {
     "all 18 houses must have distinct tactical role identities");
   assert.equal(new Set(houseProfiles.map((entry) => JSON.stringify(entry.matchups))).size, 18,
     "all 18 houses must have independently differentiated matchup tables");
+  for (const profile of houseProfiles) {
+    assert.equal(Object.keys(profile.matchups).length, 6,
+      `${profile.unitId} must define matchups against all six canonical unit classes`);
+    for (const [target, rawModifier] of Object.entries(profile.matchups)) {
+      const modifier = Number(rawModifier);
+      assert.ok(Number.isFinite(modifier) && modifier >= 0.75 && modifier <= 1.5,
+        `${profile.unitId} has an invalid or extreme matchup against ${target}: ${rawModifier}`);
+    }
+  }
   assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_01", "cavalry"), "1.32");
   assert.equal(specialUnits.getSpecialUnitMatchupModifier("house_special_03", "archer"), "1.28");
   assert.equal(specialUnits.getSpecialUnitMatchupModifier("unknown_unit", "cavalry"), "1");
