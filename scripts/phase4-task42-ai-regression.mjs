@@ -10,6 +10,7 @@ try {
   const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
   const { tickMarches, dispatchMarch, dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
   const { findMarchPath } = await server.ssrLoadModule("/src/core/pathfinding.ts");
+  const { enqueueBuilding, enqueueUnitTraining } = await server.ssrLoadModule("/src/core/queues.ts");
   const { isGameState } = await server.ssrLoadModule("/src/core/storage.ts");
   const { checkCoronationEligibility, performCoronation, getWorldRegionId,
     checkGrandLordPromotionEligibility, performGrandLordPromotion } = await server.ssrLoadModule("/src/core/kingdom.ts");
@@ -30,6 +31,52 @@ try {
   assert.ok(firstTick.state.factions.filter((f) => f.aiControlled)
     .some((f) => f.queues.buildings.length > 0 || f.queues.units.length > 0),
     "AI factions must enqueue autonomous production");
+
+  // AI economy/building/recruitment must use the same validated queue reducers as the player.
+  const queueAi = aiFactions[0];
+  const queueAiCapital = initial.territories.find((territory) =>
+    territory.ownerFactionId === queueAi.id && territory.kind === "capital");
+  assert.ok(queueAiCapital, "AI queue fixture requires an owned capital");
+  const aiBuildingExpected = enqueueBuilding(initial, queueAi.id, "barracks",
+    `ai-building-${queueAi.id}-0`, queueAiCapital.id);
+  const aiBuildingActual = tickAIFactions(initial, 0).state.factions.find((faction) => faction.id === queueAi.id);
+  const aiBuildingExpectedFaction = aiBuildingExpected.factions.find((faction) => faction.id === queueAi.id);
+  assert.deepEqual(aiBuildingActual.queues.buildings, aiBuildingExpectedFaction.queues.buildings,
+    "AI construction must use the same queue slot, cost, duration and target validation as the player reducer");
+  assert.deepEqual(aiBuildingActual.resources, aiBuildingExpectedFaction.resources,
+    "AI construction must pay the exact same resource cost as the player reducer");
+
+  const trainingFixture = {
+    ...initial,
+    factions: initial.factions.map((faction) => faction.id === queueAi.id ? {
+      ...faction,
+      buildings: { ...faction.buildings, barracks: 1 },
+      queues: { ...faction.queues, buildings: [{ id: "ai-existing-build", buildingType: "farm",
+        targetLevel: 1, remainingSeconds: 300 }] },
+    } : faction),
+  };
+  const aiTrainingExpected = enqueueUnitTraining(trainingFixture, queueAi.id, "spearman", 5,
+    `ai-training-${queueAi.id}-0`, queueAiCapital.id);
+  const aiTrainingActual = tickAIFactions(trainingFixture, 0).state.factions.find((faction) => faction.id === queueAi.id);
+  const aiTrainingExpectedFaction = aiTrainingExpected.factions.find((faction) => faction.id === queueAi.id);
+  assert.deepEqual(aiTrainingActual.queues.units, aiTrainingExpectedFaction.queues.units,
+    "AI recruitment must use the same quantity, building, queue and affordability validation as the player reducer");
+  assert.deepEqual(aiTrainingActual.resources, aiTrainingExpectedFaction.resources,
+    "AI recruitment must pay the exact same resource cost as the player reducer");
+
+  const unaffordableTrainingFixture = {
+    ...trainingFixture,
+    factions: trainingFixture.factions.map((faction) => faction.id === queueAi.id ? {
+      ...faction, resources: { ...faction.resources, wood: 0, iron: 0, food: 0 },
+    } : faction),
+  };
+  const unaffordableTraining = tickAIFactions(unaffordableTrainingFixture, 0)
+    .state.factions.find((faction) => faction.id === queueAi.id);
+  assert.equal(unaffordableTraining.queues.units.length, 0,
+    "AI must not bypass player recruitment affordability validation");
+  assert.equal(unaffordableTraining.resources.wood, 0,
+    "rejected AI recruitment must not create or debit resources");
+
 
   const factions = initial.factions.map((f) => f.id === player.id
     ? { ...f, isKing: true, units: { ...f.units, spearman: 100 } }
