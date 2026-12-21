@@ -110,7 +110,7 @@ export function createCombatWorldFromGameState(state: GameState): CombatWorldSta
         sinceGameSecondQ: decimalToQ(String(local.occupation.sinceGameSecond)),
       },
       visualTerrainId: local.visualTerrainId,
-      combatTerrain: local.combatTerrain,
+      combatTerrainId: local.combatTerrain,
     };
   }
 
