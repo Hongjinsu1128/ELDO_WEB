@@ -358,6 +358,9 @@ export function resolveMarchBattle(
     ? options.defenderFactionId
     : territory?.ownerFactionId ?? null;
   if (defenderFactionId === attacker.id) throw new Error("A faction cannot attack its own territory.");
+  if (defenderFactionId !== null) {
+    throw new Error("Legacy V1 faction-versus-faction combat is disabled; use Combat V2.");
+  }
   const defender = defenderFactionId === null
     ? null
     : state.factions.find((item) => item.id === defenderFactionId);
