@@ -163,20 +163,11 @@ export function dispatchMarch(state: GameState, options: DispatchMarchOptions): 
   const remainingSeconds = travelSecondsForPath(pathTileKeys, marchUnits, faction);
 
   const nextGarrison = { ...availableGarrison };
-  const nextFactionUnits = { ...faction.units };
   for (const [unitType, count] of Object.entries(units)) {
     const available = nextGarrison[unitType as UnitType] ?? 0;
     if (available < count) throw new Error(`Insufficient ${unitType} units in settlement garrison.`);
     nextGarrison[unitType as UnitType] = available - count;
-    // Capital faction.units remains a temporary compatibility mirror only.
-    if (isCapitalOrigin) {
-      const legacyAvailable = nextFactionUnits[unitType] ?? 0;
-      if (legacyAvailable < count) throw new Error(`Capital compatibility garrison is out of sync for ${unitType}.`);
-      nextFactionUnits[unitType] = legacyAvailable - count;
-    }
   }
-
-  const nextFaction: FactionGameState = { ...faction, units: nextFactionUnits };
   const territories = state.territories.map((territory) => territory.id !== originTerritory.id
     ? territory
     : {
@@ -209,7 +200,6 @@ export function dispatchMarch(state: GameState, options: DispatchMarchOptions): 
   return {
     ...state,
     territories,
-    factions: state.factions.map((item) => item.id === faction.id ? nextFaction : item),
     marches: [...state.marches, march],
   };
 }
@@ -231,9 +221,8 @@ export function tickMarches(
   const gameSeconds = dtSeconds * speed;
   const events: MarchArrivalEvent[] = [];
   const nextMarches: MarchState[] = [];
-  const returnedUnits = new Map<string, Record<string, number>>();
   const returnedSettlementUnits = new Map<string, Record<string, number>>();
-  const returnedCargo = new Map<string, Partial<ResourceAmounts>>();
+  const returnedSettlementCargo = new Map<string, Partial<ResourceAmounts>>();
 
   const recordReturn = (march: MarchState): void => {
     events.push({
@@ -255,18 +244,11 @@ export function tickMarches(
       settlementUnits[unitType] = (settlementUnits[unitType] ?? 0) + (count ?? 0);
     }
     returnedSettlementUnits.set(originTerritory.id, settlementUnits);
-    if (originTerritory.kind === "capital") {
-      const units = returnedUnits.get(march.factionId) ?? {};
-      for (const [unitType, count] of Object.entries(march.units)) {
-        units[unitType] = (units[unitType] ?? 0) + (count ?? 0);
-      }
-      returnedUnits.set(march.factionId, units);
-    }
-    const cargo = returnedCargo.get(march.factionId) ?? {};
+    const cargo = returnedSettlementCargo.get(originTerritory.id) ?? {};
     for (const resource of RESOURCE_KEYS) {
       cargo[resource] = (cargo[resource] ?? 0) + (march.cargo?.[resource] ?? 0);
     }
-    returnedCargo.set(march.factionId, cargo);
+    returnedSettlementCargo.set(originTerritory.id, cargo);
   };
 
   for (const march of state.marches) {
@@ -307,31 +289,26 @@ export function tickMarches(
     }
   }
 
-  const factions = state.factions.map((faction) => {
-    const units = returnedUnits.get(faction.id);
-    const cargo = returnedCargo.get(faction.id);
-    if (!units && !cargo) return faction;
-    const nextUnits = { ...faction.units };
-    for (const [unitType, count] of Object.entries(units ?? {})) {
-      nextUnits[unitType] = (nextUnits[unitType] ?? 0) + count;
-    }
-    const resources = { ...faction.resources };
-    for (const resource of RESOURCE_KEYS) {
-      resources[resource] += cargo?.[resource] ?? 0;
-    }
-    return { ...faction, units: nextUnits, resources };
-  });
-
   const territories = state.territories.map((territory) => {
     const returned = returnedSettlementUnits.get(territory.id);
-    if (!returned || !territory.combatState) return territory;
-    const localGarrison = { ...territory.combatState.localGarrison };
-    for (const [unitType, count] of Object.entries(returned)) {
+    const cargo = returnedSettlementCargo.get(territory.id);
+    if ((!returned || !territory.combatState) && (!cargo || !territory.economyState)) return territory;
+    const localGarrison = { ...(territory.combatState?.localGarrison ?? {}) };
+    for (const [unitType, count] of Object.entries(returned ?? {})) {
       localGarrison[unitType as UnitType] = (localGarrison[unitType as UnitType] ?? 0) + count;
+    }
+    const resources = { ...(territory.economyState?.resources ?? {
+      wood: 0, stone: 0, iron: 0, food: 0, gold: 0,
+    }) };
+    for (const resource of RESOURCE_KEYS) {
+      resources[resource] += cargo?.[resource] ?? 0;
+      if (territory.economyState && resources[resource] > territory.economyState.storageCapacity[resource]) {
+        throw new Error(`Returning march cargo exceeds ${resource} storage at settlement ${territory.id}.`);
+      }
     }
     return {
       ...territory,
-      combatState: {
+      ...(territory.combatState ? { combatState: {
         ...territory.combatState,
         localGarrison: {
           spearman: localGarrison.spearman ?? 0,
@@ -340,14 +317,15 @@ export function tickMarches(
           ram: localGarrison.ram ?? 0,
           catapult: localGarrison.catapult ?? 0,
         },
-      },
+      } } : {}),
+      ...(territory.economyState ? { economyState: { ...territory.economyState, resources } } : {}),
     };
   });
 
   // elapsedSeconds is advanced by the central simulation clock (economy tick),
   // so this subsystem only advances its own timers.
   return {
-    state: { ...state, factions, territories, marches: nextMarches },
+    state: { ...state, territories, marches: nextMarches },
     events,
   };
 }
