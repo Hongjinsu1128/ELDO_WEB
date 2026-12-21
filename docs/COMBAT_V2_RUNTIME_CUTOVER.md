@@ -162,3 +162,12 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 ## Selected-settlement HUD
 - The village view now follows the currently selected owned tile and displays that settlement's buildings, queues, garrison and local production rates; if no owned settlement is selected it falls back to the capital.
 - The top resource bar follows the same selected-settlement rule, so the HUD no longer silently displays capital stock when another owned village is selected.
+
+## Ancient ruin guardian Combat V2 cutover
+- Unclaimed ancient ruins now inject a neutral `imperial_guard` stack into the same canonical V2 snapshot and resolver used by all other battles.
+- Guardian attack/defense/counter parameters are centralized in `combatV2/parameters.ts`; the provisional profile is attack 80, infantry defense 90, cavalry defense 90, speed 4, carry 0, food upkeep 3. These are tuning values, not a separate combat formula.
+- The provisional ruin garrison remains 20 guardians, centralized as `ANCIENT_GUARDIAN_COUNT`.
+- A surviving neutral guardian garrison is persisted only while the ruin remains unclaimed; the schema validator rejects guardian garrisons on other territory types or owned ruins.
+- Ruin victory now awards the existing imperial legacy through the same post-combat claim flow. The V1 neutral conquest bridge and its legacy battle resolver dependency have been removed from the simulation path.
+- The balance parameter version is now `eldoria-balance/2` so replay snapshots identify the new guardian profile. A dedicated resolver regression case covers the guardian stack.
+- GitHub Actions results must be checked on the final branch head; no local Unity/browser runtime execution is claimed by this change.
