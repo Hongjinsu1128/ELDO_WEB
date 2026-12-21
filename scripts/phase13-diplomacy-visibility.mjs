@@ -96,6 +96,9 @@ try {
     "lower-prestige previous overlord must use the -40 penalty");
 
   // D2: markets exchange gold for resources and never generate gold passively.
+  const marketCapital = initial.territories.find((territory) =>
+    territory.ownerFactionId === overlord.id && territory.kind === "capital");
+  const baseGoldRate = calculateEconomyRates(initial)[overlord.id].gold;
   const marketState = {
     ...initial,
     factions: initial.factions.map((faction) => faction.id === overlord.id ? {
@@ -103,9 +106,15 @@ try {
       buildings: { trading_post: 2 },
       resources: { ...faction.resources, gold: 100, wood: 0 },
     } : faction),
+    territories: initial.territories.map((territory) => territory.id === marketCapital.id ? {
+      ...territory,
+      economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, gold: 100, wood: 0 } },
+      combatState: { ...territory.combatState, localBuildings: { ...territory.combatState.localBuildings, trading_post: 2 } },
+    } : territory),
   };
   const beforeMarketRates = calculateEconomyRates(marketState)[overlord.id];
-  assert.equal(beforeMarketRates.gold, 0, "legacy trading_post levels must not generate gold");
+  assert.equal(beforeMarketRates.gold, baseGoldRate,
+    "market levels must not add passive gold beyond population and lord-castle income");
   assert.equal(beforeMarketRates.food, -5, "new-game player starts with five spearmen and pays their food upkeep");
   const exchanged = exchangeMarketResources(marketState, overlord.id, "wood", 3);
   const afterExchange = exchanged.factions.find((faction) => faction.id === overlord.id);
@@ -120,7 +129,7 @@ try {
     ...marketState,
     factions: marketState.factions.map((faction) => faction.id === overlord.id
       ? { ...faction, resources: { ...faction.resources, gold: 0 } } : faction),
-  }, overlord.id, "wood", 1), /Insufficient gold/);
+  }, overlord.id, "wood", 1), /Insufficient settlement gold/);
 
   // D3: one Unity campaign work hour maps to 60 game-clock seconds at 1x.
   assert.equal(CAMPAIGN_WORK_HOUR_GAME_SECONDS, 60);
