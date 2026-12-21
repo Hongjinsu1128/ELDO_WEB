@@ -110,3 +110,15 @@ Authority: `docs/D1_D10_APPROVED_DECISIONS.md`.
 ## CI checkpoint — settlement-local economy slice
 
 On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHub Actions checks completed successfully: TypeScript, production build (including Phase 16 settlement-local economy tests), Phase 4.2 AI faction regression, Phase 8.1 World Chronicle, Phase 9 state integrity, Phase 10 portable saves, Phase 12 battle report/RAID loot, Phase 13 diplomacy and settlement-local market/queue validation, Phase 14 AI long-run reliability, Phase 15 release readiness, and T8 battle-arrival browser E2E. Runtime Browser Smoke also completed successfully, including the Chromium time-control check.
+
+
+## Settlement resource transport — first implementation
+
+- Added a persisted `resourceTransports` convoy ledger to GameState. Existing saves remain readable because the field is optional; new games initialize it as an empty list.
+- A completed market at the origin is required. Cargo capacity is centralized at 500 resource units per market level; travel time is deterministic at 60 game seconds per Manhattan tile, with a 60-second minimum.
+- Dispatch validates faction ownership of both settlements, positive integer cargo, origin stock, market capacity, unique transport ID and destination storage headroom. Cargo is debited from the origin immediately.
+- Incoming destination capacity and possible return-to-origin capacity are reserved while cargo is in transit. Economy production, market exchange and RAID loot capacity checks respect those reservations.
+- Convoys advance in deterministic transport-ID order during simulation ticks. A valid destination receives the full cargo; if destination ownership changes before arrival, the convoy returns the cargo to its still-owned origin. If the origin is also lost before a failed delivery returns, the convoy is lost rather than credited to an enemy treasury.
+- Added a player command and Economy-tab controls to select origin, destination, resource and amount, and to inspect outbound/returning convoys.
+- Phase 16 now tests immediate origin debit, destination capacity reservation against production, exact arrival delivery, ownership-change return, and GameState validation.
+- Remaining: integrate convoys into AI logistics decisions and migrate all remaining tribute/resource consumers before removing faction-wide compatibility mirrors and moving to schema v4.
