@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test:combat": "node scripts/combat-v2-tests.mjs && node scripts/phase16-settlement-local-economy.mjs",
     "test:family-units": "node scripts/family-unit-validation.mjs",
-    "test:temperament": "node scripts/ai-temperament-tests.mjs"
+    "test:temperament": "node scripts/ai-temperament-tests.mjs",
+    "audit:family-balance": "node scripts/family-unit-balance-audit.mjs"
   },
   "dependencies": {
     "pixi.js": "8.23.0",
