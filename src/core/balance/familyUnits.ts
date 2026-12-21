@@ -31,15 +31,15 @@ const S1=(terrain:"plains"|"highland"|"forest"|"snow",stat:"attack"|"defense",mu
 const S4=(multiplier:number):FamilyUnitSpecialRule=>({code:"S4",kind:"raid_carry_multiplier",multiplier});
 const F=(n:number,familyName:string,unitName:string,region:FamilyRegion,baseClass:FamilyUnitBaseClass,role:string,stats:FamilyUnitStats,cost:number,rule:FamilyUnitSpecialRule|null,scouting=false):FamilySpecialUnitDefinition=>({unitId:`house_special_${String(n).padStart(2,"0")}`,familyId:`house_${String(n).padStart(2,"0")}`,familyName,unitName,region,baseClass,role,stats,budgetLimit:1.15,costMultiplier:cost,trainingTimeMultiplier:cost,specialRule:rule,scoutingSpeedException:scouting||undefined});
 export const FAMILY_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[
- F(1,"발렌시아","왕실 근위 성기사","west","cavalry","정예 타격·방어 겸비 기병",s(100,30,55,12,60,3),1.6,null),
- F(2,"로렌스","풍요의 호위 창기병","west","cavalry","보급·약탈 호위",s(70,35,70,13,120,2),1.3,S4(1.5)),
+ F(1,"발렌시아","왕실 근위 성기사","west","cavalry","정예 타격·방어 겸비 기병",s(100,28,55,12,60,3),1.6,null),
+ F(2,"로렌스","풍요의 호위 창기병","west","cavalry","보급·약탈 호위",s(70,28,63,13,120,2),1.3,S4(1.5)),
  F(3,"크로포드","철갑 돌파 랜서","west","cavalry","돌격 종결",s(115,15,30,13,60,3),1.5,S1("plains","attack")),
  F(4,"벨몬트","성채 수호 기사단","west","spearman","성채 방어",s(35,55,75,5,30,2),1.4,{code:"S9",kind:"wall_defense_per_level",from:.04,to:.08}),
  F(5,"하트포드","평원 질풍 기마궁수","west","archer","기동 사격",s(62,25,18,11,45,2),1.3,S1("plains","attack"),true),
  F(6,"스투르손","빙벽 철갑 방패병","north","spearman","최후방 방어병",s(25,60,80,5,20,2),1.4,S1("snow","defense")),
- F(7,"그림손","설원 광전 도끼병","north","spearman","보병 돌격",s(75,25,20,6,50,2),1.3,{code:"S2",kind:"remove_cavalry_counter"}),
- F(8,"울프하임","서리늑대 척후 기수","north","cavalry","정찰·급습",s(55,15,30,18,40,2),1,{code:"S7",kind:"ignore_terrain_movement_penalty",terrain:"snow"},true),
- F(9,"바스케스","황금수로 용병검객","south","spearman","용병 중보병",s(65,40,42,7,35,1),1.3,{code:"S5",kind:"gold_upkeep_per_hour",amount:.2}),
+ F(7,"그림손","설원 광전 도끼병","north","spearman","보병 돌격",s(49,27,42,6,50,2),1.3,{code:"S2",kind:"remove_cavalry_counter"}),
+ F(8,"울프하임","서리늑대 척후 기수","north","cavalry","정찰·급습",s(57,15,30,18,40,2),1,{code:"S7",kind:"ignore_terrain_movement_penalty",terrain:"snow"},true),
+ F(9,"바스케스","황금수로 용병검객","south","spearman","용병 중보병",s(49,40,42,7,35,1),1.3,{code:"S5",kind:"gold_upkeep_per_hour",amount:.2}),
  F(10,"모랄레스","독안개 밀림 사수","south","archer","숲 매복",s(68,25,12,6,20,1),1.3,S1("forest","attack")),
  F(11,"델가도","삼각주 강습 척후병","south","archer","약탈 중심 경병",s(50,30,25,9,50,1),1.1,S4(1.25),true),
  F(12,"아르든","적철 중장 공병대","east","ram","튼튼한 공성",s(31,26,26,4,0,3),1.5,{code:"S6",kind:"wall_damage_divisor",from:4,to:3.6}),
@@ -48,11 +48,11 @@ export const FAMILY_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[
  F(15,"아이언가드","철혈 중장 기사","northwest","cavalry","방어형 정예 기병",s(90,28,63,10,50,3),1.7,null),
  F(16,"스톤헬름","암벽 수성 포병대","northeast","catapult","수성 포병",s(58,14,14,3,0,3),1.5,{code:"S9",kind:"wall_defense_per_level",from:.04,to:.05}),
  F(17,"멀리건","황금가도 호송 기병대","southwest","cavalry","대규모 약탈·물자 수송",s(60,25,45,14,150,2),1.2,S4(1.875)),
- F(18,"크로우웰","변방 그림자 추적자","southeast","archer","습격",s(65,20,15,10,35,1),1.3,{code:"S3",kind:"raid_loss_multiplier",multiplier:.8},true),
+ F(18,"크로우웰","변방 그림자 추적자","southeast","archer","습격",s(65,21,15,10,35,1),1.3,{code:"S3",kind:"raid_loss_multiplier",multiplier:.8},true),
 ];
 export const IMPERIAL_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[
  {unitId:"imperial_aurelium_heavy_cavalry",familyId:"imperial_legacy_aurelium",familyName:"제국 유산",unitName:"아우렐리움 중장기갑병",region:"north",baseClass:"cavalry",role:"순수 정예 기병",stats:s(126,28,63,10,60,4),budgetLimit:1.35,costMultiplier:2.5,trainingTimeMultiplier:2.5,specialRule:null},
- {unitId:"imperial_ancient_repeating_ballista",familyId:"imperial_legacy_ballista",familyName:"제국 유산",unitName:"고대 연발 노포대",region:"east",baseClass:"archer",role:"공성 병기 저지 전용",stats:s(84,30,20,5,0,3),budgetLimit:1.35,costMultiplier:2.2,trainingTimeMultiplier:2.2,specialRule:{code:"SIEGE_COUNTER",kind:"counter_multiplier",targets:["ram","catapult"],multiplier:1.6}},
+ {unitId:"imperial_ancient_repeating_ballista",familyId:"imperial_legacy_ballista",familyName:"제국 유산",unitName:"고대 연발 노포대",region:"east",baseClass:"archer",role:"공성 병기 저지 전용",stats:s(84,30,20,5,13,3),budgetLimit:1.35,costMultiplier:2.2,trainingTimeMultiplier:2.2,specialRule:{code:"SIEGE_COUNTER",kind:"counter_multiplier",targets:["ram","catapult"],multiplier:1.6}},
 ];
 export const ALL_FAMILY_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[...FAMILY_SPECIAL_UNITS,...IMPERIAL_SPECIAL_UNITS];
 
