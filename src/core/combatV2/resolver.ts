@@ -210,8 +210,6 @@ function calculateDefensePower(
   attacker: Record<CombatUnitId, bigint>,
   localStacks: readonly UnitStack[],
   supportStacks: readonly UnitStack[],
-  local: Record<CombatUnitId, bigint>,
-  support: Record<CombatUnitId, bigint>,
   wallLevel: number,
   terrain: CombatInputSnapshot["territory"]["combatTerrainId"],
   manifest: CombatParameterManifest,
@@ -359,7 +357,7 @@ export function resolveCombat(
   const supportCounts = aggregate(support);
   const attackPowerQ = calculateAttackPower(attacker, attackerCounts, defenderCounts,
     input.territory.combatTerrainId, manifest);
-  const defensePowerQ = calculateDefensePower(attackerCounts, localGarrison, support, localCounts, supportCounts,
+  const defensePowerQ = calculateDefensePower(attackerCounts, localGarrison, support,
     input.territory.wallLevel, input.territory.combatTerrainId, manifest);
   if (attackPowerQ <= 0n) throw new Error("Combat attack power must be positive.");
 
