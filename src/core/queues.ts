@@ -1,4 +1,5 @@
 import { BUILDING_DEFINITIONS, HOUSE_LEGACY_DEFINITIONS } from "./constants";
+import { getImperialSpecialUnitForLegacyId } from "./balance/familyUnits";
 import { getSpecialUnitTrainingRule } from "./specialUnits";
 import type { BuildingType, ResourceAmounts, UnitType } from "./types";
 import type {
@@ -91,16 +92,14 @@ function hasHouseUnitUnlock(faction: FactionGameState, unitId: string): boolean 
 }
 
 function hasImperialUnitUnlock(faction: FactionGameState, unitId: string): boolean {
-  // World generation assigns imperial_guard_NN to imperial_legacy_NN.
-  const match = /^imperial_guard_(\d+)$/.exec(unitId);
-  return match !== null
-    && faction.legacyProgress.imperialLegacyIds.includes(`imperial_legacy_${match[1]}`);
+  return faction.legacyProgress.imperialLegacyIds.some((legacyId) =>
+    getImperialSpecialUnitForLegacyId(legacyId)?.unitId === unitId);
 }
 
 function unitBuildingRequirement(unitType: string): BuildingType {
   if (unitType === "cavalry") return "stable";
   if (unitType === "ram" || unitType === "catapult") return "siege_workshop";
-  if (unitType.startsWith("house_special_") || unitType.startsWith("imperial_guard_")) return "legacy_hall";
+  if (unitType.startsWith("house_special_") || unitType.startsWith("imperial_guard_") || unitType.startsWith("imperial_")) return "legacy_hall";
   return "barracks";
 }
 
