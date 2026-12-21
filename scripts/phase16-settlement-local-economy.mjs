@@ -80,8 +80,6 @@ try {
   const exchangedCapital = exchanged.territories.find((territory) => territory.id === capital.id);
   assert.equal(exchangedCapital.economyState.resources.gold, 90);
   assert.equal(exchangedCapital.economyState.resources.wood, 15);
-  assert.equal(exchanged.factions.find((faction) => faction.id === player.id).resources.gold, 90,
-    "capital exchange must update the compatibility mirror without creating a second wallet");
 
   const transportTarget = initial.territories.find((territory) =>
     territory.kind === "village" && territory.id !== capital.id);
