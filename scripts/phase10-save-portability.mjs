@@ -14,7 +14,26 @@ try {
     battleId: "phase10-replay-roundtrip",
     canonicalOutputHash: "a".repeat(64),
   });
-  const stateWithReplay = { ...initial, combatReplays: [replayFixture] };
+  const stateWithReplay = {
+    ...initial,
+    combatReplays: [replayFixture],
+    aiCombatAssessments: [{
+      battleId: "phase10-ai-assessment",
+      factionId: initial.factions.find((faction) => faction.aiControlled)?.id ?? "ai-fixture",
+      targetTerritoryId: initial.territories[0].id,
+      commandType: "assault",
+      resolvedAtSeconds: initial.elapsedSeconds,
+      won: false,
+      isAttackerSide: false,
+      ownLosses: 7,
+      friendlyLosses: 0,
+      opposingLosses: 2,
+      captureEligible: false,
+      resultCode: "defender_win",
+      snapshotHash: "b".repeat(64),
+      canonicalOutputHash: "c".repeat(64),
+    }],
+  };
   const exported = exportGameState(stateWithReplay);
   const imported = importGameState(exported);
   assert.deepEqual(imported.combatReplays, [replayFixture],
@@ -32,7 +51,8 @@ try {
   for (const invalid of ["", "{", "{}", JSON.stringify({ format: "other", version: 3, state: initial }),
     JSON.stringify({ format: "eldoria-save", version: 99, state: initial }),
     JSON.stringify({ format: "eldoria-save", version: 3, state: { ...initial, worldSeed: "" } }),
-    JSON.stringify({ format: "eldoria-save", version: 3, state: { ...initial, combatReplays: [{ malformed: true }] } })]) {
+    JSON.stringify({ format: "eldoria-save", version: 3, state: { ...initial, combatReplays: [{ malformed: true }] } }),
+    JSON.stringify({ format: "eldoria-save", version: 3, state: { ...initial, aiCombatAssessments: [{ factionId: "ai", ownLosses: -1 }] } })]) {
     assert.throws(() => importGameState(invalid), undefined, "invalid or unsupported files must be rejected");
   }
 
