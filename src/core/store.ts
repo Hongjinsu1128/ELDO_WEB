@@ -84,6 +84,7 @@ function reduce(
             factionId: command.factionId,
             targetTerritoryId: command.targetTerritoryId,
             originTerritoryId: command.originTerritoryId,
+            combatOrder: command.combatOrder,
             units: command.units,
           }),
         };
