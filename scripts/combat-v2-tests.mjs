@@ -68,6 +68,7 @@ try {
           .replaceAll('from "../storage"', 'from "../storage.js"')
           .replaceAll('from "../legacy"', 'from "../legacy.js"')
           .replaceAll('from "../specialUnits"', 'from "../specialUnits.js"')
+          .replaceAll('from "../balance/familyUnits"', 'from "../balance/familyUnits.js"')
           .replaceAll('from "./legacy"', 'from "./legacy.js"')
           .replaceAll('from "./specialUnits"', 'from "./specialUnits.js"')
           .replaceAll('from "./balance/familyUnits"', 'from "./balance/familyUnits.js"')
