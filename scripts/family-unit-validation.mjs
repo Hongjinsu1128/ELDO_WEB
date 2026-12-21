@@ -309,6 +309,7 @@ try {
   };
   const { createCombatWorldFromGameState } = await server.ssrLoadModule("/src/core/combatV2/worldAdapter.ts");
   const { dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
+  const { getSpecialUnitCombatStats } = await server.ssrLoadModule("/src/core/specialUnits.ts");
   const { deserializeCombatReplayRecord } = await server.ssrLoadModule("/src/core/combatV2/consumers.ts");
   const adaptedCombinedWorld = createCombatWorldFromGameState(combinedGarrisonState);
   const adaptedImperialStacks = Object.values(adaptedCombinedWorld.unitStacks).filter((stack) =>
@@ -347,6 +348,11 @@ try {
   "the saved Combat V2 replay must include both imperial units in the same attacking force");
   assert.ok(replayedImperialUnits.every((stack) => stack.combatStats),
     "Combat V2 replay must preserve each imperial unit's base stats without adding matchup bonuses");
+  for (const unitId of [firstImperialUnitId, secondImperialUnitId]) {
+    const replayed = replayedImperialUnits.find((stack) => stack.sourceUnitId === unitId);
+    assert.deepEqual(replayed.combatStats, getSpecialUnitCombatStats(unitId),
+      `Combat V2 replay must retain the exact authored base stats for ${unitId}`);
+  }
 
   const player = initialState.factions.find((faction) => !faction.aiControlled);
   assert.ok(player);
