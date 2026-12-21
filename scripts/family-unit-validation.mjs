@@ -74,7 +74,7 @@ try {
     }),
   };
   const aiMarch = tickAIFactions(aiWithImperialGarrison, 0);
-  assert.equal(aiMarch.state.marches[0]?.units.imperial_ancient_repeating_ballista, 5,
+  assert.equal(aiMarch.state.marches.find((march) => march.factionId === aiFaction.id)?.units.imperial_ancient_repeating_ballista, 5,
     "AI expansion must dispatch unlocked imperial units through the shared validated march path");
 
   const generatedWorld = generateContinentalWorld(seed, { terrainRevision: "v3" });
