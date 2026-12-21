@@ -156,7 +156,6 @@ export function tickResourceTransports(state: GameState, dtSeconds: number): Gam
   if (dtSeconds === 0 || !(state.resourceTransports?.length)) return state;
   let territories = [...state.territories];
   const remaining: ResourceTransportState[] = [];
-  const factions = new Map(state.factions.map((faction) => [faction.id, faction]));
   const transports = [...state.resourceTransports].sort((a, b) => a.id.localeCompare(b.id));
 
   for (const transport of transports) {
