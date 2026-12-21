@@ -348,6 +348,9 @@ function queueAutonomousDecision(
 ): { state: GameState; events: AIFactionEvent[] } {
   let next = state;
   const faction = factionById(next, factionId);
+  const capital = next.territories.find((territory) =>
+    territory.ownerFactionId === factionId && territory.kind === "capital");
+  if (!capital) return { state: next, events: [] };
   if (faction.queues.buildings.length === 0) {
     // Basic unit training requires a barracks; without it an AI faction could never raise troops,
     // expand or fight. Build it first, then cycle the lowest-level resource building.
@@ -356,7 +359,7 @@ function queueAutonomousDecision(
       : [...RESOURCE_BUILDINGS].sort((a, b) =>
         (faction.buildings?.[a] ?? 0) - (faction.buildings?.[b] ?? 0))[0];
     try {
-      next = enqueueBuilding(next, factionId, buildingType, `ai-building-${factionId}-${Math.floor(now)}`);
+      next = enqueueBuilding(next, factionId, buildingType, `ai-building-${factionId}-${Math.floor(now)}`, capital.id);
       return { state: next, events: [{ kind: "ai_building_queued", factionId, buildingType }] };
     } catch {
       // If resources cannot fund a building, try a basic military batch below.
@@ -368,6 +371,7 @@ function queueAutonomousDecision(
       next = enqueueUnitTraining(
         next, factionId, "spearman", AI_FACTION_RULES.trainingBatchSize,
         `ai-training-${factionId}-${Math.floor(now)}`,
+        capital.id,
       );
       return {
         state: next,
