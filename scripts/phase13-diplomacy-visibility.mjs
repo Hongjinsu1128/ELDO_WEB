@@ -10,7 +10,7 @@ try {
   const { calculateVassalAcceptanceScore, AI_FACTION_RULES, VASSAL_POLICY_RULES,
     VASSAL_ACCEPTANCE_RULES, getVassalPolicy, getVassalState } = await load("/src/core/aiFactions.ts");
   const { calculateEconomyRates, exchangeMarketResources, MARKET_EXCHANGE_RULES } = await load("/src/core/economy.ts");
-  const { getBuildingConstructionDurationSeconds, CAMPAIGN_WORK_HOUR_GAME_SECONDS } = await load("/src/core/queues.ts");
+  const { getBuildingConstructionDurationSeconds, CAMPAIGN_WORK_HOUR_GAME_SECONDS, BUILDING_QUEUE_RULES, enqueueBuilding } = await load("/src/core/queues.ts");
   const { projectSettlements, getSettlementProjection } = await load("/src/core/settlementModel.ts");
 
   const initial = createInitialState({ seed: "phase13-diplomacy-chronicle" });
@@ -98,6 +98,23 @@ try {
   assert.deepEqual([1, 2, 3, 4, 5].map(getBuildingConstructionDurationSeconds),
     [60, 120, 300, 600, 1200]);
   assert.throws(() => getBuildingConstructionDurationSeconds(0), /positive safe integer/);
+  assert.deepEqual([1, 2, 3, 4, 5].map((level) => BUILDING_QUEUE_RULES.lumber_mill(level).durationSeconds),
+    [60, 120, 300, 600, 1200], "actual building queue rules must use the approved work-hour conversion");
+  const capitalId = initial.territories.find((territory) =>
+    territory.ownerFactionId === overlord.id && territory.kind === "capital")?.id;
+  assert.ok(capitalId, "fixture requires a capital");
+  const capitalBuild = enqueueBuilding(initial, overlord.id, "lumber_mill", "capital-build-test", capitalId);
+  assert.equal(capitalBuild.factions.find((faction) => faction.id === overlord.id)?.queues.buildings[0]?.remainingSeconds,
+    60, "capital construction command must resolve against the capital");
+  const ownedVillageState = {
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id === extraSettlement?.id
+      ? { ...territory, ownerFactionId: overlord.id } : territory),
+  };
+  if (extraSettlement) {
+    assert.throws(() => enqueueBuilding(ownedVillageState, overlord.id, "lumber_mill",
+      "non-capital-build-test", extraSettlement.id), /no independent queue in schema v3/);
+  }
 
   // D6: schema-v3 faction data is projected to the capital only. Other
   // settlements must not receive invented buildings, queues, or local stock.
