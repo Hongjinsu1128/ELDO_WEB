@@ -20,8 +20,8 @@ try {
   assert.deepEqual(imported.combatReplays, [replayFixture],
     "portable save export/import must preserve serialized Combat V2 replay records");
   assert.equal(isGameState(imported), true, "imported state must satisfy the current state contract");
-  assert.deepEqual(JSON.parse(JSON.stringify(imported)), JSON.parse(JSON.stringify(initial)),
-    "portable save export/import must preserve the complete game state");
+  assert.deepEqual(JSON.parse(JSON.stringify(imported)), JSON.parse(JSON.stringify(stateWithReplay)),
+    "portable save export/import must preserve the complete game state and replay records");
 
   const altered = JSON.parse(exported);
   altered.state.elapsedSeconds += 3600;
