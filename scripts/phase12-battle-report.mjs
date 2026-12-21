@@ -25,9 +25,6 @@ try {
   defenderUnits.spearman = 1;
   const fixture = {
     ...initial,
-    factions: initial.factions.map((faction) => faction.id === attacker.id
-      ? { ...faction, units: { ...faction.units, spearman: 0 } }
-      : faction.id === defender.id ? { ...faction, units: defenderUnits } : faction),
     territories: initial.territories.map((territory) => territory.id === target.id
       ? { ...territory, combatState: { ...territory.combatState, localGarrison: {
         spearman: 1, archer: 0, cavalry: 0, ram: 0, catapult: 0,
