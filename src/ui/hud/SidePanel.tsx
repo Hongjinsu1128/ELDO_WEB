@@ -111,7 +111,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
     : 0;
   const activeTransports = snapshot.resourceTransports ?? [];
   const availableMarchUnits: Partial<Record<UnitType, number>> = marchOriginTerritory?.combatState?.localGarrison
-    ?? (marchOriginTerritory?.kind === "capital" ? player?.units ?? {} : {});
+    ?? {};
   const trainingBuilding: BuildingType = unitType === "cavalry"
     ? "stable"
     : unitType === "ram" || unitType === "catapult" ? "siege_workshop" : "barracks";
