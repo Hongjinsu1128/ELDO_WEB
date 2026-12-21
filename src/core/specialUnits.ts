@@ -1,5 +1,5 @@
 import type { CombatUnitId } from "./combatV2/types";
-import { FAMILY_SPECIAL_UNITS } from "./balance/familyUnits";
+import { FAMILY_SPECIAL_UNITS, getFamilySpecialUnit } from "./balance/familyUnits";
 import type { ResourceAmounts } from "./types";
 
 export interface HouseSpecialCombatStats {
@@ -120,6 +120,8 @@ export function getSpecialUnitCombatProfile(unitId: string): CombatUnitId | null
   if (unitId === "imperial_guard") return "imperial_guard";
   const house = getHouseSpecialUnitDefinition(unitId);
   if (house) return house.combatClass;
+  const imperial = getFamilySpecialUnit(unitId);
+  if (imperial) return imperial.baseClass;
   const imperialMatch = /^imperial_guard_(\d{2})$/.exec(unitId);
   if (imperialMatch) {
     const index = Number(imperialMatch[1]);
@@ -140,8 +142,24 @@ export function getSpecialUnitMatchupModifier(unitId: string, target: CombatUnit
   return getHouseSpecialUnitDefinition(unitId) ? "1" : "1";
 }
 
+export function getSpecialUnitCombatStats(unitId: string): HouseSpecialCombatStats | null {
+  const house = getHouseSpecialUnitDefinition(unitId);
+  if (house) return house.stats;
+  const family = getFamilySpecialUnit(unitId);
+  return family ? {
+    atk: String(family.stats.attack),
+    defInf: String(family.stats.infantryDefense),
+    defCav: String(family.stats.cavalryDefense),
+    spd: String(family.stats.speed),
+    carry: String(family.stats.carry),
+    food: String(family.stats.foodUpkeep),
+  } : null;
+}
+
 export function getSpecialUnitMovementSpeed(unitId: string): number | null {
-  return getHouseSpecialUnitDefinition(unitId) ? Number(getHouseSpecialUnitDefinition(unitId)!.stats.spd) : null;
+  const house = getHouseSpecialUnitDefinition(unitId);
+  if (house) return Number(house.stats.spd);
+  return getFamilySpecialUnit(unitId)?.stats.speed ?? null;
 }
 
 /** S7: only the named special unit ignores the configured snow movement penalty. */
@@ -153,7 +171,9 @@ export function ignoresTerrainMovementPenalty(unitId: string, terrain: "snow"): 
 }
 
 export function getSpecialUnitFoodUpkeep(unitId: string): number | null {
-  return getHouseSpecialUnitDefinition(unitId) ? Number(getHouseSpecialUnitDefinition(unitId)!.stats.food) : null;
+  const house = getHouseSpecialUnitDefinition(unitId);
+  if (house) return Number(house.stats.food);
+  return getFamilySpecialUnit(unitId)?.stats.foodUpkeep ?? null;
 }
 
 /** S5: additional gold upkeep is charged per unit per game hour. */
@@ -165,10 +185,15 @@ export function getSpecialUnitGoldUpkeep(unitId: string): number {
 export function getSpecialUnitTrainingRule(unitId: string): SpecialUnitTrainingRule | null {
   const house = getHouseSpecialUnitDefinition(unitId);
   if (house) return house.training;
-  if (/^imperial_guard_(\d{2})$/.test(unitId)) {
-    return { cost: { wood: 40, stone: 20, iron: 35, food: 8, gold: 25 }, durationSeconds: 90 };
-  }
-  return null;
+  const imperial = getFamilySpecialUnit(unitId);
+  if (!imperial || !imperial.familyId.startsWith("imperial_")) return null;
+  const multiplier = imperial.costMultiplier;
+  const baseCost = { wood: 40, stone: 20, iron: 35, food: 8, gold: 25 };
+  return {
+    cost: Object.fromEntries(Object.entries(baseCost).map(([resource, amount]) =>
+      [resource, Math.ceil(amount * multiplier)])),
+    durationSeconds: Math.ceil(90 * imperial.trainingTimeMultiplier),
+  };
 }
 
 export function countGarrisonByCombatProfile(
