@@ -993,6 +993,50 @@ try {
   assert.ok(performanceElapsedMs < 5_000,
     `1,000-stack-per-side resolver exceeded 5s: ${performanceElapsedMs.toFixed(1)}ms`);
 
+  // S7: the configured 0.90 snow marchSpeed applies to ordinary troops only.
+  const movementFixture = {
+    worldTiles: [
+      { x: 0, y: 0, terrain: "grassland" },
+      { x: 1, y: 0, terrain: "snowfield" },
+      { x: 2, y: 0, terrain: "grassland" },
+    ],
+    factions: [{ id: "movement-test", relicEffects: [] }],
+    territories: [{
+      id: "movement-home", ownerFactionId: "movement-test", kind: "capital",
+      position: { x: 0, y: 0 },
+      combatState: { localGarrison: { spearman: 4, house_special_08: 4 } },
+    }],
+    marches: [],
+  };
+  const ordinarySnowMarch = march.dispatchMarch(movementFixture, {
+    id: "ordinary-snow", factionId: "movement-test", destination: { x: 2, y: 0 }, units: { spearman: 1 },
+  });
+  const wolfheimSnowMarch = march.dispatchMarch(movementFixture, {
+    id: "wolfheim-snow", factionId: "movement-test", destination: { x: 2, y: 0 }, units: { house_special_08: 1 },
+  });
+  const mixedSnowMarch = march.dispatchMarch(movementFixture, {
+    id: "mixed-snow", factionId: "movement-test", destination: { x: 2, y: 0 },
+    units: { spearman: 1, house_special_08: 1 },
+  });
+  const ordinaryTime = ordinarySnowMarch.marches[0].remainingSeconds;
+  const wolfheimTime = wolfheimSnowMarch.marches[0].remainingSeconds;
+  const mixedTime = mixedSnowMarch.marches[0].remainingSeconds;
+  assert.ok(ordinaryTime > wolfheimTime, "ordinary units must pay the snow movement penalty");
+  assert.equal(mixedTime, ordinaryTime, "a mixed march must not let one special unit remove the whole army's snow penalty");
+  assert.equal(wolfheimTime, 400, "Wolfheim's all-special march ignores the 0.90 snow speed penalty");
+  const plainFixture = {
+    ...movementFixture,
+    worldTiles: movementFixture.worldTiles.map((tile) => ({ ...tile, terrain: "grassland" })),
+  };
+  const ordinaryPlainMarch = march.dispatchMarch(plainFixture, {
+    id: "ordinary-plain", factionId: "movement-test", destination: { x: 2, y: 0 }, units: { spearman: 1 },
+  });
+  const wolfheimPlainMarch = march.dispatchMarch(plainFixture, {
+    id: "wolfheim-plain", factionId: "movement-test", destination: { x: 2, y: 0 }, units: { house_special_08: 1 },
+  });
+  assert.equal(ordinaryPlainMarch.marches[0].remainingSeconds, wolfheimPlainMarch.marches[0].remainingSeconds,
+    "S7 must not change movement on unaffected terrain");
+
   console.log("Combat V2 and terrain atlas deterministic generation, save migration-preview/staging, I8 property sweep and performance tests passed.");
 } finally {
   rmSync(output, { recursive: true, force: true });
