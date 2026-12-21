@@ -43,7 +43,7 @@ try {
   }
   await page.locator(".village-site").filter({ hasText: "벌목장" }).click();
   await page.getByRole("button", { name: "건설 대기열 추가" }).click();
-  await page.getByText(/벌목장 건설 대기열에 추가했습니다/).waitFor();
+  await page.getByText(/벌목장 건설을 예약했습니다/).waitFor();
   await page.getByRole("button", { name: "세계 지도" }).click();
   const mapCanvas = page.locator(".map-host canvas");
   await mapCanvas.waitFor({ state: "visible", timeout: 10000 });
