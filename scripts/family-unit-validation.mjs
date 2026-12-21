@@ -189,6 +189,57 @@ try {
     .economyState.unitQueue.some((entry) => entry.unitType === expectedAcquiredUnit),
   "post-battle AI replenishment must enqueue the canonical imperial unit in its capital queue");
 
+  // After claiming one legacy, the AI should continue toward a different,
+  // still-unclaimed imperial ruin instead of settling for the nearby village.
+  const secondGeneratedRuin = generatedWorld.ruins.find((entry) =>
+    entry.id !== generatedRuin.id
+    && entry.imperialLegacy.id !== generatedRuin.imperialLegacy.id);
+  assert.ok(secondGeneratedRuin, "the deterministic world must contain a second distinct imperial ruin");
+  const secondRuinTerritory = aiAfterImperialBattle.state.territories.find((territory) =>
+    territory.id === secondGeneratedRuin.id);
+  assert.ok(secondRuinTerritory?.kind === "ruin" && secondRuinTerritory.ownerFactionId === null,
+    "the second imperial ruin must remain available after the first legacy is claimed");
+  const aiSecondRuinReady = {
+    ...aiAfterImperialBattle.state,
+    factions: aiAfterImperialBattle.state.factions.map((faction) => faction.id !== aiFaction.id
+      ? faction : { ...faction, nextAiDecisionAt: 0 }),
+    territories: aiAfterImperialBattle.state.territories.map((territory) =>
+      territory.id !== aiCapital.id ? territory : {
+        ...territory,
+        economyState: { ...territory.economyState,
+          resources: { wood: 10000, stone: 10000, iron: 10000, food: 10000, gold: 10000 },
+          unitQueue: [],
+        },
+        combatState: { ...territory.combatState, localGarrison: { spearman: 2000 } },
+      }),
+  };
+  const aiSecondRuinDispatch = tickAIFactions(aiSecondRuinReady, 1000);
+  const aiSecondRuinMarch = aiSecondRuinDispatch.state.marches.find((march) =>
+    march.factionId === aiFaction.id);
+  assert.ok(aiSecondRuinMarch, "AI must dispatch a second expedition after claiming its first imperial ruin");
+  assert.deepEqual(aiSecondRuinMarch.destination, secondRuinTerritory.position,
+    "AI must prioritize the next unclaimed imperial ruin over the remaining neutral village");
+  const aiSecondRuinArrival = tickSimulation(aiSecondRuinDispatch.state, {
+    dtSeconds: aiSecondRuinMarch.remainingSeconds, imperialLegacies: imperialDefinitions,
+  });
+  const aiSecondExcavation = aiSecondRuinArrival.state.territories.find((territory) =>
+    territory.id === secondGeneratedRuin.id);
+  assert.equal(aiSecondExcavation.relicExcavation?.factionId, aiFaction.id,
+    "AI victory at its second ruin must begin excavation");
+  const aiSecondRuinClaim = tickSimulation(aiSecondRuinArrival.state, {
+    dtSeconds: aiSecondExcavation.relicExcavation.remainingSeconds,
+    imperialLegacies: imperialDefinitions,
+  });
+  const aiSecondClaimedFaction = aiSecondRuinClaim.state.factions.find((faction) =>
+    faction.id === aiFaction.id);
+  assert.equal(aiSecondRuinClaim.state.territories.find((territory) =>
+    territory.id === secondGeneratedRuin.id).ownerFactionId, aiFaction.id,
+  "AI must claim the second ruin after completing its excavation");
+  assert.ok(aiSecondClaimedFaction.legacyProgress.imperialLegacyIds.includes(secondGeneratedRuin.imperialLegacy.id),
+    "the second expedition must grant a different imperial legacy");
+  assert.ok(aiSecondClaimedFaction.legacyProgress.imperialLegacyIds.includes(generatedRuin.imperialLegacy.id),
+    "the AI must retain its first imperial legacy after claiming the second");
+
   const player = initialState.factions.find((faction) => !faction.aiControlled);
   assert.ok(player);
   const baseExcavationState = {
