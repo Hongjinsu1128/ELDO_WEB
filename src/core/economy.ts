@@ -27,8 +27,9 @@ export const RESOURCE_PRODUCTION_PER_LEVEL: Readonly<Partial<Record<BuildingType
 export const UNIT_UPKEEP_PER_HOUR: Readonly<Record<UnitType, { food: number; gold: number }>> = {
   spearman: { food: 0.4, gold: 0.05 },
   archer: { food: 0.35, gold: 0.06 },
-  heavy_cavalry: { food: 0.8, gold: 0.2 },
-  siege_engine: { food: 0.6, gold: 0.15 },
+  cavalry: { food: 0.8, gold: 0.2 },
+  ram: { food: 0.6, gold: 0.15 },
+  catapult: { food: 0.8, gold: 0.2 },
 };
 
 /** Fallback upkeep for future house/imperial special units. */
