@@ -400,7 +400,7 @@ function dispatchVassalAttack(
       vassalFactionId: relation.vassalFactionId, targetTerritoryId } };
   }
   const units: Record<string, number> = {};
-  for (const unitType of ["spearman", "archer", "heavy_cavalry", "siege_engine"]) {
+  for (const unitType of ["spearman", "archer", "cavalry", "ram", "catapult"]) {
     const amount = Math.floor((vassal.units[unitType] ?? 0) * dispatchRate);
     if (amount > 0) units[unitType] = amount;
   }
@@ -457,7 +457,7 @@ function dispatchAutonomousExpansion(
   if (!target) return state;
 
   const units: Record<string, number> = {};
-  for (const unitType of ["spearman", "archer", "heavy_cavalry", "siege_engine"]) {
+  for (const unitType of ["spearman", "archer", "cavalry", "ram", "catapult"]) {
     const amount = Math.floor((faction.units[unitType] ?? 0) * AI_FACTION_RULES.jointAttackGarrisonShare);
     if (amount > 0) units[unitType] = amount;
   }
