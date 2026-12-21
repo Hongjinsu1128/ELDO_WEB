@@ -69,6 +69,10 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   });
   const [marchOriginId, setMarchOriginId] = useState("");
   const [combatOrder, setCombatOrder] = useState<"raid" | "skirmish" | "assault">("assault");
+  const [transportOriginId, setTransportOriginId] = useState("");
+  const [transportDestinationId, setTransportDestinationId] = useState("");
+  const [transportResource, setTransportResource] = useState<"wood" | "stone" | "iron" | "food" | "gold">("wood");
+  const [transportAmount, setTransportAmount] = useState(100);
   const [feedback, setFeedback] = useState("");
 
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
@@ -83,6 +87,16 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
     : [];
   const marchOriginTerritory = ownedSettlements.find((territory) => territory.id === marchOriginId)
     ?? capitalTerritory ?? ownedSettlements[0];
+  const transportOrigin = ownedSettlements.find((territory) => territory.id === transportOriginId)
+    ?? capitalTerritory ?? ownedSettlements[0];
+  const transportDestinations = ownedSettlements.filter((territory) => territory.id !== transportOrigin?.id);
+  const transportDestination = transportDestinations.find((territory) => territory.id === transportDestinationId)
+    ?? transportDestinations[0];
+  const transportMarketLevel = transportOrigin?.combatState?.localBuildings.trading_post ?? 0;
+  const transportMaxAmount = transportOrigin?.economyState
+    ? Math.min(transportOrigin.economyState.resources[transportResource], transportMarketLevel * 500)
+    : 0;
+  const activeTransports = snapshot.resourceTransports ?? [];
   const availableMarchUnits: Partial<Record<UnitType, number>> = marchOriginTerritory?.combatState?.localGarrison
     ?? (marchOriginTerritory?.kind === "capital" ? player?.units ?? {} : {});
   const trainingBuilding: BuildingType = unitType === "cavalry"
@@ -126,6 +140,31 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
     const queueId = `ui-training-${playerId}-${unitType}-${Math.floor(snapshot.elapsedSeconds)}-${player?.queues.units.length}`;
     runCommand({ type: "EnqueueUnitTraining", factionId: playerId, unitType, quantity: trainingQuantity, queueId, settlementId: capitalTerritory.id }, `${UNIT_DEFINITIONS[unitType].name} ${trainingQuantity}명 훈련을 시작했습니다.`);
   };
+  const submitTransport = () => {
+    if (!playerId || !transportOrigin || !transportDestination) {
+      setFeedback("수송할 출발지와 도착 정착지를 모두 선택하세요.");
+      return;
+    }
+    if (transportMarketLevel < 1) {
+      setFeedback("출발 정착지에 시장을 먼저 건설해야 합니다.");
+      return;
+    }
+    const amount = Math.max(0, Math.floor(transportAmount));
+    if (amount < 1 || amount > transportMaxAmount) {
+      setFeedback(`수송 가능 수량은 1~${transportMaxAmount}입니다.`);
+      return;
+    }
+    const transportId = `ui-convoy-${playerId}-${transportOrigin.id}-${transportDestination.id}-${Math.floor(snapshot.elapsedSeconds)}-${activeTransports.length}`;
+    runCommand({
+      type: "DispatchResourceTransport",
+      factionId: playerId,
+      originSettlementId: transportOrigin.id,
+      destinationSettlementId: transportDestination.id,
+      cargo: { [transportResource]: amount },
+      transportId,
+    }, `${transportOrigin.id}에서 ${transportDestination.id}(으)로 ${RESOURCE_NAMES[transportResource]} ${amount} 수송을 시작했습니다.`);
+  };
+
   const submitMarch = () => {
     if (!playerId || !selectedTerritory || !marchOriginTerritory) return;
     if (selectedTerritory.ownerFactionId === playerId) { setFeedback("아군 거점에는 공격 출정을 할 수 없습니다."); return; }
@@ -159,6 +198,45 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
               <ul className="hud-queue">{player.queues.buildings.map((entry) => <li key={entry.id}>
                 <strong>{BUILDING_DEFINITIONS[entry.buildingType].name} Lv.{entry.targetLevel}</strong>
                 <span>{formatDuration(entry.remainingSeconds)} 남음</span>
+              </li>)}</ul>
+            )}
+            <h3>정착지 간 자원 수송</h3>
+            <p className="hud-muted">출발지 시장 레벨당 총 500 자원을 운반합니다. 이동 중 자원은 목적지 창고 공간을 예약합니다.</p>
+            <label className="hud-field">출발 정착지
+              <select value={transportOrigin?.id ?? ""} onChange={(event) => setTransportOriginId(event.target.value)}>
+                {ownedSettlements.map((territory) => <option key={territory.id} value={territory.id}>
+                  {territory.id} · 시장 Lv.{territory.combatState?.localBuildings.trading_post ?? 0}
+                </option>)}
+              </select>
+            </label>
+            <label className="hud-field">도착 정착지
+              <select value={transportDestination?.id ?? ""} onChange={(event) => setTransportDestinationId(event.target.value)}
+                disabled={transportDestinations.length === 0}>
+                {transportDestinations.map((territory) => <option key={territory.id} value={territory.id}>{territory.id}</option>)}
+              </select>
+            </label>
+            <label className="hud-field">수송 자원
+              <select value={transportResource} onChange={(event) => setTransportResource(event.target.value as typeof transportResource)}>
+                <option value="wood">목재</option><option value="stone">석재</option><option value="iron">철광</option>
+                <option value="food">식량</option><option value="gold">금화</option>
+              </select>
+            </label>
+            <label className="hud-field">수송 수량 (최대 {transportMaxAmount})
+              <input type="number" min="1" max={transportMaxAmount} value={transportAmount}
+                disabled={!transportOrigin || transportMarketLevel < 1 || transportMaxAmount < 1}
+                onChange={(event) => setTransportAmount(Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
+            </label>
+            <p className="hud-muted">출발지 보유 {transportOrigin?.economyState?.resources[transportResource] ?? 0} · 시장 적재 한도 {transportMarketLevel * 500}</p>
+            <button type="button" className="hud-primary"
+              disabled={!transportOrigin || !transportDestination || transportMarketLevel < 1 || transportMaxAmount < 1}
+              onClick={submitTransport}>자원 수송 출발</button>
+            <h4>진행 중인 수송대</h4>
+            {activeTransports.length === 0 ? <p className="hud-muted">이동 중인 자원 수송대가 없습니다.</p> : (
+              <ul className="hud-queue">{activeTransports.map((transport) => <li key={transport.id}>
+                <strong>{transport.originSettlementId} → {transport.destinationSettlementId}</strong>
+                <span>{transport.status === "outbound" ? "목적지로 이동" : "출발지로 귀환"} · {formatDuration(transport.remainingSeconds)}</span>
+                <span>{Object.entries(transport.cargo).filter(([, amount]) => amount > 0)
+                  .map(([resource, amount]) => `${RESOURCE_NAMES[resource] ?? resource} ${amount}`).join(" · ")}</span>
               </li>)}</ul>
             )}
           </section>
