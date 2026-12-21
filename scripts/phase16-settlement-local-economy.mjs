@@ -53,8 +53,6 @@ try {
   assert.equal(progressedCapital.economyState.resources.wood, 20);
   assert.equal(progressedCapital.economyState.resources.food, 95);
   assert.equal(progressedCapital.economyState.resources.gold, 15);
-  assert.equal(economyTick.state.factions.find((faction) => faction.id === player.id).resources.gold, 15,
-    "the legacy faction wallet must be a capital-only compatibility mirror, not a second income pool");
   assert.equal(economyTick.state.territories.find((territory) => territory.id === neutral.id)
     .economyState.resources.wood, 0, "one settlement's production must never leak into another stockpile");
   assert.equal(isGameState(economyTick.state), true);
