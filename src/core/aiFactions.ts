@@ -438,15 +438,7 @@ function payTribute(
       return territory;
     });
     return {
-      state: {
-        ...state,
-        territories,
-        factions: state.factions.map((faction) => {
-          if (faction.id === vassal.id) return { ...faction, resources: sourceResources };
-          if (faction.id === overlord.id) return { ...faction, resources: destinationResources };
-          return faction;
-        }),
-      },
+      state: { ...state, territories },
       paid,
     };
   }
@@ -498,7 +490,6 @@ function queueAutonomousDecision(
       // If resources cannot fund a building, try a basic military batch below.
     }
   }
-  const refreshed = factionById(next, factionId);
   const refreshedCapital = next.territories.find((territory) =>
     territory.ownerFactionId === factionId && territory.kind === "capital");
   if (refreshedCapital?.economyState && refreshedCapital.combatState
