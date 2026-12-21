@@ -63,6 +63,41 @@ export function createInitialState(options: NewGameOptions): GameState {
   const playerSpawn = world.factionSpawns.find((spawn) => spawn.isPlayer);
   if (!playerSpawn) throw new Error("Generated world has no player spawn.");
 
+  // Every generated settlement now receives an explicit local Combat V2 state.
+  // During the cutover bridge, capital values mirror the legacy faction wallet/units;
+  // non-capitals start empty and never inherit faction-wide data.
+  const territoriesWithCombatState = territories.map((territory): TerritoryState => {
+    const isCapital = territory.kind === "capital" && territory.ownerFactionId !== null;
+    const faction = isCapital
+      ? factions.find((entry) => entry.id === territory.ownerFactionId)
+      : undefined;
+    const tile = world.tiles.find((entry) =>
+      entry.x === territory.position.x && entry.y === territory.position.y);
+    if (!tile) throw new Error(`Missing generated terrain for settlement ${territory.id}.`);
+    const combatTerrain = tile.terrain === "forest" || tile.terrain === "jungle"
+      ? "forest"
+      : tile.terrain === "highland" || tile.terrain === "mountain"
+        || tile.terrain === "snow_mountain" || tile.terrain === "desert_mountain"
+        ? "highland"
+        : tile.terrain === "snowfield" || tile.terrain === "tundra"
+          ? "snow"
+          : "plains";
+    const localBuildings = { ...(faction?.buildings ?? {}) };
+    return {
+      ...territory,
+      combatState: {
+        loyalty: 100,
+        loyaltyRecoveryProgressSeconds: 0,
+        localGarrison: { ...(faction?.units ?? {}) },
+        localBuildings,
+        wallLevel: localBuildings.wall ?? 0,
+        captureProtection: { protected: false, reason: null, source: null },
+        occupation: null,
+        combatTerrain,
+      },
+    };
+  });
+
   return initializeAIFactions({
     schemaVersion: GAME_STATE_SCHEMA_VERSION,
     chronicle: [],
@@ -77,6 +112,6 @@ export function createInitialState(options: NewGameOptions): GameState {
     elapsedSeconds: 0,
     factions,
     marches: [],
-    territories,
+    territories: territoriesWithCombatState,
   }, playerSpawn.factionId);
 }
