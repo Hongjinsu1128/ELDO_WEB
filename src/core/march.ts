@@ -36,7 +36,7 @@ export interface DispatchMarchOptions {
  * Centralized here because final numerical balance is not specified yet.
  */
 export const UNIT_MOVEMENT_SPEED: Readonly<Record<UnitType, number>> = Object.fromEntries(
-  Object.entries(BASE_UNIT_ARCHETYPES).map(([unitId, unit]) => [unitId, unit.movementSpeed]),
+  Object.entries(BASE_UNIT_ARCHETYPES).map(([unitId, unit]) => [unitId, unit.stats.speed]),
 ) as Record<UnitType, number>;
 
 const VALID_SPEEDS = [1, 5, 20] as const;
