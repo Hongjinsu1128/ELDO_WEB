@@ -26,6 +26,7 @@ try {
     "src/core/combatV2/worldAdapter.ts",
     "src/core/worldGen.ts",
     "src/core/constants.ts",
+    "src/core/specialUnits.ts",
     "src/core/types.ts",
     "src/core/storage.ts",
     "src/core/queues.ts",
@@ -65,7 +66,10 @@ try {
           .replaceAll('from "../worldGen"', 'from "../worldGen.js"')
           .replaceAll('from "../storage"', 'from "../storage.js"')
           .replaceAll('from "../legacy"', 'from "../legacy.js"')
+          .replaceAll('from "../specialUnits"', 'from "../specialUnits.js"')
           .replaceAll('from "./legacy"', 'from "./legacy.js"')
+          .replaceAll('from "./specialUnits"', 'from "./specialUnits.js"')
+          .replaceAll('from "./combatV2/types"', 'from "./combatV2/types.js"')
           .replaceAll('from "./combat"', 'from "./combat.js"')
           .replaceAll('from "./tileTerritory"', 'from "./tileTerritory.js"')
           .replaceAll('from "./pathfinding"', 'from "./pathfinding.js"')
@@ -92,6 +96,7 @@ try {
   const worldAdapter = await import(pathToFileURL(path.join(output, "combatV2", "worldAdapter.js")).href);
   const queues = await import(pathToFileURL(path.join(output, "queues.js")).href);
   const march = await import(pathToFileURL(path.join(output, "march.js")).href);
+  const specialUnits = await import(pathToFileURL(path.join(output, "specialUnits.js")).href);
 
   // Settlement-local persisted state maps to a stable V2 world without inventing non-capital data.
   const adapterFixture = {
@@ -106,7 +111,7 @@ try {
     elapsedSeconds: 0,
     factions: [{
       id: "player", name: "Player",
-      legacyProgress: { houseLegacyLevels: {}, imperialLegacyIds: [] },
+      legacyProgress: { houseLegacyLevels: { house_01: 1, house_02: 1 }, imperialLegacyIds: ["imperial_legacy_01"] },
       relicEffects: [],
     }],
     marches: [],
@@ -118,7 +123,7 @@ try {
           buildingQueue: [{ id: "build-wall", buildingType: "wall", targetLevel: 1, remainingSeconds: 1 }],
           unitQueue: [{ id: "train-archers", unitType: "archer", quantity: 2, remainingSeconds: 1 }] },
         combatState: { loyalty: 100, loyaltyRecoveryProgressSeconds: 0, localGarrison: { spearman: 5, house_special_01: 2, imperial_guard_01: 1 },
-          localBuildings: { barracks: 1 }, wallLevel: 0,
+          localBuildings: { barracks: 1, legacy_hall: 1 }, wallLevel: 0,
           captureProtection: { protected: false, reason: null, source: null },
           occupation: null, combatTerrain: "plains" } },
       { id: "neutral_village", ownerFactionId: null, position: { x: 1, y: 0 }, kind: "village",
@@ -132,7 +137,27 @@ try {
     ],
     chronicle: [],
   };
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_01"), "spearman");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_02"), "archer");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_03"), "cavalry");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_04"), "ram");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_05"), "catapult");
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_guard_01"), "imperial_guard");
+  assert.notDeepEqual(
+    specialUnits.getSpecialUnitTrainingRule("house_special_01"),
+    specialUnits.getSpecialUnitTrainingRule("house_special_02"),
+    "different house combat archetypes must have different training costs/times",
+  );
+  assert.equal(specialUnits.getSpecialUnitCombatProfile("house_special_19"), null,
+    "unknown house special IDs must not silently map to a combat profile");
+
   const completedQueues = queues.tickQueues(adapterFixture, 1);
+  const specialSpearQueue = queues.enqueueUnitTraining(completedQueues.state, "player", "house_special_01", 1, "train-special-spear", "capital_player");
+  const specialArcherQueue = queues.enqueueUnitTraining(completedQueues.state, "player", "house_special_02", 1, "train-special-archer", "capital_player");
+  const spearResources = specialSpearQueue.territories.find((entry) => entry.id === "capital_player").economyState.resources;
+  const archerResources = specialArcherQueue.territories.find((entry) => entry.id === "capital_player").economyState.resources;
+  assert.notDeepEqual(spearResources, archerResources,
+    "special-unit archetypes must pay their own differentiated resource costs");
   const syncedCapital = completedQueues.state.territories.find((entry) => entry.id === "capital_player");
   assert.equal(syncedCapital.combatState.localGarrison.archer, 2,
     "completed recruitment must update the capital-local V2 garrison");
@@ -159,7 +184,8 @@ try {
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison.length, 3,
     "base and unlocked special garrisons must project to canonical V2 stacks");
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison[0].quantity, 5);
-  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[1].unitId, "imperial_guard");
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[1].unitId, "spearman",
+    "house special 01 must use the spearman archetype profile");
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison[1].sourceUnitId, "house_special_01");
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison[2].unitId, "imperial_guard");
   assert.equal(adaptedWorldA.territories.capital_player.localGarrison[2].sourceUnitId, "imperial_guard_01");
