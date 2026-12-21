@@ -226,7 +226,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
                 disabled={!transportOrigin || transportMarketLevel < 1 || transportMaxAmount < 1}
                 onChange={(event) => setTransportAmount(Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
             </label>
-            <p className="hud-muted">출발지 보유 {transportOrigin?.economyState?.resources[transportResource] ?? 0} · 시장 적재 한도 {transportMarketLevel * 500}</p>
+            <p className="hud-muted">출발지 보유 {transportOrigin?.economyState?.resources[transportResource] ?? 0} · 시장 적재 한도 {transportMarketLevel * RESOURCE_TRANSPORT_RULES.cargoCapacityPerMarketLevel}</p>
             <button type="button" className="hud-primary"
               disabled={!transportOrigin || !transportDestination || transportMarketLevel < 1 || transportMaxAmount < 1}
               onClick={submitTransport}>자원 수송 출발</button>
