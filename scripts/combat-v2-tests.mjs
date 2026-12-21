@@ -23,9 +23,12 @@ try {
     "src/core/combatV2/losslessJson.ts",
     "src/core/combatV2/migrationPreview.ts",
     "src/core/combatV2/migrationApply.ts",
+    "src/core/combatV2/worldAdapter.ts",
     "src/core/worldGen.ts",
     "src/core/constants.ts",
     "src/core/types.ts",
+    "src/core/storage.ts",
+    "src/core/chronicle.ts",
   ];
   const compile = spawnSync(process.execPath, [path.join(root, "node_modules", "typescript", "bin", "tsc"),
     ...sources, "--target", "ES2022", "--module", "ESNext", "--moduleResolution", "bundler",
@@ -54,6 +57,7 @@ try {
           .replaceAll('from "./migrationPreview"', 'from "./migrationPreview.js"')
           .replaceAll('from "./migrationApply"', 'from "./migrationApply.js"')
           .replaceAll('from "../worldGen"', 'from "../worldGen.js"')
+          .replaceAll('from "../storage"', 'from "../storage.js"')
           .replaceAll('from "./constants"', 'from "./constants.js"')
           .replaceAll('from "./settlementTypes"', 'from "./settlementTypes.js"')
           .replaceAll('from "./types"', 'from "./types.js"')
@@ -74,6 +78,48 @@ try {
   const legacyUnitCompatibility = migrationPreview;
   const migrationApply = await import(pathToFileURL(path.join(output, "combatV2", "migrationApply.js")).href);
   const worldGen = await import(pathToFileURL(path.join(output, "worldGen.js")).href);
+  const worldAdapter = await import(pathToFileURL(path.join(output, "combatV2", "worldAdapter.js")).href);
+
+  // Settlement-local persisted state maps to a stable V2 world without inventing non-capital data.
+  const adapterFixture = {
+    schemaVersion: 3,
+    worldSeed: "adapter-fixture",
+    worldWidth: 2,
+    worldHeight: 1,
+    worldTiles: [
+      { x: 0, y: 0, climateZone: "west", terrain: "grassland", ownerFactionId: "player" },
+      { x: 1, y: 0, climateZone: "west", terrain: "forest", ownerFactionId: null },
+    ],
+    elapsedSeconds: 0,
+    factions: [{
+      id: "player", name: "Player",
+      resources: { wood: 100, stone: 100, iron: 100, food: 100, gold: 100 },
+      queues: { buildings: [], units: [] },
+      legacyProgress: { houseLegacyLevels: {}, imperialLegacyIds: [] },
+      relicEffects: [], units: { spearman: 5 }, buildings: { barracks: 1 },
+    }],
+    marches: [],
+    territories: [
+      { id: "capital_player", ownerFactionId: "player", position: { x: 0, y: 0 }, kind: "capital" },
+      { id: "neutral_village", ownerFactionId: null, position: { x: 1, y: 0 }, kind: "village",
+        combatState: { loyalty: 100, loyaltyRecoveryProgressSeconds: 0, localGarrison: {},
+          localBuildings: {}, wallLevel: 0,
+          captureProtection: { protected: false, reason: null, source: null },
+          occupation: null, combatTerrain: "forest" } },
+    ],
+    chronicle: [],
+  };
+  const adaptedWorldA = worldAdapter.createCombatWorldFromGameState(adapterFixture);
+  const adaptedWorldB = worldAdapter.createCombatWorldFromGameState(adapterFixture);
+  assert.deepEqual(adaptedWorldA, adaptedWorldB, "GameState to Combat V2 world adapter must be deterministic");
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison.length, 1,
+    "capital legacy garrison must project to one canonical V2 stack");
+  assert.equal(adaptedWorldA.territories.capital_player.localGarrison[0].quantity, 5);
+  assert.equal(adaptedWorldA.territories.capital_player.localBuildings.barracks, 1);
+  assert.equal(adaptedWorldA.territories.neutral_village.localGarrison.length, 0,
+    "neutral/non-capital settlements must not inherit faction garrison");
+  assert.equal(adaptedWorldA.territories.neutral_village.combatTerrain, "forest");
+  assert.equal(adaptedWorldA.factions.player.resourcesQ.wood, 100_000_000n);
 
   // New continental maps must use the final two painterly atlas cells and remain deterministic.
   const terrainWorldA = worldGen.generateContinentalWorld("terrain-atlas-regression", { terrainRevision: "v3" });
