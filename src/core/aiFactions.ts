@@ -135,6 +135,43 @@ function factionById(state: GameState, factionId: string): FactionGameState {
   return faction;
 }
 
+function ownedLocalSettlements(state: GameState, factionId: string) {
+  return state.territories
+    .filter((territory) => territory.ownerFactionId === factionId
+      && territory.combatState !== undefined && territory.economyState !== undefined)
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Aggregates local garrisons for strategic strength; it never reads the capital mirror when local data exists. */
+function factionLocalArmyTotals(state: GameState, factionId: string): Record<string, number> {
+  const settlements = ownedLocalSettlements(state, factionId);
+  const totals: Record<string, number> = {};
+  if (settlements.length === 0) {
+    const legacy = factionById(state, factionId);
+    for (const [unit, count] of Object.entries(legacy.units)) totals[unit] = count ?? 0;
+    return totals;
+  }
+  for (const settlement of settlements) {
+    for (const [unit, count] of Object.entries(settlement.combatState!.localGarrison)) {
+      totals[unit] = (totals[unit] ?? 0) + (count ?? 0);
+    }
+  }
+  return totals;
+}
+
+/** Chooses one settlement as the AI march origin using local garrison strength and stable tie-breaks. */
+function selectMilitaryOrigin(state: GameState, factionId: string) {
+  const settlements = ownedLocalSettlements(state, factionId);
+  return [...settlements].sort((a, b) => {
+    const total = (territory: typeof a) => Object.values(territory.combatState!.localGarrison)
+      .reduce<number>((sum, count) => sum + (count ?? 0), 0);
+    return total(b) - total(a)
+      || Number(b.kind === "capital") - Number(a.kind === "capital")
+      || a.id.localeCompare(b.id);
+  })[0] ?? state.territories.find((territory) =>
+    territory.ownerFactionId === factionId && territory.kind === "capital");
+}
+
 /** Marks every non-player faction as independently simulated AI. */
 export function initializeAIFactions(state: GameState, playerFactionId: string): GameState {
   if (!state.factions.some((faction) => faction.id === playerFactionId)) {
@@ -177,10 +214,10 @@ export function calculateVassalAcceptanceScore(
 ): number {
   const overlord = factionById(state, overlordFactionId);
   const vassal = factionById(state, vassalFactionId);
-  const army = (faction: FactionGameState) =>
-    Object.values(faction.units).reduce<number>((sum, count) => sum + (count ?? 0), 0);
-  const overlordArmy = army(overlord);
-  const vassalArmy = army(vassal);
+  const army = (factionId: string) => Object.values(factionLocalArmyTotals(state, factionId))
+    .reduce<number>((sum, count) => sum + count, 0);
+  const overlordArmy = army(overlord.id);
+  const vassalArmy = army(vassal.id);
   const powerRatio = vassalArmy > 0 ? overlordArmy / vassalArmy : overlordArmy > 0 ? 3 : 0;
   const overlordTiles = state.territories.filter((t) => t.ownerFactionId === overlordFactionId);
   const vassalTiles = state.territories.filter((t) => t.ownerFactionId === vassalFactionId);
@@ -356,10 +393,8 @@ export function setVassalTributePolicy(
 }
 
 function factionPowerRatio(state: GameState, relation: VassalRelation): number {
-  const army = (factionId: string) => {
-    const faction = factionById(state, factionId);
-    return Object.values(faction.units).reduce<number>((sum, count) => sum + (count ?? 0), 0);
-  };
+  const army = (factionId: string) => Object.values(factionLocalArmyTotals(state, factionId))
+    .reduce<number>((sum, count) => sum + count, 0);
   const overlordArmy = army(relation.overlordFactionId);
   const vassalArmy = army(relation.vassalFactionId);
   return vassalArmy > 0 ? overlordArmy / vassalArmy : overlordArmy > 0 ? 3 : 0;
@@ -449,9 +484,9 @@ function queueAutonomousDecision(
   const capital = next.territories.find((territory) =>
     territory.ownerFactionId === factionId && territory.kind === "capital");
   if (!capital) return { state: next, events: [] };
-  if ((capital.economyState?.buildingQueue.length ?? faction.queues.buildings.length) === 0) {
+  if (capital.economyState && capital.combatState && capital.economyState.buildingQueue.length === 0) {
     // AI decisions inspect the same settlement-local levels and queue as player commands.
-    const localBuildings = capital.combatState?.localBuildings ?? faction.buildings ?? {};
+    const localBuildings = capital.combatState.localBuildings;
     const buildingType: BuildingType = (localBuildings.barracks ?? 0) < 1
       ? "barracks"
       : [...RESOURCE_BUILDINGS].sort((a, b) =>
@@ -466,7 +501,8 @@ function queueAutonomousDecision(
   const refreshed = factionById(next, factionId);
   const refreshedCapital = next.territories.find((territory) =>
     territory.ownerFactionId === factionId && territory.kind === "capital");
-  if ((refreshedCapital?.economyState?.unitQueue.length ?? refreshed.queues.units.length) === 0) {
+  if (refreshedCapital?.economyState && refreshedCapital.combatState
+    && refreshedCapital.economyState.unitQueue.length === 0) {
     try {
       next = enqueueUnitTraining(
         next, factionId, "spearman", AI_FACTION_RULES.trainingBatchSize,
@@ -503,9 +539,14 @@ function dispatchVassalAttack(
     return { state, event: { kind: "joint_attack_unavailable", overlordFactionId: relation.overlordFactionId,
       vassalFactionId: relation.vassalFactionId, targetTerritoryId } };
   }
+  const origin = selectMilitaryOrigin(state, relation.vassalFactionId);
+  if (!origin?.combatState) {
+    return { state, event: { kind: "joint_attack_unavailable", overlordFactionId: relation.overlordFactionId,
+      vassalFactionId: relation.vassalFactionId, targetTerritoryId } };
+  }
   const units: Record<string, number> = {};
   for (const unitType of ["spearman", "archer", "cavalry", "ram", "catapult"]) {
-    const amount = Math.floor((vassal.units[unitType] ?? 0) * dispatchRate);
+    const amount = Math.floor((origin.combatState.localGarrison[unitType as keyof typeof origin.combatState.localGarrison] ?? 0) * dispatchRate);
     if (amount > 0) units[unitType] = amount;
   }
   if (Object.keys(units).length === 0) {
@@ -520,6 +561,7 @@ function dispatchVassalAttack(
         factionId: relation.vassalFactionId,
         targetTerritoryId,
         units,
+        originTerritoryId: origin.id,
         combatOrder: chooseAICombatOrder(state, relation.vassalFactionId, targetTerritoryId, units),
       }),
       event: { kind: "joint_attack_dispatched", overlordFactionId: relation.overlordFactionId,
@@ -544,7 +586,8 @@ function dispatchAutonomousExpansion(
   const faction = factionById(state, factionId);
   const capital = state.territories.find((territory) =>
     territory.ownerFactionId === factionId && territory.kind === "capital");
-  if (!capital) return state;
+  const origin = selectMilitaryOrigin(state, factionId);
+  if (!capital || !origin?.combatState) return state;
 
   const overlordId = (state.vassalRelations ?? []).find((relation) =>
     relation.vassalFactionId === factionId)?.overlordFactionId;
@@ -568,7 +611,7 @@ function dispatchAutonomousExpansion(
 
   const units: Record<string, number> = {};
   for (const unitType of ["spearman", "archer", "cavalry", "ram", "catapult"]) {
-    const amount = Math.floor((faction.units[unitType] ?? 0) * AI_FACTION_RULES.jointAttackGarrisonShare);
+    const amount = Math.floor((origin.combatState.localGarrison[unitType as keyof typeof origin.combatState.localGarrison] ?? 0) * AI_FACTION_RULES.jointAttackGarrisonShare);
     if (amount > 0) units[unitType] = amount;
   }
   if (Object.values(units).reduce((sum, count) => sum + count, 0) < 5) return state;
@@ -578,6 +621,7 @@ function dispatchAutonomousExpansion(
       factionId,
       targetTerritoryId: target.id,
       units,
+      originTerritoryId: origin.id,
       combatOrder: chooseAICombatOrder(state, factionId, target.id, units),
     });
   } catch {
@@ -691,13 +735,14 @@ export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTi
       const vassalState = getVassalState(discontent);
       if (vassalState === "rebellion") {
         const vassal = factionById(next, relation.vassalFactionId);
-        const capital = next.territories.find(t => t.ownerFactionId === relation.overlordFactionId && t.kind === "capital");
+        const overlordCapital = next.territories.find(t => t.ownerFactionId === relation.overlordFactionId && t.kind === "capital");
+        const origin = selectMilitaryOrigin(next, vassal.id);
         let marchId: string | undefined;
-        if (capital && !next.marches.some(m => m.factionId === vassal.id)) {
+        if (overlordCapital && origin?.combatState && !next.marches.some(m => m.factionId === vassal.id)) {
           const units: Record<string, number> = {};
           const share = VASSAL_POLICY_RULES.strikeDispatchRate[policy];
           for (const type of ["spearman","archer","cavalry","ram","catapult"]) {
-            const count = Math.floor((vassal.units[type] ?? 0) * share);
+            const count = Math.floor((origin.combatState.localGarrison[type as keyof typeof origin.combatState.localGarrison] ?? 0) * share);
             if (count > 0) units[type] = count;
           }
           if (Object.keys(units).length) {
@@ -705,15 +750,16 @@ export function tickAIFactions(state: GameState, dtSeconds: number): AIFactionTi
             try { next = dispatchMarchToTerritory(next, {
               id: marchId,
               factionId: vassal.id,
-              targetTerritoryId: capital.id,
+              targetTerritoryId: overlordCapital.id,
               units,
-              combatOrder: chooseAICombatOrder(next, vassal.id, capital.id, units),
+              originTerritoryId: origin.id,
+              combatOrder: chooseAICombatOrder(next, vassal.id, overlordCapital.id, units),
             }); }
             catch { marchId = undefined; }
           }
         }
         events.push({ kind: "vassal_rebellion", overlordFactionId: relation.overlordFactionId,
-          vassalFactionId: relation.vassalFactionId, discontent, targetTerritoryId: capital?.id ?? "", marchId });
+          vassalFactionId: relation.vassalFactionId, discontent, targetTerritoryId: overlordCapital?.id ?? "", marchId });
         next = appendChronicle(next, [{ type: "vassalage_ended", primaryFactionId: relation.overlordFactionId,
           secondaryFactionId: relation.vassalFactionId, data: { reason: "rebellion" } }]);
         ended = true; break;
