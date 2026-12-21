@@ -55,6 +55,46 @@ export const IMPERIAL_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[
  {unitId:"imperial_ancient_repeating_ballista",familyId:"imperial_legacy_ballista",familyName:"제국 유산",unitName:"고대 연발 노포대",region:"east",baseClass:"archer",role:"공성 병기 저지 전용",stats:s(84,30,20,5,0,3),budgetLimit:1.35,costMultiplier:2.2,trainingTimeMultiplier:2.2,specialRule:{code:"SIEGE_COUNTER",kind:"counter_multiplier",targets:["ram","catapult"],multiplier:1.6}},
 ];
 export const ALL_FAMILY_SPECIAL_UNITS:readonly FamilySpecialUnitDefinition[]=[...FAMILY_SPECIAL_UNITS,...IMPERIAL_SPECIAL_UNITS];
+
+export interface FamilyRegionModifiers {
+ readonly attack?:number;
+ readonly infantryDefense?:number;
+ readonly cavalryDefense?:number;
+ readonly speed?:number;
+}
+const REGION_BASE_PASSIVES:Readonly<Record<"north"|"south"|"west"|"east",Readonly<Partial<Record<FamilyUnitBaseClass,FamilyRegionModifiers>>>>> = {
+ north:{spearman:{infantryDefense:1.08,cavalryDefense:1.08}},
+ south:{archer:{speed:1.1}},
+ west:{cavalry:{attack:1.06}},
+ east:{archer:{attack:1.05},ram:{attack:1.08},catapult:{attack:1.08}},
+};
+const REGION_COMPONENTS:Readonly<Record<FamilyRegion,readonly ("north"|"south"|"west"|"east")[]>>={
+ north:["north"],south:["south"],west:["west"],east:["east"],
+ northwest:["north","west"],northeast:["north","east"],
+ southwest:["south","west"],southeast:["south","east"],
+};
+/** Boundary houses receive half of each adjacent region passive. */
+export function getFamilyRegionModifiers(region:FamilyRegion,baseClass:FamilyUnitBaseClass):FamilyRegionModifiers{
+ const result:Record<string,number>={};
+ const regions=REGION_COMPONENTS[region];
+ for(const zone of regions){
+  const modifiers=REGION_BASE_PASSIVES[zone][baseClass];
+  if(!modifiers)continue;
+  const factor=regions.length===2?.5:1;
+  for(const [key,value] of Object.entries(modifiers)){
+   result[key]=1+((result[key]??1)-1)+(value!-1)*factor;
+  }
+ }
+ return result as FamilyRegionModifiers;
+}
+/** Returns the product of applicable regional and special-rule combat multipliers. */
+export function getFamilyUnitModifierProduct(unit:FamilySpecialUnitDefinition,terrainMultiplier=1):number{
+ const regional=getFamilyRegionModifiers(unit.region,unit.baseClass);
+ const regionProduct=Math.max(1,...Object.values(regional));
+ const special=unit.specialRule?.code==="S1"?unit.specialRule.multiplier:1;
+ return regionProduct*special*terrainMultiplier;
+}
+
 export function getFamilySpecialUnit(unitId:string):FamilySpecialUnitDefinition|undefined{return ALL_FAMILY_SPECIAL_UNITS.find(unit=>unit.unitId===unitId);}
 function budgetScore(stats:FamilyUnitStats):number{return stats.attack+(stats.infantryDefense+stats.cavalryDefense)/2;}
 function withinFortyPercent(value:number,base:number):boolean{return value>=base*.6-1e-9&&value<=base*1.4+1e-9;}
