@@ -1,5 +1,5 @@
 import { dispatchMarchToTerritory } from "./march";
-import { calculateEconomyRates, calculateSettlementEconomyRates } from "./economy";
+import { calculateSettlementEconomyRates } from "./economy";
 import { enqueueBuilding, enqueueUnitTraining } from "./queues";
 import { dispatchResourceTransport, RESOURCE_TRANSPORT_RULES } from "./resourceTransport";
 import type { BuildingType, ResourceType } from "./types";
@@ -442,28 +442,10 @@ function payTribute(
       paid,
     };
   }
-  const hourlyRates = calculateEconomyRates(state)[vassal.id];
-  const paid = {} as Record<ResourceType, number>;
-  const vassalResources = { ...vassal.resources };
-  const overlordResources = { ...overlord.resources };
-  for (const key of RESOURCE_KEYS) {
-    const producedPerHour = Math.max(0, hourlyRates[key]);
-    const amount = Math.min(vassalResources[key], Math.floor(producedPerHour * rate));
-    paid[key] = amount;
-    vassalResources[key] -= amount;
-    overlordResources[key] += amount;
-  }
-  return {
-    state: {
-      ...state,
-      factions: state.factions.map((faction) => {
-        if (faction.id === vassal.id) return { ...faction, resources: vassalResources };
-        if (faction.id === overlord.id) return { ...faction, resources: overlordResources };
-        return faction;
-      }),
-    },
-    paid,
-  };
+  // Local economy is authoritative. If either capital lacks its local stockpile,
+  // this legacy relation cannot move tribute through a faction-wide wallet.
+  const paid = Object.fromEntries(RESOURCE_KEYS.map((key) => [key, 0])) as Record<ResourceType, number>;
+  return { state, paid };
 }
 
 function queueAutonomousDecision(
