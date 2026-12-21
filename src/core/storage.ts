@@ -347,7 +347,9 @@ function isTerritory(value: unknown): value is TerritoryState {
     && isFiniteNonNegative(combat.loyaltyRecoveryProgressSeconds)
     && isRecord(combat.localGarrison)
     && Object.entries(combat.localGarrison).every(([unit, count]) =>
-      ["spearman", "archer", "cavalry", "ram", "catapult"].includes(unit) && isFiniteNonNegative(count))
+      (["spearman", "archer", "cavalry", "ram", "catapult"].includes(unit)
+        || (unit === "imperial_guard" && value.kind === "ruin" && value.ownerFactionId === null))
+      && isFiniteNonNegative(count))
     && isRecord(combat.localBuildings)
     && Object.entries(combat.localBuildings).every(([building, level]) =>
       ["lumber_mill", "quarry", "iron_mine", "farm", "trading_post", "barracks", "stable", "siege_workshop", "wall", "legacy_hall"].includes(building)
