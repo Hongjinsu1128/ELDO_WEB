@@ -80,7 +80,7 @@ async function runBattleArrival(speed) {
     if (!nextFrame) throw new Error("Runtime did not schedule its second animation frame.");
     const arrivalFrame = nextFrame;
     nextFrame = null;
-    arrivalFrame(250);
+    arrivalFrame(300);
 
     const snapshot = runtime.state.getSnapshot();
     return {
@@ -96,7 +96,7 @@ async function runBattleArrival(speed) {
 try {
   await page.goto("http://127.0.0.1:4173/first/", { waitUntil: "networkidle" });
   const at20x = await runBattleArrival(20);
-  if (!at20x.paused) throw new Error("20x battle arrival did not automatically pause the Runtime.");
+  if (!at20x.paused) throw new Error("20x battle arrival did not automatically pause the Runtime: " + JSON.stringify(at20x));
   if (at20x.notificationCount !== 1) {
     throw new Error("20x battle arrival did not deliver exactly one battle notification: " + at20x.notificationCount);
   }
