@@ -67,7 +67,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
   const buildingType = selectedBuilding;
   const [unitType, setUnitType] = useState<string>("spearman");
   const [quantity, setQuantity] = useState(5);
-  const [marchUnits, setMarchUnits] = useState<Record<UnitType, number>>({
+  const [marchUnits, setMarchUnits] = useState<Record<string, number>>({
     spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0,
   });
   const [marchOriginId, setMarchOriginId] = useState("");
@@ -112,7 +112,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
     ? Math.min(transportOrigin.economyState.resources[transportResource], transportMarketLevel * RESOURCE_TRANSPORT_RULES.cargoCapacityPerMarketLevel)
     : 0;
   const activeTransports = snapshot.resourceTransports ?? [];
-  const availableMarchUnits: Partial<Record<UnitType, number>> = marchOriginTerritory?.combatState?.localGarrison
+  const availableMarchUnits: Readonly<Record<string, number>> = marchOriginTerritory?.combatState?.localGarrison
     ?? {};
   const unlockedSpecialUnits = player ? ALL_FAMILY_SPECIAL_UNITS.filter((unit) =>
     unit.familyId.startsWith("house_")
@@ -354,6 +354,12 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
               <input type="number" min="0" max={availableMarchUnits[id] ?? 0} value={marchUnits[id]}
                 onChange={(event) => setMarchUnits((current) => ({ ...current,
                   [id]: Math.max(0, Math.min(availableMarchUnits[id] ?? 0, Number(event.target.value) || 0)) }))} />
+            </label>)}
+            {unlockedSpecialUnits.map((unit) => <label className="hud-number-row" key={unit.unitId}>
+              <span>{unit.unitName} (출발 거점 {availableMarchUnits[unit.unitId] ?? 0})</span>
+              <input type="number" min="0" max={availableMarchUnits[unit.unitId] ?? 0} value={marchUnits[unit.unitId] ?? 0}
+                onChange={(event) => setMarchUnits((current) => ({ ...current,
+                  [unit.unitId]: Math.max(0, Math.min(availableMarchUnits[unit.unitId] ?? 0, Number(event.target.value) || 0)) }))} />
             </label>)}
             <button type="button" className="hud-primary"
               disabled={!selectedTerritory || !marchOriginTerritory || selectedTerritory.ownerFactionId === playerId}
