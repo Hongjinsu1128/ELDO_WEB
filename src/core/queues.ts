@@ -254,8 +254,31 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
       queues: { buildings: remainingBuildingQueue, units: remainingUnitQueue },
     };
   });
+  const factionById = new Map(factions.map((faction) => [faction.id, faction]));
+  const territories = state.territories.map((territory) => {
+    if (territory.kind !== "capital" || territory.ownerFactionId === null || !territory.combatState) {
+      return territory;
+    }
+    const faction = factionById.get(territory.ownerFactionId);
+    if (!faction) return territory;
+    return {
+      ...territory,
+      combatState: {
+        ...territory.combatState,
+        localGarrison: {
+          spearman: faction.units.spearman ?? 0,
+          archer: faction.units.archer ?? 0,
+          cavalry: faction.units.cavalry ?? 0,
+          ram: faction.units.ram ?? 0,
+          catapult: faction.units.catapult ?? 0,
+        },
+        localBuildings: { ...(faction.buildings ?? {}) },
+        wallLevel: faction.buildings?.wall ?? 0,
+      },
+    };
+  });
   return {
-    state: { ...state, factions },
+    state: { ...state, factions, territories },
     completions,
   };
 }
