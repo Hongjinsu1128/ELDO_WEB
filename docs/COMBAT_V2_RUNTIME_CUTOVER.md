@@ -174,9 +174,11 @@ On branch commit `a42bd3a129f00f5d1bf3848d8f1b430050a15337`, the following GitHu
 
 
 ## Legacy special-unit archetypes and AI recruitment
-- House special IDs retain their persistent IDs (for example, `house_special_01`) while Combat V2 resolves them through deterministic canonical archetypes. The current provisional mapping cycles the five shared profiles in stable ID order: spearman, archer, cavalry, ram, catapult. No separate combat formula or duplicated resolver is introduced.
-- Imperial legacy guards (for example, `imperial_guard_01`) retain the dedicated neutral-guardian Combat V2 profile. Their persisted IDs remain intact in garrisons, marches, casualty projection and return.
-- Special recruitment costs and training durations are centralized in `src/core/specialUnits.ts` and differ by archetype. The existing legacy-hall unlock and shared validated `enqueueUnitTraining` path remain mandatory for player and AI.
-- AI chooses among unlocked special units by preferring the combat archetype with the lowest current local-garrison count, with stable ID ordering as a deterministic tie-break. It falls back to spearmen only after trying unlocked specials it can afford.
-- This is a provisional role allocation because house names, biographies and authored unique skill sheets have not yet been defined. Individual house-specific skill mechanics remain a separate balance/design task; current roles reuse the established Combat V2 unit profiles.
-- Regression coverage verifies all five house archetypes, differentiated recruitment costs, canonical adapter mapping, persistent source IDs, and AI selection of an underrepresented role.
+- House House special units retain their persistent IDs (for example, `house_special_01`) and now resolve through an explicit 18-entry balance sheet in `src/core/specialUnits.ts`. Every house has independent attack, infantry defense, cavalry defense, movement speed, carry capacity, food upkeep, recruitment cost and training duration. No numerical stat is inherited from the shared base-unit manifest.
+- Combat V2 remains the only battle resolver. The stack's canonical unit class is used only for shared counter and terrain classification; its per-house numerical overrides are consumed by the same attack, defense and loot calculations.
+- The world adapter and march runtime attach the same house-specific stat sheet to garrison and marching stacks. Persistent source IDs remain intact through combat projection.
+- House-specific movement speed is used by march travel-time calculation; house-specific food upkeep is used by settlement and marching-army economy rates.
+- Player and AI recruitment continue through the same validated `enqueueUnitTraining` path. Every house special has an explicit cost and duration; an unknown special-unit ID is rejected rather than receiving a generic fallback.
+- AI first prioritizes an unlocked house special unit that is not yet present in its garrison, then considers tactical-class representation, with stable ID ordering as a deterministic tie-break.
+- The 18 numerical sheets are first-pass provisional balance values because house names, lore and final faction identities have not been authored. They are independently tunable without changing the shared Combat V2 formulas.
+- Regression coverage verifies all 18 unique stat/training sheets, adapter preservation, and that Combat V2 attack power changes when a house-specific stat sheet is applied.
