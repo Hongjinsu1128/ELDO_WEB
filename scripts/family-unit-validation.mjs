@@ -160,6 +160,15 @@ try {
     .legacyProgress.imperialLegacyIds.includes(generatedRuin.imperialLegacy.id),
   "AI ruin capture must grant the imperial legacy through the same claim path as the player");
 
+  const aiAfterImperialBattle = tickAIFactions(aiRuinClaim.state, 300);
+  const expectedAcquiredUnit = generatedRuin.imperialLegacy.specialUnitId;
+  assert.ok(aiAfterImperialBattle.events.some((event) => event.kind === "ai_training_queued"
+    && event.unitType === expectedAcquiredUnit),
+  "after the ruin battle and legacy acquisition, AI must replenish its newly unlocked imperial unit");
+  assert.ok(aiAfterImperialBattle.state.territories.find((territory) => territory.id === aiCapital.id)
+    .economyState.unitQueue.some((entry) => entry.unitType === expectedAcquiredUnit),
+  "post-battle AI replenishment must enqueue the canonical imperial unit in its capital queue");
+
   const player = initialState.factions.find((faction) => !faction.aiControlled);
   assert.ok(player);
   const baseExcavationState = {
