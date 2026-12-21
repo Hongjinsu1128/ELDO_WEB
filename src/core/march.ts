@@ -25,6 +25,7 @@ export interface DispatchMarchOptions {
   destination: { x: number; y: number };
   units: Partial<Record<UnitType | string, number>>;
   originTerritoryId?: string;
+  combatOrder?: "raid" | "skirmish" | "assault";
 }
 
 /**
@@ -105,6 +106,7 @@ export function dispatchMarchToTerritory(
     targetTerritoryId: string;
     units: Partial<Record<UnitType | string, number>>;
     originTerritoryId?: string;
+    combatOrder?: "raid" | "skirmish" | "assault";
   },
 ): GameState {
   const target = state.territories.find((territory) => territory.id === options.targetTerritoryId);
@@ -115,6 +117,7 @@ export function dispatchMarchToTerritory(
     destination: target.position,
     units: options.units,
     originTerritoryId: options.originTerritoryId,
+    combatOrder: options.combatOrder,
   });
 }
 
@@ -197,6 +200,7 @@ export function dispatchMarch(state: GameState, options: DispatchMarchOptions): 
     destination: { ...options.destination },
     units: marchUnits,
     status: "outbound",
+    ...(options.combatOrder ? { combatOrder: options.combatOrder } : {}),
     remainingSeconds,
     cargo: {},
     pathTileKeys,
