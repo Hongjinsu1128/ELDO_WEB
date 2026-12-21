@@ -127,6 +127,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     elapsedSeconds: 0,
     factions,
     marches: [],
+    resourceTransports: [],
     territories: territoriesWithCombatState,
   }, playerSpawn.factionId);
 }
