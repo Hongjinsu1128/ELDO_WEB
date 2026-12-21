@@ -180,7 +180,9 @@ export function enqueueUnitTraining(
     if (!hasHouseUnitUnlock(faction, unitType) && !hasImperialUnitUnlock(faction, unitType)) {
       throw new Error(`Special unit is not unlocked: ${unitType}.`);
     }
-    rule = getSpecialUnitTrainingRule(unitType) ?? { cost: { wood: 25, iron: 15, food: 5, gold: 10 }, durationSeconds: 60 };
+    const specialRule = getSpecialUnitTrainingRule(unitType);
+    if (!specialRule) throw new Error(`Unknown special unit definition: ${unitType}.`);
+    rule = specialRule;
   }
 
   const requiredBuilding = unitBuildingRequirement(unitType);
