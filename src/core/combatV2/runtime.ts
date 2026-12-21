@@ -109,13 +109,16 @@ export function resolveMarchCombatV2(
     const guardianUnitId = "imperial_guard" as const;
     const neutralId = `neutral:${target.id}`;
     const guardianStackId = `garrison:${target.id}:${guardianUnitId}`;
-    if (unitStacks[guardianStackId]) throw new Error(`Combat stack already exists: ${guardianStackId}`);
-    unitStacks[guardianStackId] = {
-      stackId: guardianStackId, ownerFactionId: neutralId, unitId: guardianUnitId,
-      quantity: neutralGuardian.quantity, sourceTerritoryId: target.id,
-      currentLocation: { ...target.position }, state: "garrison",
-    };
     const local = world.territories[target.id];
+    // A failed previous assault leaves surviving guardians in the ruin. Reuse
+    // that canonical stack instead of injecting a duplicate on every arrival.
+    if (!unitStacks[guardianStackId]) {
+      unitStacks[guardianStackId] = {
+        stackId: guardianStackId, ownerFactionId: neutralId, unitId: guardianUnitId,
+        quantity: neutralGuardian.quantity, sourceTerritoryId: target.id,
+        currentLocation: { ...target.position }, state: "garrison",
+      };
+    }
     world = {
       ...world,
       factions: { ...world.factions, [neutralId]: {
@@ -123,7 +126,12 @@ export function resolveMarchCombatV2(
         resourcesQ: Object.fromEntries(RESOURCES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>,
         reservedResourcesQ: Object.fromEntries(RESOURCES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>,
       } },
-      territories: { ...world.territories, [target.id]: { ...local, localGarrison: [...local.localGarrison, unitStacks[guardianStackId]] } },
+      territories: { ...world.territories, [target.id]: {
+        ...local,
+        localGarrison: local.localGarrison.some((stack) => stack.stackId === guardianStackId)
+          ? local.localGarrison
+          : [...local.localGarrison, unitStacks[guardianStackId]],
+      } },
       unitStacks,
     };
   } else {
@@ -185,7 +193,9 @@ export function resolveMarchCombatV2(
       cavalry: defenderGarrison.cavalry ?? 0,
       ram: defenderGarrison.ram ?? 0,
       catapult: defenderGarrison.catapult ?? 0,
-      imperial_guard: defenderGarrison.imperial_guard ?? 0,
+      // Neutral guardians are consumed when the ruin is successfully claimed;
+      // they must never become recruitable player garrison units.
+      imperial_guard: result.winnerFactionId === march.factionId ? 0 : defenderGarrison.imperial_guard ?? 0,
     },
     localBuildings: { ...resolvedTarget.localBuildings },
     wallLevel: resolvedTarget.wallLevel,
