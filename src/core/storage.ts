@@ -9,6 +9,7 @@ import type {
   WorldTileState,
 } from "./types";
 import { isChronicleList, type ChronicleEvent } from "./chronicle";
+import { IMPERIAL_SPECIAL_UNITS } from "./balance/familyUnits";
 import { generateContinentalWorld, generateWorld } from "./worldGen";
 import { HOUSE_LEGACY_DEFINITIONS } from "./constants";
 
@@ -358,6 +359,8 @@ function isTerritory(value: unknown): value is TerritoryState {
     && Object.entries(combat.localGarrison).every(([unit, count]) =>
       (["spearman", "archer", "cavalry", "ram", "catapult"].includes(unit)
         || (HOUSE_LEGACY_DEFINITIONS.some((legacy) => legacy.specialUnitId === unit)
+          && value.ownerFactionId !== null)
+        || (IMPERIAL_SPECIAL_UNITS.some((definition) => definition.unitId === unit)
           && value.ownerFactionId !== null)
         || (/^imperial_guard_\d+$/.test(unit) && value.ownerFactionId !== null)
         || (unit === "imperial_guard" && value.kind === "ruin" && value.ownerFactionId === null))
