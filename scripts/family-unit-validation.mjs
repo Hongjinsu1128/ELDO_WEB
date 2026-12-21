@@ -4,8 +4,16 @@ import { createServer } from "vite";
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom" });
 try {
   const { ALL_FAMILY_SPECIAL_UNITS, FAMILY_SPECIAL_UNITS, IMPERIAL_SPECIAL_UNITS,
-    validateFamilySpecialUnits, getFamilyRegionModifiers } =
+    validateFamilySpecialUnits, getFamilyRegionModifiers, getRelicExcavationDurationSeconds } =
     await server.ssrLoadModule("/src/core/balance/familyUnits.ts");
+  assert.equal(getRelicExcavationDurationSeconds({}), 3600,
+    "ordinary victorious marches must excavate a relic in one game hour");
+  assert.equal(getRelicExcavationDurationSeconds({ house_special_14: 1 }), 2880,
+    "a victorious Barent S8 unit must reduce excavation time by exactly 20%");
+  assert.equal(getRelicExcavationDurationSeconds({ house_special_14: 0 }), 3600,
+    "a zero-count Barent unit must not accelerate excavation");
+  assert.equal(getRelicExcavationDurationSeconds({ spearman: 10 }), 3600,
+    "ordinary units must not receive the Barent excavation bonus");
   assert.equal(FAMILY_SPECIAL_UNITS.length, 18);
   assert.equal(IMPERIAL_SPECIAL_UNITS.length, 2);
   assert.equal(ALL_FAMILY_SPECIAL_UNITS.length, 20);
