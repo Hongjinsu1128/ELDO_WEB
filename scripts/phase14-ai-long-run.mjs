@@ -7,7 +7,39 @@ try {
   const load = (path) => server.ssrLoadModule(path);
   const { createInitialState } = await load("/src/core/newGame.ts");
   const { tickSimulation } = await load("/src/core/simulation.ts");
+  const { tickAIFactions } = await load("/src/core/aiFactions.ts");
   const { isGameState, getGameStateValidationReport } = await load("/src/core/storage.ts");
+
+  // AI uses the same legacy unlock, legacy-hall requirement, recruitment queue,
+  // and march dispatch path as the player for special units.
+  const specialFixture = createInitialState({ seed: "phase14-ai-special-unit" });
+  const specialFaction = specialFixture.factions.find((faction) => faction.aiControlled);
+  assert.ok(specialFaction, "special-unit fixture requires an AI faction");
+  const specialCapital = specialFixture.territories.find((territory) =>
+    territory.ownerFactionId === specialFaction.id && territory.kind === "capital");
+  assert.ok(specialCapital, "special-unit fixture requires an AI capital");
+  const specialState = {
+    ...specialFixture,
+    factions: specialFixture.factions.map((faction) => faction.id === specialFaction.id
+      ? { ...faction, legacyProgress: { ...faction.legacyProgress, houseLegacyLevels: {
+        ...faction.legacyProgress.houseLegacyLevels, house_01: 1,
+      } }, nextAiDecisionAt: 0 }
+      : faction),
+    territories: specialFixture.territories.map((territory) => territory.id === specialCapital.id
+      ? { ...territory,
+        economyState: { ...territory.economyState, resources: { wood: 100000, stone: 100000, iron: 100000, food: 100000, gold: 100000 }, buildingQueue: [], unitQueue: [] },
+        combatState: { ...territory.combatState, localBuildings: { barracks: 1, legacy_hall: 1 },
+          localGarrison: { ...territory.combatState.localGarrison, house_special_01: 10 } },
+      }
+      : territory),
+  };
+  const specialAiTick = tickAIFactions(specialState, 0);
+  assert.ok(specialAiTick.events.some((event) => event.kind === "ai_training_queued"
+    && event.factionId === specialFaction.id && event.unitType === "house_special_01"),
+  "AI must recruit its unlocked special unit through the shared validated queue path");
+  const specialMarch = specialAiTick.state.marches.find((march) => march.factionId === specialFaction.id);
+  assert.ok(specialMarch && specialMarch.units.house_special_01 === 5,
+    "AI expansion must dispatch unlocked special units from the local garrison");
 
   const runScenario = () => {
     let state = createInitialState({ seed: "phase14-ai-long-run" });
