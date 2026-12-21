@@ -72,6 +72,44 @@ try {
     "Combat V2 casualty totals must match the returning march stack");
   assert.equal(isGameState(first.state), true, "battle reporting must preserve GameState validity");
 
+  // Ordinary neutral villages use the same V2 assault resolver and transactional capture.
+  const neutralTarget = initial.territories.find((territory) =>
+    territory.kind === "village" && territory.ownerFactionId === null);
+  assert.ok(neutralTarget, "fixture requires a neutral village");
+  assert.equal(neutralTarget.combatState.localGarrison.spearman, 15,
+    "new neutral villages must persist their canonical spearman garrison");
+  assert.equal(neutralTarget.combatState.localGarrison.archer, 10,
+    "new neutral villages must persist their canonical archer garrison");
+  const neutralPath = findMarchPath(initial, origin.position, neutralTarget.position);
+  assert.ok(neutralPath && neutralPath.length > 1, "neutral village must have a deterministic route");
+  const neutralFixture = {
+    ...initial,
+    marches: [{
+      id: "phase12-neutral-v2-march",
+      factionId: attacker.id,
+      origin: origin.position,
+      destination: neutralTarget.position,
+      units: { spearman: 100 },
+      status: "outbound",
+      combatOrder: "assault",
+      remainingSeconds: 1,
+      cargo: {},
+      pathTileKeys: neutralPath,
+    }],
+  };
+  const neutralResult = tickSimulation(neutralFixture, { dtSeconds: 1 });
+  const neutralBattle = neutralResult.resolvedBattles.find((battle) =>
+    battle.marchId === "phase12-neutral-v2-march");
+  assert.ok(neutralBattle, "neutral village arrival must resolve through the V2 battle path");
+  assert.equal(neutralResult.state.territories.find((territory) => territory.id === neutralTarget.id)
+    .ownerFactionId, attacker.id,
+    "winning V2 assault must capture a neutral village at zero initial loyalty");
+  assert.equal(neutralResult.state.factions.find((faction) => faction.id === attacker.id).prestige,
+    (attacker.prestige ?? 0) + 150,
+    "successful neutral capture must award the standard 150 prestige exactly once");
+  assert.equal(isGameState(neutralResult.state), true,
+    "neutral V2 settlement must preserve GameState validity");
+
   console.log("Phase 12 battle report: PASS");
   console.log("Checks: valid hostile battle fixture, deterministic casualty totals, chronicle/report consistency, valid resulting state.");
 } finally {
