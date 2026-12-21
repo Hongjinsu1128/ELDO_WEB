@@ -112,7 +112,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
     ? Math.min(transportOrigin.economyState.resources[transportResource], transportMarketLevel * RESOURCE_TRANSPORT_RULES.cargoCapacityPerMarketLevel)
     : 0;
   const activeTransports = snapshot.resourceTransports ?? [];
-  const availableMarchUnits: Readonly<Record<string, number>> = marchOriginTerritory?.combatState?.localGarrison
+  const availableMarchUnits: Readonly<Partial<Record<string, number>>> = marchOriginTerritory?.combatState?.localGarrison
     ?? {};
   const unlockedSpecialUnits = player ? ALL_FAMILY_SPECIAL_UNITS.filter((unit) =>
     unit.familyId.startsWith("house_")
