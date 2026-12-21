@@ -44,6 +44,21 @@ export interface MarchState {
   pathTileKeys?: string[];
 }
 
+export interface TerritoryCombatRuntimeState {
+  /** 0–100; siege assaults reduce this until ownership can change. */
+  loyalty: number;
+  /** Accumulated seconds toward the next deterministic loyalty recovery. */
+  loyaltyRecoveryProgressSeconds: number;
+  /** Settlement-local garrison quantities; canonical stack IDs are created at dispatch/arrival. */
+  localGarrison: Partial<Record<UnitType, number>>;
+  /** Settlement-local completed building levels. */
+  localBuildings: Partial<Record<BuildingType, number>>;
+  wallLevel: number;
+  captureProtection: { protected: boolean; reason: string | null; source: string | null };
+  occupation: { occupyingFactionId: string; sinceGameSecond: number } | null;
+  combatTerrain: "plains" | "highland" | "forest" | "snow";
+}
+
 export interface TerritoryState {
   id: string;
   ownerFactionId: string | null;
@@ -51,6 +66,8 @@ export interface TerritoryState {
   kind: "capital" | "city" | "village" | "ruin";
   houseLegacyId?: HouseLegacyId;
   imperialLegacyId?: string;
+  /** Persisted local combat/economy data introduced for the Combat V2 runtime cutover. */
+  combatState?: TerritoryCombatRuntimeState;
 }
 
 export interface VassalRelationState {
@@ -239,13 +256,34 @@ function isMarch(value: unknown): value is MarchState {
 }
 
 function isTerritory(value: unknown): value is TerritoryState {
-  return isRecord(value)
-    && typeof value.id === "string"
-    && (typeof value.ownerFactionId === "string" || value.ownerFactionId === null)
-    && isCoordinate(value.position)
-    && ["capital", "city", "village", "ruin"].includes(String(value.kind))
-    && (value.houseLegacyId === undefined || typeof value.houseLegacyId === "string")
-    && (value.imperialLegacyId === undefined || typeof value.imperialLegacyId === "string");
+  if (!isRecord(value)
+    || typeof value.id !== "string"
+    || (typeof value.ownerFactionId !== "string" && value.ownerFactionId !== null)
+    || !isCoordinate(value.position)
+    || !["capital", "city", "village", "ruin"].includes(String(value.kind))
+    || (value.houseLegacyId !== undefined && typeof value.houseLegacyId !== "string")
+    || (value.imperialLegacyId !== undefined && typeof value.imperialLegacyId !== "string")) return false;
+  if (value.combatState === undefined) return true;
+  const combat = value.combatState;
+  return isRecord(combat)
+    && Number.isSafeInteger(combat.loyalty) && (combat.loyalty as number) >= 0 && (combat.loyalty as number) <= 100
+    && isFiniteNonNegative(combat.loyaltyRecoveryProgressSeconds)
+    && isRecord(combat.localGarrison)
+    && Object.entries(combat.localGarrison).every(([unit, count]) =>
+      ["spearman", "archer", "cavalry", "ram", "catapult"].includes(unit) && isFiniteNonNegative(count))
+    && isRecord(combat.localBuildings)
+    && Object.entries(combat.localBuildings).every(([building, level]) =>
+      ["lumber_mill", "quarry", "iron_mine", "farm", "trading_post", "barracks", "stable", "siege_workshop", "wall", "legacy_hall"].includes(building)
+      && Number.isSafeInteger(level) && (level as number) >= 0)
+    && Number.isSafeInteger(combat.wallLevel) && (combat.wallLevel as number) >= 0
+    && isRecord(combat.captureProtection)
+    && typeof combat.captureProtection.protected === "boolean"
+    && (combat.captureProtection.reason === null || typeof combat.captureProtection.reason === "string")
+    && (combat.captureProtection.source === null || typeof combat.captureProtection.source === "string")
+    && (combat.occupation === null || isRecord(combat.occupation)
+      && typeof combat.occupation.occupyingFactionId === "string"
+      && isFiniteNonNegative(combat.occupation.sinceGameSecond))
+    && ["plains", "highland", "forest", "snow"].includes(String(combat.combatTerrain));
 }
 
 /** Validates a state before it can be serialized or accepted from a save file. */
