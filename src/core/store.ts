@@ -71,9 +71,9 @@ function reduce(
       case "SetVassalTributePolicy":
         return { state: setVassalTributePolicy(state, command.overlordFactionId, command.vassalFactionId, command.policy) };
       case "ExchangeMarketResources":\n        return { state: exchangeMarketResources(state, command.factionId, command.resource, command.lots) };\n      case "EnqueueBuilding":
-        return { state: enqueueBuilding(state, command.factionId, command.buildingType, command.queueId) };
+        return { state: enqueueBuilding(state, command.factionId, command.buildingType, command.queueId, command.settlementId) };
       case "EnqueueUnitTraining":
-        return { state: enqueueUnitTraining(state, command.factionId, command.unitType, command.quantity, command.queueId) };
+        return { state: enqueueUnitTraining(state, command.factionId, command.unitType, command.quantity, command.queueId, command.settlementId) };
       case "DispatchMarch": {
         const target = state.territories.find((territory) => territory.id === command.targetTerritoryId);
         if (!target) throw new Error(`Unknown target territory: ${command.targetTerritoryId}.`);
