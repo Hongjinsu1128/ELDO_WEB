@@ -108,8 +108,8 @@ function wouldCreateCycle(
 /**
  * Provisional diplomacy score based on CORE SPEC v1.0.
  * Army strength is the sum of deployed unit counts; adjacency uses cardinally
- * neighboring owned tiles. Shared-enemy pressure is represented by both sides
- * currently marching against the same hostile faction.
+ * neighboring owned tiles. War pressure is derived only from active marches:
+ * each distinct hostile faction both sides are targeting adds 15, capped at 50.
  */
 export function calculateVassalAcceptanceScore(
   state: GameState,
