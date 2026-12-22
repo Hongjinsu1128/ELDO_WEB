@@ -598,7 +598,9 @@ try {
           ...item.economyState,
           resources: {
             ...item.economyState.resources,
+            wood: Math.min(item.economyState.storageCapacity.wood, 500),
             iron: Math.min(item.economyState.storageCapacity.iron, 500),
+            food: Math.min(item.economyState.storageCapacity.food, 500),
           },
           unitQueue: [],
         },
