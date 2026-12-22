@@ -592,9 +592,14 @@ try {
   assert.ok(Object.values(capturedByAI.combatState.localGarrison)
     .every((quantity) => quantity === 0),
   "a successful assault must not leave defeated local defenders in the captured garrison");
-  assert.deepEqual(capturedByAI.economyState.resources,
-    aiExpansionFixture.territories.find((item) => item.id === aiExpansionTarget.id).economyState.resources,
-    "neutral capture must preserve the settlement-local stockpile rather than transfer or erase it");
+  const neutralStockpileBeforeCapture = aiExpansionFixture.territories
+    .find((item) => item.id === aiExpansionTarget.id).economyState.resources;
+  for (const resource of ["wood", "stone", "iron", "food"]) {
+    assert.equal(capturedByAI.economyState.resources[resource], neutralStockpileBeforeCapture[resource],
+      `neutral capture must preserve the local ${resource} stockpile`);
+  }
+  assert.ok(capturedByAI.economyState.resources.gold >= neutralStockpileBeforeCapture.gold,
+    "neutral capture must preserve existing gold while allowing normal passive gold income during travel");
   assert.ok(aiExpansionAfterArrival.combatReplays?.some((serialized) => {
     const replay = JSON.parse(serialized);
     return replay.input?.command?.ownerFactionId === aiFaction.id
