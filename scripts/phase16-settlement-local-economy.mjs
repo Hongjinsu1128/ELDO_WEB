@@ -52,10 +52,6 @@ try {
   // Player and AI marches must enter the same Combat V2 arrival resolver.
   // Mirror the same neutral-village assault with identical unit stacks; only
   // the attacking faction and its owned capital differ.
-  const aiFaction = initial.factions.find((faction) => faction.aiControlled);
-  assert.ok(aiFaction);
-  const aiCapital = initial.territories.find((territory) =>
-    territory.ownerFactionId === aiFaction.id && territory.kind === "capital");
   const neutralBattleTarget = initial.territories.find((territory) =>
     territory.kind === "village" && territory.ownerFactionId === null);
   assert.ok(aiCapital?.combatState && neutralBattleTarget);
