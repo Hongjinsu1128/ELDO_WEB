@@ -9,6 +9,7 @@ try {
   const { enqueueBuilding, enqueueUnitTraining, tickQueues } = await load("/src/core/queues.ts");
   const { isGameState } = await load("/src/core/storage.ts");
   const { createGameStore } = await load("/src/core/store.ts");
+  const { executeFactionCommand } = await load("/src/core/factionCommand.ts");
   const { dispatchResourceTransport, tickResourceTransports } = await load("/src/core/resourceTransport.ts");
   const { dispatchAILogistics } = await load("/src/core/aiFactions.ts");
 
@@ -18,6 +19,35 @@ try {
   const capital = initial.territories.find((territory) =>
     territory.ownerFactionId === player.id && territory.kind === "capital");
   assert.ok(capital?.economyState && capital.combatState);
+
+  // Player store dispatch and AI order application share one validated command executor.
+  const sharedBuildCommand = {
+    type: "EnqueueBuilding",
+    factionId: player.id,
+    buildingType: "farm",
+    queueId: "phase16-shared-player-build",
+    settlementId: capital.id,
+  };
+  const sharedBuildExecution = executeFactionCommand(initial, sharedBuildCommand);
+  assert.equal(sharedBuildExecution.ok, true,
+    "the shared faction executor must accept a valid player construction command");
+  const sharedBuildStore = createGameStore(initial);
+  const sharedBuildDispatch = sharedBuildStore.dispatch(sharedBuildCommand);
+  assert.equal(sharedBuildDispatch.ok, true,
+    "the public player command path must accept the same construction command");
+  assert.deepEqual(sharedBuildStore.getSnapshot(), sharedBuildExecution.state,
+    "player store dispatch and the shared AI/player executor must produce identical construction state");
+
+  const sharedRejectedBuild = executeFactionCommand({
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id !== capital.id ? territory : ({
+      ...territory,
+      economyState: { ...territory.economyState,
+        resources: { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 } },
+    })),
+  }, sharedBuildCommand);
+  assert.equal(sharedRejectedBuild.ok, false,
+    "the shared executor must reject an unaffordable command before state mutation");
 
   assert.ok(initial.territories.every((territory) => territory.economyState),
     "new games must persist an independent economy record for every settlement");
