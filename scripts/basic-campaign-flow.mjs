@@ -21,7 +21,7 @@ try {
         .every((count) => count === 0))),
   "AI factions must start without troops");
 
-  const store = core.createGameStore(initial);
+  let store = core.createGameStore(initial);
   const advance = (seconds) => {
     const result = store.dispatch({ type: "AdvanceTick", dtSeconds: seconds, speed: 1 });
     assert.equal(result.ok, true, result.detail ?? "simulation tick rejected");
@@ -72,6 +72,19 @@ try {
   });
   assert.equal(march.ok, true, march.detail ?? "validated march dispatch rejected");
 
+  // Save while the army is still travelling, then resume from the portable
+  // save. This proves an in-flight campaign action survives a real round-trip.
+  const travellingState = store.getSnapshot();
+  assert.ok(travellingState.marches.some((item) => item.id === "campaign-flow-first-capture"),
+    "the dispatched army must be present before saving");
+  const portableSave = core.exportGameState(travellingState);
+  const restoredState = core.importGameState(portableSave);
+  assert.deepEqual(JSON.parse(JSON.stringify(restoredState)), JSON.parse(JSON.stringify(travellingState)),
+    "portable save/load must preserve the world and in-flight march exactly");
+  assert.ok(restoredState.marches.some((item) => item.id === "campaign-flow-first-capture"),
+    "loading must retain the dispatched army and its destination");
+  store = core.createGameStore(restoredState);
+
   let captured = false;
   for (let step = 0; step < 1000; step += 1) {
     const territory = store.getSnapshot().territories.find((item) => item.id === target.id);
@@ -89,7 +102,7 @@ try {
   "successful capture must be recorded in the world chronicle");
 
   console.log("Basic campaign loop: PASS");
-  console.log("Checks: new world -> local construction -> recruitment -> march -> Combat V2 -> neutral capture -> replay/chronicle.");
+  console.log("Checks: new world -> local construction -> recruitment -> march -> portable save/load -> Combat V2 -> neutral capture -> replay/chronicle.");
 } finally {
   await server.close();
 }
