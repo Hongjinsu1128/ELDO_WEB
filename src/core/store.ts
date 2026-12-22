@@ -103,6 +103,7 @@ function reduce(
 
 export function createGameStore(initialState: GameState): GameStore {
   if (!isValidGameState(initialState)) throw new TypeError("Invalid initial GameState");
+  // A recorded campaign victory is terminal: preserve the result and prevent further simulation or commands.
   const imperialLegacies = generateWorld(initialState.worldSeed).ruins.map((ruin) => ruin.imperialLegacy);
   let snapshot = freezeSnapshot(initialState);
   let notifying = false;
@@ -119,6 +120,9 @@ export function createGameStore(initialState: GameState): GameStore {
   };
   const dispatch = (command: Command): CommandResult => {
     if (notifying) throw new Error("dispatch cannot be called from a store listener");
+    if (snapshot.victory) {
+      return { ok: false, reason: "invalid_command", detail: "The campaign has ended in victory; start a new campaign to continue playing." };
+    }
     const outcome = reduce(snapshot, command, imperialLegacies);
     if ("error" in outcome) return outcome.error;
     if (!isValidGameState(outcome.state)) {
