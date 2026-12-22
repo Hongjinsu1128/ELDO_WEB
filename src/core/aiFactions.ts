@@ -518,9 +518,10 @@ function queueAutonomousDecision(
     territory.ownerFactionId === factionId && territory.kind === "capital");
   if (!capital) return { state: next, events: [] };
   const decisionSlot = Math.floor(now / AI_FACTION_RULES.decisionIntervalSeconds);
-  // Alternate economy development and recruitment. A completed short build must not
-  // consume every AI decision and starve the garrison of its first recruits.
-  const prioritizeRecruitment = decisionSlot % 2 === 0;
+  // A new capital must establish its first barracks before recruitment can succeed.
+  // Once that prerequisite exists, alternate economy development and recruitment.
+  const needsBasicBarracks = (capital.combatState?.localBuildings.barracks ?? 0) < 1;
+  const prioritizeRecruitment = decisionSlot % 2 === 0 && !needsBasicBarracks;
   if (!prioritizeRecruitment && capital.economyState && capital.combatState
     && capital.economyState.buildingQueue.length === 0) {
     // AI decisions inspect the same settlement-local levels and queue as player commands.
@@ -652,19 +653,16 @@ function dispatchAutonomousExpansion(
     relation.vassalFactionId === factionId)?.overlordFactionId;
   const distance = (territory: GameState["territories"][number]): number =>
     Math.hypot(territory.position.x - capital.position.x, territory.position.y - capital.position.y);
-  const neutralTargets = state.territories.filter((territory) =>
-    territory.ownerFactionId === null && (territory.kind === "village" || territory.kind === "ruin"));
+  const neutralVillages = state.territories.filter((territory) =>
+    territory.ownerFactionId === null && territory.kind === "village");
+  const neutralRuins = state.territories.filter((territory) =>
+    territory.ownerFactionId === null && territory.kind === "ruin");
+  const neutralTargets = neutralVillages.length > 0 ? neutralVillages : neutralRuins;
   const hostileTargets = state.territories.filter((territory) =>
     territory.ownerFactionId !== null
     && territory.ownerFactionId !== factionId
     && territory.ownerFactionId !== overlordId);
   const candidates = neutralTargets.length > 0 ? neutralTargets : hostileTargets;
-  const faction = factionById(state, factionId);
-  const unclaimedImperialRuinPriority = (territory: GameState["territories"][number]): number =>
-    territory.kind === "ruin"
-      && typeof territory.imperialLegacyId === "string"
-      && !faction.legacyProgress.imperialLegacyIds.includes(territory.imperialLegacyId)
-      ? 0 : 1;
   const retryPenalty = (territoryId: string): number => {
     const previous = latestVerifiedAICombatAssessment(state, factionId, territoryId);
     if (!previous) return 0;
@@ -672,9 +670,6 @@ function dispatchAutonomousExpansion(
   };
   const target = [...candidates].sort((a, b) =>
     retryPenalty(a.id) - retryPenalty(b.id)
-    || (neutralTargets.length > 0
-      ? unclaimedImperialRuinPriority(a) - unclaimedImperialRuinPriority(b)
-      : 0)
     || distance(a) - distance(b)
     || a.id.localeCompare(b.id))[0];
   if (!target) return state;
