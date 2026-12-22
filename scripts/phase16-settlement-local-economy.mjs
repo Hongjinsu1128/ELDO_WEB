@@ -609,6 +609,86 @@ try {
     event.type === "territory_captured" && event.territoryId === aiExpansionTarget.id
       && event.primaryFactionId === aiFaction.id),
   "AI neutral-village capture must be recorded in the world chronicle");
+
+  // Mirror the same neutral capture with the player through the public march
+  // dispatcher and central simulation arrival stage. The target and troop
+  // composition match the AI fixture; only the attacking faction/origin differ.
+  const playerCaptureFixture = {
+    ...initial,
+    factions: initial.factions.map((item) => item.id === aiFaction.id
+      ? { ...item, nextAiDecisionAt: 999999 } : item),
+    territories: initial.territories.map((item) => item.id !== capital.id ? item : ({
+      ...item,
+      combatState: {
+        ...item.combatState,
+        localBuildings: { ...item.combatState.localBuildings, barracks: 1 },
+        localGarrison: { ...item.combatState.localGarrison, spearman: 10 },
+      },
+    })),
+  };
+  const playerCaptureDispatch = dispatchMarchToTerritory(playerCaptureFixture, {
+    id: "phase16-player-neutral-capture",
+    factionId: player.id,
+    targetTerritoryId: aiExpansionTarget.id,
+    originTerritoryId: capital.id,
+    units: { spearman: 5 },
+    combatOrder: "assault",
+  });
+  const playerCaptureMarch = playerCaptureDispatch.marches
+    .find((item) => item.id === "phase16-player-neutral-capture");
+  assert.ok(playerCaptureMarch, "player must dispatch a canonical assault march from its capital");
+  const playerCaptureArrival = tickSimulation(playerCaptureDispatch, {
+    dtSeconds: playerCaptureMarch.remainingSeconds + 1,
+  });
+  assert.equal(playerCaptureArrival.resolvedBattles.length, 1,
+    "player neutral capture must resolve through the central simulation combat stage");
+  const capturedByPlayer = playerCaptureArrival.state.territories
+    .find((item) => item.id === aiExpansionTarget.id);
+  assert.equal(capturedByPlayer.ownerFactionId, player.id,
+    "player assault must transfer neutral settlement ownership to the player faction");
+  const capturedTileByPlayer = playerCaptureArrival.state.worldTiles.find((tile) =>
+    tile.x === aiExpansionTarget.position.x && tile.y === aiExpansionTarget.position.y);
+  assert.equal(capturedTileByPlayer?.ownerFactionId, player.id,
+    "player capture must update the matching world tile owner in the same transition");
+  assert.equal(capturedByPlayer.combatState.occupation?.occupyingFactionId, player.id,
+    "player capture occupation must identify the player faction");
+  assert.ok(Object.values(capturedByPlayer.combatState.localGarrison)
+    .every((quantity) => quantity === 0),
+  "player capture must not leave defeated neutral defenders in the captured garrison");
+  for (const resource of ["wood", "stone", "iron", "food"]) {
+    assert.equal(capturedByPlayer.economyState.resources[resource],
+      aiExpansionTarget.economyState.resources[resource],
+      `player neutral capture must preserve the local ${resource} stockpile`);
+  }
+  assert.ok(capturedByPlayer.economyState.resources.gold >= aiExpansionTarget.economyState.resources.gold,
+    "player neutral capture must preserve gold while allowing passive income during travel");
+  assert.ok(playerCaptureArrival.state.combatReplays?.some((serialized) => {
+    const replay = JSON.parse(serialized);
+    return replay.input?.command?.ownerFactionId === player.id
+      && replay.input?.command?.targetTerritoryId === aiExpansionTarget.id;
+  }), "player capture must persist its Combat V2 replay");
+  assert.ok(playerCaptureArrival.state.chronicle.some((event) =>
+    event.type === "territory_captured" && event.territoryId === aiExpansionTarget.id
+      && event.primaryFactionId === player.id),
+  "player neutral capture must be recorded in the world chronicle");
+  assert.equal(isGameState(playerCaptureArrival.state), true,
+    "player capture must preserve canonical GameState validity");
+
+  assert.deepEqual(
+    {
+      ownerChanged: capturedByPlayer.ownerFactionId === player.id,
+      tileOwnerChanged: capturedTileByPlayer?.ownerFactionId === player.id,
+      occupationOwner: capturedByPlayer.combatState.occupation?.occupyingFactionId === player.id,
+      defendersCleared: Object.values(capturedByPlayer.combatState.localGarrison).every((quantity) => quantity === 0),
+    },
+    {
+      ownerChanged: capturedByAI.ownerFactionId === aiFaction.id,
+      tileOwnerChanged: capturedTileByAI?.ownerFactionId === aiFaction.id,
+      occupationOwner: capturedByAI.combatState.occupation?.occupyingFactionId === aiFaction.id,
+      defendersCleared: Object.values(capturedByAI.combatState.localGarrison).every((quantity) => quantity === 0),
+    },
+    "player and AI captures must apply the same settlement/tile/occupation/garrison ownership transition",
+  );
   assert.equal(isGameState(aiExpansionAfterArrival), true,
     "AI expansion combat and capture must preserve canonical GameState validity");
 
