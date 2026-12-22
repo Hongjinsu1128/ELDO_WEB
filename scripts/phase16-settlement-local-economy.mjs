@@ -116,6 +116,77 @@ try {
   assert.equal(playerRun.returnedSpearmen, aiRun.returnedSpearmen,
     "identical player and AI forces must return the same surviving garrison to their original settlements");
 
+  // Ancient-ruin guardian battles must also use the same Combat V2 arrival path
+  // for players and AI, preserving the relic excavation transition.
+  const neutralRuin = initial.territories.find((territory) =>
+    territory.kind === "ruin" && territory.ownerFactionId === null && territory.imperialLegacyId);
+  assert.ok(neutralRuin, "new worlds must contain an unclaimed ruin with an imperial legacy");
+  const ruinLegacy = {
+    id: neutralRuin.imperialLegacyId,
+    name: "Phase 16 Guardian Test Legacy",
+    regionId: "phase16-test-region",
+    specialUnitId: "phase16-test-special-unit",
+    relic: { id: "phase16-test-relic", name: "Phase 16 Test Relic", effects: [] },
+  };
+  const runRuinParityBattle = (attackerFactionId, originId, marchId) => {
+    const fixture = {
+      ...initial,
+      factions: initial.factions.map((faction) => ({
+        ...faction,
+        ...(faction.aiControlled ? { nextAiDecisionAt: 999999 } : {}),
+      })),
+      territories: initial.territories.map((territory) => territory.id !== originId ? territory : ({
+        ...territory,
+        combatState: { ...territory.combatState, localGarrison: { cavalry: 1000 } },
+      })),
+    };
+    const dispatched = dispatchMarchToTerritory(fixture, {
+      id: marchId,
+      factionId: attackerFactionId,
+      targetTerritoryId: neutralRuin.id,
+      originTerritoryId: originId,
+      units: { cavalry: 1000 },
+      combatOrder: "assault",
+    });
+    const march = dispatched.marches.find((item) => item.id === marchId);
+    assert.ok(march, "player and AI must dispatch the same canonical ruin assault");
+    const arrival = tickSimulation(dispatched, {
+      dtSeconds: march.remainingSeconds,
+      imperialLegacies: [ruinLegacy],
+    });
+    assert.equal(arrival.resolvedBattles.length, 1,
+      "ancient-ruin guardian arrival must resolve through the central Combat V2 stage");
+    const battle = arrival.resolvedBattles[0];
+    assert.equal(battle.winner, "attacker",
+      "the deliberately overwhelming test force must defeat the canonical ruin guardian stack");
+    assert.equal(battle.captured, false,
+      "defeating guardians must start relic excavation rather than capture the ruin as a village");
+    const resolvedRuin = arrival.state.territories.find((item) => item.id === neutralRuin.id);
+    assert.equal(resolvedRuin.ownerFactionId, null,
+      "an excavating ruin must remain neutral until its relic excavation completes");
+    assert.equal(resolvedRuin.relicExcavation?.factionId, attackerFactionId,
+      "the winning faction must own the active relic excavation");
+    assert.equal(resolvedRuin.relicExcavation?.startedByMarchId, marchId,
+      "the excavation must retain the originating assault identity");
+    assert.ok(arrival.state.combatReplays?.some((serialized) => {
+      const replay = JSON.parse(serialized);
+      return replay.input?.command?.targetTerritoryId === neutralRuin.id
+        && replay.input?.command?.ownerFactionId === attackerFactionId;
+    }), "the guardian battle must persist its verifiable Combat V2 replay");
+    assert.equal(isGameState(arrival.state), true,
+      "ancient-ruin combat and excavation must preserve canonical GameState validity");
+    return {
+      winner: battle.winner,
+      attackerLosses: battle.attackerLosses,
+      defenderLosses: battle.defenderLosses,
+      excavationSeconds: resolvedRuin.relicExcavation.remainingSeconds,
+    };
+  };
+  const playerRuinBattle = runRuinParityBattle(player.id, capital.id, "phase16-player-ruin-guardian");
+  const aiRuinBattle = runRuinParityBattle(aiFaction.id, aiCapital.id, "phase16-ai-ruin-guardian");
+  assert.deepEqual(playerRuinBattle, aiRuinBattle,
+    "identical player and AI forces must receive identical Combat V2 guardian results and excavation duration");
+
   assert.ok(initial.territories.every((territory) => territory.economyState),
     "new games must persist an independent economy record for every settlement");
   assert.deepEqual(capital.economyState.resources, PROVISIONAL_START_RESOURCES,
