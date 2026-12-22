@@ -522,24 +522,31 @@ function queueAutonomousDecision(
   // Once that prerequisite exists, alternate economy development and recruitment.
   const needsBasicBarracks = (capital.combatState?.localBuildings.barracks ?? 0) < 1;
   const prioritizeRecruitment = decisionSlot % 2 === 0 && !needsBasicBarracks;
-  if (!prioritizeRecruitment && capital.economyState && capital.combatState
-    && capital.economyState.buildingQueue.length === 0) {
-    // AI decisions inspect the same settlement-local levels and queue as player commands.
-    const localBuildings = capital.combatState.localBuildings;
+  if (!prioritizeRecruitment) {
+    // Keep the capital first, then let captured settlements develop from their own
+    // stockpiles and construction slots through the same validated queue reducer.
+    const buildingSettlements = ownedLocalSettlements(next, factionId)
+      .filter((settlement) => settlement.economyState!.buildingQueue.length === 0)
+      .sort((a, b) => Number(b.kind === "capital") - Number(a.kind === "capital")
+        || a.id.localeCompare(b.id));
     const unlockedSpecialUnits = getUnlockedUnitTypes(factionById(next, factionId))
       .filter((unitId) => !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unitId))
       .sort();
-    const buildingType: BuildingType = (localBuildings.barracks ?? 0) < 1
-      ? "barracks"
-      : unlockedSpecialUnits.length > 0 && (localBuildings.legacy_hall ?? 0) < 1
-        ? "legacy_hall"
-        : [...RESOURCE_BUILDINGS].sort((a, b) =>
-          (localBuildings[a] ?? 0) - (localBuildings[b] ?? 0))[0];
-    try {
-      next = enqueueBuilding(next, factionId, buildingType, `ai-building-${factionId}-${Math.floor(now)}`, capital.id);
-      return { state: next, events: [{ kind: "ai_building_queued", factionId, buildingType }] };
-    } catch {
-      // If resources cannot fund a building, try a basic military batch below.
+    for (const settlement of buildingSettlements) {
+      const localBuildings = settlement.combatState!.localBuildings;
+      const buildingType: BuildingType = (localBuildings.barracks ?? 0) < 1
+        ? "barracks"
+        : unlockedSpecialUnits.length > 0 && (localBuildings.legacy_hall ?? 0) < 1
+          ? "legacy_hall"
+          : [...RESOURCE_BUILDINGS].sort((a, b) =>
+            (localBuildings[a] ?? 0) - (localBuildings[b] ?? 0))[0];
+      const queueId = `ai-building-${factionId}-${Math.floor(now)}-${settlement.id}`;
+      try {
+        next = enqueueBuilding(next, factionId, buildingType, queueId, settlement.id);
+        return { state: next, events: [{ kind: "ai_building_queued", factionId, buildingType }] };
+      } catch {
+        // A local shortage or blocked prerequisite falls through to the next owned settlement.
+      }
     }
   }
   const recruitmentSettlements = ownedLocalSettlements(next, factionId)
