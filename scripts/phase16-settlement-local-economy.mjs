@@ -592,10 +592,10 @@ try {
   // AI construction falls back from a busy capital to a captured village with local resources.
   const capturedVillageBuildFixture = {
     ...aiExpansionAfterReturn,
-    elapsedSeconds: 0,
+    elapsedSeconds: 299,
     marches: aiExpansionAfterReturn.marches.filter((item) => item.factionId !== aiFaction.id),
     factions: aiExpansionAfterReturn.factions.map((item) => item.id === aiFaction.id
-      ? { ...item, nextAiDecisionAt: 0 } : item),
+      ? { ...item, nextAiDecisionAt: 299 } : item),
     territories: aiExpansionAfterReturn.territories.map((item) => {
       if (item.id === aiCapital.id) return {
         ...item,
