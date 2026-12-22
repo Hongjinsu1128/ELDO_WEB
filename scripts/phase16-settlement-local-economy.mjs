@@ -237,6 +237,80 @@ try {
   assert.equal(isGameState(aiLogisticsStore.getSnapshot()), true,
     "AI convoy arrival must preserve canonical GameState validity");
 
+  // End-to-end: resources delivered to the AI capital must fund its next autonomous build.
+  // The fixture gives the AI a separate market settlement as the source and leaves its
+  // capital unable to build until the convoy arrives; no production or balance rules change.
+  const aiBuildOrigin = initial.territories.find((territory) =>
+    territory.ownerFactionId === null && territory.kind === "village");
+  assert.ok(aiBuildOrigin?.economyState && aiBuildOrigin.combatState);
+  const aiBuildFixture = {
+    ...initial,
+    territories: initial.territories.map((territory) => {
+      if (territory.id === aiCapital.id) return {
+        ...territory,
+        economyState: {
+          ...territory.economyState,
+          resources: { ...PROVISIONAL_START_RESOURCES, wood: 0 },
+        },
+      };
+      if (territory.id === aiBuildOrigin.id) return {
+        ...territory,
+        ownerFactionId: aiFaction.id,
+        economyState: {
+          ...territory.economyState,
+          resources: { wood: 500, stone: 0, iron: 0, food: 0, gold: 0 },
+        },
+        combatState: {
+          ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings, trading_post: 1 },
+        },
+      };
+      return territory;
+    }),
+  };
+  const aiBuildStore = createGameStore(aiBuildFixture);
+  const aiBuildDispatch = aiBuildStore.dispatch({
+    type: "AdvanceTick", dtSeconds: 1, speed: 1,
+  });
+  assert.equal(aiBuildDispatch.ok, true, aiBuildDispatch.detail ?? "AI setup tick rejected");
+  const aiBuildConvoy = aiBuildStore.getSnapshot().resourceTransports
+    .find((item) => item.factionId === aiFaction.id);
+  assert.ok(aiBuildConvoy, "AI must ship local surplus toward its resource-starved capital");
+  assert.equal(aiBuildConvoy.destinationSettlementId, aiCapital.id,
+    "AI logistics must select the capital that needs the building resource");
+  assert.equal(aiBuildStore.getSnapshot().territories
+    .find((item) => item.id === aiCapital.id).economyState.resources.wood, 0,
+  "the AI capital must remain unable to build before cargo arrival");
+
+  const aiBuildArrival = aiBuildStore.dispatch({
+    type: "AdvanceTick", dtSeconds: aiBuildConvoy.remainingSeconds + 1, speed: 1,
+  });
+  assert.equal(aiBuildArrival.ok, true, aiBuildArrival.detail ?? "AI build convoy arrival rejected");
+  const capitalAfterDelivery = aiBuildStore.getSnapshot().territories
+    .find((item) => item.id === aiCapital.id);
+  const deliveredCapitalWood = capitalAfterDelivery.economyState.resources.wood;
+  assert.ok(deliveredCapitalWood > 0,
+    "AI convoy delivery must add wood to the capital's own stockpile");
+
+  const beforeNextAIDecision = aiBuildStore.getSnapshot();
+  const nextDecisionAt = beforeNextAIDecision.factions
+    .find((item) => item.id === aiFaction.id).nextAiDecisionAt;
+  const decisionTick = aiBuildStore.dispatch({
+    type: "AdvanceTick",
+    dtSeconds: Math.max(1, nextDecisionAt - beforeNextAIDecision.elapsedSeconds + 1),
+    speed: 1,
+  });
+  assert.equal(decisionTick.ok, true, decisionTick.detail ?? "AI post-delivery decision tick rejected");
+  const capitalAfterAIDecision = aiBuildStore.getSnapshot().territories
+    .find((item) => item.id === aiCapital.id);
+  assert.ok(capitalAfterAIDecision.economyState.buildingQueue
+    .some((item) => item.buildingType === "barracks"),
+  "the AI must enqueue its first barracks after the delivered resources become available");
+  assert.ok(capitalAfterAIDecision.economyState.resources.wood < deliveredCapitalWood,
+    "the AI building order must debit the delivered wood from the same local capital stockpile");
+  assert.equal(isGameState(aiBuildStore.getSnapshot()), true,
+    "AI resource-funded construction must preserve canonical GameState validity");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
