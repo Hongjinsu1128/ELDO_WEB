@@ -220,6 +220,23 @@ try {
   assert.equal(isGameState(aiLogisticsStore.getSnapshot()), true,
     "AI-created convoys must preserve canonical GameState validity");
 
+  const aiArrivalTick = aiLogisticsStore.dispatch({
+    type: "AdvanceTick",
+    dtSeconds: integratedAIConvoy.remainingSeconds + 1,
+    speed: 1,
+  });
+  assert.equal(aiArrivalTick.ok, true,
+    aiArrivalTick.detail ?? "the public simulation tick must accept AI convoy arrival");
+  const deliveredAIDestination = aiLogisticsStore.getSnapshot().territories
+    .find((item) => item.id === aiDestination.id);
+  assert.ok(deliveredAIDestination.economyState.resources.wood >= 300,
+    "AI convoy cargo must arrive in the destination's local wood stockpile through the public simulation path");
+  assert.equal(aiLogisticsStore.getSnapshot().resourceTransports
+    .some((item) => item.id === integratedAIConvoy.id), false,
+  "a delivered AI convoy must be removed exactly once");
+  assert.equal(isGameState(aiLogisticsStore.getSnapshot()), true,
+    "AI convoy arrival must preserve canonical GameState validity");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
