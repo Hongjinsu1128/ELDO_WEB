@@ -40,6 +40,7 @@ try {
       ...territory,
       economyState: { ...territory.economyState,
         resources: { wood: 1000, stone: 1000, iron: 1000, food: 1000, gold: 1000 },
+        storageCapacity: { wood: 1000, stone: 1000, iron: 1000, food: 1000, gold: 1000 },
         buildingQueue: [{ id: "ai-building-hold", buildingType: "wall", targetLevel: 1, remainingSeconds: 3600 }],
         unitQueue: [],
       },
