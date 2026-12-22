@@ -537,6 +537,43 @@ try {
   assert.equal(isGameState(aiExpansionAfterReturn), true,
     "AI expansion return and garrison restoration must preserve canonical GameState validity");
 
+  // A captured village is a valid autonomous military origin once it holds the
+  // strongest local garrison; AI must not remain capital-only after expansion.
+  const capturedVillageOriginFixture = {
+    ...aiExpansionAfterReturn,
+    marches: aiExpansionAfterReturn.marches.filter((item) => item.factionId !== aiFaction.id),
+    factions: aiExpansionAfterReturn.factions.map((item) => item.id === aiFaction.id
+      ? { ...item, nextAiDecisionAt: 0 } : item),
+    territories: aiExpansionAfterReturn.territories.map((item) =>
+      item.id !== aiExpansionTarget.id ? item : ({
+        ...item,
+        combatState: {
+          ...item.combatState,
+          localGarrison: { ...item.combatState.localGarrison, spearman: 12 },
+        },
+      })),
+  };
+  const capturedVillageOriginStore = createGameStore(capturedVillageOriginFixture);
+  const capturedVillageOriginTick = capturedVillageOriginStore.dispatch({
+    type: "AdvanceTick", dtSeconds: 1, speed: 1,
+  });
+  assert.equal(capturedVillageOriginTick.ok, true,
+    capturedVillageOriginTick.detail ?? "AI captured-village origin decision tick rejected");
+  const capturedVillageOriginState = capturedVillageOriginStore.getSnapshot();
+  const capturedVillageOriginMarch = capturedVillageOriginState.marches
+    .find((item) => item.factionId === aiFaction.id);
+  assert.ok(capturedVillageOriginMarch,
+    "AI must continue autonomous expansion after establishing a captured-village garrison");
+  assert.deepEqual(capturedVillageOriginMarch.origin, aiExpansionTarget.position,
+    "AI must select its captured village when that settlement has the strongest local garrison");
+  assert.equal(capturedVillageOriginMarch.units.spearman, 6,
+    "AI must dispatch the existing 50% share from the captured village's twelve-spearman garrison");
+  assert.equal(capturedVillageOriginState.territories.find((item) => item.id === aiExpansionTarget.id)
+    .combatState.localGarrison.spearman, 6,
+  "dispatch from the captured village must debit only its own local garrison");
+  assert.equal(isGameState(capturedVillageOriginState), true,
+    "AI expansion from a captured village must preserve canonical GameState validity");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
