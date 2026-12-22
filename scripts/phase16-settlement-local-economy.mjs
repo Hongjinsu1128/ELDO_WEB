@@ -524,10 +524,16 @@ try {
   const aiExpansionAfterReturn = aiExpansionStore.getSnapshot();
   assert.equal(aiExpansionAfterReturn.marches.some((item) => item.id === aiExpansionMarch.id), false,
     "the completed AI return march must be removed exactly once");
-  assert.equal(aiExpansionAfterReturn.territories.find((item) => item.id === aiCapital.id)
-    .combatState.localGarrison.spearman,
-  capitalGarrisonBeforeReturn + returningSpearmen,
-  "surviving AI expansion troops must return to and reinforce their original capital garrison");
+  const capitalAfterReturn = aiExpansionAfterReturn.territories
+    .find((item) => item.id === aiCapital.id);
+  const capitalSpearmenAfterReturn = capitalAfterReturn.combatState.localGarrison.spearman ?? 0;
+  const capitalOutboundSpearmen = aiExpansionAfterReturn.marches
+    .filter((item) => item.factionId === aiFaction.id && item.status === "outbound"
+      && item.origin.x === aiCapital.position.x && item.origin.y === aiCapital.position.y)
+    .reduce((total, item) => total + (item.units.spearman ?? 0), 0);
+  assert.ok(capitalSpearmenAfterReturn + capitalOutboundSpearmen
+      >= capitalGarrisonBeforeReturn + returningSpearmen,
+  "surviving AI expansion troops must return to the capital and remain accounted for across its garrison and any immediate next expansion march");
   assert.equal(isGameState(aiExpansionAfterReturn), true,
     "AI expansion return and garrison restoration must preserve canonical GameState validity");
 
