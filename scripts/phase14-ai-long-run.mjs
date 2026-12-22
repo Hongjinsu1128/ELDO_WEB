@@ -66,7 +66,18 @@ try {
     }
 
     assert.ok(aiEventCount > 0, "long-run scenario must exercise autonomous AI decisions");
-    return { state, aiEventCount, elapsedMs: performance.now() - startedAt };
+    const aiFactionIds = new Set(state.factions.filter((faction) => faction.aiControlled).map((faction) => faction.id));
+    const aiCapturedVillage = state.territories.some((territory) =>
+      territory.kind === "village" && territory.ownerFactionId !== null && aiFactionIds.has(territory.ownerFactionId));
+    const aiCaptureChronicle = state.chronicle.some((event) =>
+      event.type === "territory_captured" && aiFactionIds.has(event.primaryFactionId));
+    assert.ok(aiCapturedVillage,
+      "autonomous AI must complete at least one neutral village expansion during the five-hour baseline run");
+    assert.ok(aiCaptureChronicle,
+      "AI expansion must be recorded in the canonical territory-captured chronicle");
+    return { state, aiEventCount, elapsedMs: performance.now() - startedAt,
+      aiOwnedVillages: state.territories.filter((territory) =>
+        territory.kind === "village" && territory.ownerFactionId !== null && aiFactionIds.has(territory.ownerFactionId)).length };
   };
 
   const first = runScenario();
@@ -75,7 +86,7 @@ try {
     "same seed and same tick inputs must produce identical long-run AI simulation state");
 
   console.log("Phase 14 AI long-run reliability: PASS");
-  console.log("Ticks per run: 60; AI events: " + first.aiEventCount + "; measured runtime: " + first.elapsedMs.toFixed(1) + "ms.");
+  console.log("Ticks per run: 60; AI events: " + first.aiEventCount + "; AI-owned villages: " + first.aiOwnedVillages + "; measured runtime: " + first.elapsedMs.toFixed(1) + "ms.");
   console.log("Checks: per-tick state validity, finite economy, unique marches, chronicle sequence, deterministic replay.");
 } finally {
   await server.close();
