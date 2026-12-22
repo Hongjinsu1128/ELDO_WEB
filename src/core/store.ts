@@ -45,6 +45,7 @@ function reduce(
           const tick = tickSimulation(next, { dtSeconds: stepSeconds, speed: 1, imperialLegacies });
           next = tick.state;
           vassalEvents.push(...tick.aiEvents);
+          if (next.victory) break;
           for (const battle of tick.resolvedBattles) {
             events.push({
               type: "battle_resolved",
