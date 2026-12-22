@@ -11,7 +11,7 @@ export { createGameStore, isValidGameState } from "./store";
 export { exportGameState, importGameState } from "./storage";
 export { createInitialState, PROVISIONAL_START_RESOURCES } from "./newGame";
 export { loadGame, saveGame } from "./persistence";
-export { checkHegemonyVictory } from "./victory";
+export { checkHegemonyVictory, isPlayerDefeated } from "./victory";
 export type { HegemonyVictoryEligibility } from "./victory";
 export { BUILDING_DEFINITIONS, RESOURCE_DEFINITIONS, UNIT_DEFINITIONS } from "./constants";
 export { calculateEconomyRates, calculateSettlementEconomyRates, RESOURCE_PRODUCTION_PER_LEVEL } from "./economy";
