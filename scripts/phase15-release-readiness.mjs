@@ -67,6 +67,14 @@ try {
   assert.equal(isGameState(won), true, "victory result must remain a valid GameState");
   assert.strictEqual(recordHegemonyVictory(won), won, "victory recording must be idempotent");
 
+  const victoryDuringAdvanceStore = createGameStore(crowned);
+  const victoryDuringAdvance = victoryDuringAdvanceStore.dispatch({ type: "AdvanceTick", dtSeconds: 120 });
+  assert.equal(victoryDuringAdvance.ok, true, "the tick that achieves victory must complete successfully");
+  const victoryDuringAdvanceState = victoryDuringAdvanceStore.getSnapshot();
+  assert.ok(victoryDuringAdvanceState.victory, "hegemony reached during a multi-step advance must record victory");
+  assert.equal(victoryDuringAdvanceState.elapsedSeconds, victoryDuringAdvanceState.victory.achievedAtSeconds,
+    "a multi-step advance must stop immediately at the victory tick");
+
   const completedStore = createGameStore(won);
   const completedSnapshot = completedStore.getSnapshot();
   const postVictoryTick = completedStore.dispatch({ type: "AdvanceTick", dtSeconds: 60 });
@@ -85,7 +93,7 @@ try {
   assert.equal(isGameState(restored), true);
 
   console.log("Phase 15 release readiness: PASS");
-  console.log("Checks: schema-v4 new-game fixture, all-climate hegemony, hostile holdout rejection, idempotent victory, terminal command lock, portable save round-trip.");
+  console.log("Checks: schema-v4 new-game fixture, all-climate hegemony, hostile holdout rejection, idempotent victory, terminal command lock, stop-on-victory tick, portable save round-trip.");
 } finally {
   await server.close();
 }
