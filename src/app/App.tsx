@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useRuntime } from "./runtime/RuntimeContext";
 import { useStoreSnapshot } from "../ui/hooks/useStoreSnapshot";
 import { Hud } from "../ui/hud/Hud";
+import { isPlayerDefeated } from "../core";
 
 function BootScreen({ title, detail, action }: { title: string; detail: string; action?: { label: string; run: () => void } }) {
   return (
@@ -70,6 +71,29 @@ export function App() {
     />;
   }
   const campaign = state.core?.getSnapshot();
+  if (campaign && isPlayerDefeated(campaign)) {
+    const elapsedHours = Math.floor(campaign.elapsedSeconds / 3600);
+    const elapsedMinutes = Math.floor((campaign.elapsedSeconds % 3600) / 60);
+    return (
+      <main className="boot-screen">
+        <section className="boot-card" aria-labelledby="campaign-defeat-title">
+          <h1>ELDORIA</h1>
+          <h2 id="campaign-defeat-title">왕국의 몰락</h2>
+          <p>모든 정착지를 잃었고 출정 중인 부대도 남아 있지 않습니다.</p>
+          <p>이번 왕국은 패배로 종료되었습니다.</p>
+          <p>총 플레이 시간: {elapsedHours}시간 {elapsedMinutes}분</p>
+          <button type="button" onClick={() => void runtime.save()}>
+            {state.saveStatus === "saved" ? "패배 기록 저장 완료" : state.saveStatus === "saving" ? "저장 중..." : "패배 기록 저장"}
+          </button>
+          <button type="button" onClick={() => {
+            if (!window.confirm("새 왕국을 시작할까요? 현재 패배 기록은 먼저 저장하는 것을 권장합니다.")) return;
+            runtime.startNewGame();
+            setEntered(true);
+          }}>새 왕국 시작</button>
+        </section>
+      </main>
+    );
+  }
   if (campaign?.victory) {
     const winnerName = campaign.factions.find((faction) => faction.id === campaign.victory?.winnerFactionId)?.name
       ?? "승리 세력";
