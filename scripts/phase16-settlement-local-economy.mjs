@@ -221,6 +221,56 @@ try {
     "completed recruitment must add troops to the same settlement's local garrison");
   assert.equal(isGameState(tickQueues(training, 45).state), true);
 
+  // Insufficient local resources must reject work without mutating the source snapshot.
+  const poorCapitalFixture = {
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id !== capital.id ? territory : ({
+      ...territory,
+      economyState: {
+        ...territory.economyState,
+        resources: { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 },
+      },
+    })),
+  };
+  const poorCapitalBefore = JSON.parse(JSON.stringify(poorCapitalFixture));
+  assert.throws(
+    () => enqueueBuilding(poorCapitalFixture, player.id, "barracks", "phase16-unaffordable-barracks", capital.id),
+    /Insufficient settlement resources/,
+    "construction must reject when the selected settlement cannot pay its local cost",
+  );
+  assert.deepEqual(poorCapitalFixture, poorCapitalBefore,
+    "a rejected construction must leave every settlement and stockpile unchanged");
+
+  const poorTrainingFixture = {
+    ...trainingFixture,
+    territories: trainingFixture.territories.map((territory) => territory.id !== capital.id ? territory : ({
+      ...territory,
+      economyState: {
+        ...territory.economyState,
+        resources: { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 },
+      },
+    })),
+  };
+  const poorTrainingBefore = JSON.parse(JSON.stringify(poorTrainingFixture));
+  assert.throws(
+    () => enqueueUnitTraining(poorTrainingFixture, player.id, "spearman", 3,
+      "phase16-unaffordable-spears", capital.id),
+    /Insufficient settlement resources/,
+    "recruitment must reject when the selected settlement cannot pay the full batch cost",
+  );
+  assert.deepEqual(poorTrainingFixture, poorTrainingBefore,
+    "a rejected recruitment must not partially debit resources or enqueue troops");
+
+  const wrongOwnerBefore = JSON.parse(JSON.stringify(initial));
+  assert.throws(
+    () => enqueueBuilding(initial, player.id, "farm", "phase16-foreign-settlement",
+      initial.territories.find((territory) => territory.ownerFactionId !== player.id).id),
+    /not owned by this faction/,
+    "settlement commands must not spend another faction's local stockpile",
+  );
+  assert.deepEqual(initial, wrongOwnerBefore,
+    "a rejected foreign-settlement command must not mutate the world");
+
   console.log("Phase 16 settlement-local economy: PASS");
   console.log("Checks: local stockpiles, local production/upkeep, gold income, storage caps, market exchange, outbound/returning convoys, construction and recruitment queues.");
 } finally {
