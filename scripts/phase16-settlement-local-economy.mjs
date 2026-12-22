@@ -88,8 +88,8 @@ try {
       "both player and AI arrivals must be resolved by the shared simulation combat stage");
     return arrival.resolvedBattles[0];
   };
-  const playerBattle = runParityBattle(player.id, capital.id, "phase16-player-parity-battle");
-  const aiBattle = runParityBattle(aiFaction.id, aiCapital.id, "phase16-ai-parity-battle");
+  const playerBattle = runParityBattle(player.id, capital.id, "phase16-faction-parity-battle");
+  const aiBattle = runParityBattle(aiFaction.id, aiCapital.id, "phase16-faction-parity-battle");
   assert.deepEqual(
     { winner: playerBattle.winner, captured: playerBattle.captured,
       attackerLosses: playerBattle.attackerLosses, defenderLosses: playerBattle.defenderLosses },
