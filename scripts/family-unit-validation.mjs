@@ -294,9 +294,6 @@ try {
   const secondImperialUnitId = secondGeneratedRuin.imperialLegacy.specialUnitId;
   assert.notEqual(firstImperialUnitId, secondImperialUnitId,
     "the two acquired imperial legacies must unlock distinct canonical units");
-  const combinedTarget = aiSecondRuinClaim.state.territories.find((territory) =>
-    territory.kind === "village" && territory.ownerFactionId === null);
-  assert.ok(combinedTarget, "the combined imperial expedition requires a remaining neutral village");
   const combinedGarrisonState = {
     ...aiSecondRuinClaim.state,
     marches: aiSecondRuinClaim.state.marches.filter((march) => march.factionId !== aiFaction.id),
@@ -311,6 +308,9 @@ try {
       };
     }),
   };
+  const combinedTarget = combinedGarrisonState.territories.find((territory) =>
+    territory.kind === "village" && territory.ownerFactionId === null);
+  assert.ok(combinedTarget, "the combined imperial expedition requires a remaining neutral village");
   const { createCombatWorldFromGameState } = await server.ssrLoadModule("/src/core/combatV2/worldAdapter.ts");
   const { dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
   const { getSpecialUnitCombatStats } = await server.ssrLoadModule("/src/core/specialUnits.ts");
