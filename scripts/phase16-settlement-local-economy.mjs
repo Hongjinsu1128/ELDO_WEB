@@ -489,9 +489,11 @@ try {
     .find((item) => item.id === aiExpansionTarget.id);
   assert.equal(capturedByAI.ownerFactionId, aiFaction.id,
     "AI's dispatched garrison must complete movement, win the neutral-village battle and capture the target");
-  assert.ok(aiExpansionAfterArrival.combatReplays?.some((item) =>
-    item.attackerFactionId === aiFaction.id && item.territoryId === aiExpansionTarget.id),
-  "AI expansion arrival must persist its Combat V2 battle replay");
+  assert.ok(aiExpansionAfterArrival.combatReplays?.some((serialized) => {
+    const replay = JSON.parse(serialized);
+    return replay.input?.command?.ownerFactionId === aiFaction.id
+      && replay.input?.command?.targetTerritoryId === aiExpansionTarget.id;
+  }), "AI expansion arrival must persist its Combat V2 battle replay");
   assert.ok(aiExpansionAfterArrival.chronicle.some((event) =>
     event.type === "territory_captured" && event.territoryId === aiExpansionTarget.id
       && event.primaryFactionId === aiFaction.id),
