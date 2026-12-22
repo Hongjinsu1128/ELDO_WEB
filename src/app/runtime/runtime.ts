@@ -12,6 +12,7 @@ import {
   type SaveAdapter,
   type SaveResult,
 } from "../../core";
+import { isPlayerDefeated } from "../../core/victory";
 import { createIndexedDbSaveAdapter } from "../../infrastructure/persistence/indexeddb/indexedDbSaveAdapter";
 import { createExternalStore, type ExternalStore } from "../../ui-state/externalStore";
 import { createUiStore, type UiStore } from "../../ui-state/uiState";
@@ -100,6 +101,13 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
       frameHandle = null;
       const current = state.getSnapshot();
       if (current.screen !== "ready" || !current.core || current.core !== loopCore) {
+        stopTimeLoop();
+        return;
+      }
+
+      const campaign = current.core.getSnapshot();
+      if (campaign.victory || isPlayerDefeated(campaign)) {
+        state.set({ ...current, paused: true });
         stopTimeLoop();
         return;
       }
