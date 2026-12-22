@@ -91,7 +91,7 @@ try {
     assert.ok(returningMarch && returningMarch.status === "returning",
       "surviving attackers must enter the return journey after Combat V2 resolution");
     const returned = tickSimulation(arrival.state, { dtSeconds: returningMarch.remainingSeconds });
-    assert.ok(returned.marchEvents.some((event) => event.marchId === marchId && event.kind === "returned_home"),
+    assert.ok(returned.arrivals.some((event) => event.marchId === marchId && event.kind === "returned_home"),
       "the returning march must emit its home-arrival event");
     assert.equal(returned.state.marches.some((item) => item.id === marchId), false,
       "a completed return march must be removed from active marches");
