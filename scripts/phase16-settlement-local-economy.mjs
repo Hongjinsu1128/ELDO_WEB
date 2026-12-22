@@ -581,8 +581,18 @@ try {
     marches: aiExpansionAfterReturn.marches.filter((item) => item.factionId !== aiFaction.id),
     factions: aiExpansionAfterReturn.factions.map((item) => item.id === aiFaction.id
       ? { ...item, nextAiDecisionAt: 599 } : item),
-    territories: aiExpansionAfterReturn.territories.map((item) => item.id !== aiExpansionTarget.id
-      ? item : ({
+    territories: aiExpansionAfterReturn.territories.map((item) => {
+      // Hold the capital construction slot to isolate captured-village recruitment.
+      if (item.id === aiCapital.id) return {
+        ...item,
+        economyState: {
+          ...item.economyState,
+          buildingQueue: [{ id: "ai-captured-village-recruitment-build-lock",
+            buildingType: "farm", targetLevel: 1, remainingSeconds: 300 }],
+        },
+      };
+      if (item.id !== aiExpansionTarget.id) return item;
+      return {
         ...item,
         economyState: {
           ...item.economyState,
@@ -597,7 +607,8 @@ try {
           localBuildings: { ...item.combatState.localBuildings, barracks: 1 },
           localGarrison: { ...item.combatState.localGarrison, spearman: 0 },
         },
-      })),
+      };
+    }),
   };
   const capturedVillageRecruitmentStore = createGameStore(capturedVillageRecruitmentFixture);
   const capturedVillageRecruitmentDecision = capturedVillageRecruitmentStore.dispatch({
