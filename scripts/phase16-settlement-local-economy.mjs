@@ -311,6 +311,100 @@ try {
   assert.equal(isGameState(aiBuildStore.getSnapshot()), true,
     "AI resource-funded construction must preserve canonical GameState validity");
 
+  // End-to-end: AI must use iron delivered to its barracks capital for autonomous recruitment.
+  // Keep the source one tile away so the convoy arrives before the next scheduled AI decision.
+  const aiRecruitOrigin = initial.territories.find((territory) =>
+    territory.ownerFactionId === null && territory.kind === "village" && territory.id !== aiBuildOrigin.id);
+  assert.ok(aiRecruitOrigin?.economyState && aiRecruitOrigin.combatState);
+  const aiRecruitFixture = {
+    ...initial,
+    factions: initial.factions.map((faction) => faction.id === aiFaction.id
+      ? { ...faction, nextAiDecisionAt: 0 } : faction),
+    territories: initial.territories.map((territory) => {
+      if (territory.id === aiCapital.id) return {
+        ...territory,
+        economyState: {
+          ...territory.economyState,
+          resources: { wood: 500, stone: 300, iron: 0, food: 300, gold: 100 },
+        },
+        combatState: {
+          ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings, barracks: 1 },
+        },
+      };
+      if (territory.id === aiRecruitOrigin.id) return {
+        ...territory,
+        ownerFactionId: aiFaction.id,
+        position: { x: aiCapital.position.x + 1, y: aiCapital.position.y },
+        economyState: {
+          ...territory.economyState,
+          resources: { wood: 0, stone: 0, iron: 500, food: 0, gold: 0 },
+        },
+        combatState: {
+          ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings, trading_post: 1 },
+        },
+      };
+      return territory;
+    }),
+  };
+  const aiRecruitStore = createGameStore(aiRecruitFixture);
+  const aiRecruitSetup = aiRecruitStore.dispatch({
+    type: "AdvanceTick", dtSeconds: 1, speed: 1,
+  });
+  assert.equal(aiRecruitSetup.ok, true,
+    aiRecruitSetup.detail ?? "AI recruitment setup tick rejected");
+  const aiRecruitConvoy = aiRecruitStore.getSnapshot().resourceTransports
+    .find((item) => item.factionId === aiFaction.id);
+  assert.ok(aiRecruitConvoy,
+    "AI must dispatch iron when its barracks capital cannot afford its normal spearman batch");
+  assert.equal(aiRecruitConvoy.destinationSettlementId, aiCapital.id);
+  assert.ok(aiRecruitConvoy.cargo.iron >= 10,
+    "AI convoy must carry enough iron to fund the standard five-spearman batch");
+  assert.equal(aiRecruitStore.getSnapshot().territories
+    .find((item) => item.id === aiCapital.id).economyState.unitQueue.length, 0,
+  "AI must not enqueue recruitment before the required iron arrives");
+
+  const aiRecruitArrival = aiRecruitStore.dispatch({
+    type: "AdvanceTick", dtSeconds: aiRecruitConvoy.remainingSeconds + 1, speed: 1,
+  });
+  assert.equal(aiRecruitArrival.ok, true,
+    aiRecruitArrival.detail ?? "AI recruitment convoy arrival rejected");
+  const recruitCapitalAfterDelivery = aiRecruitStore.getSnapshot().territories
+    .find((item) => item.id === aiCapital.id);
+  const deliveredIron = recruitCapitalAfterDelivery.economyState.resources.iron;
+  assert.ok(deliveredIron >= 10,
+    "AI convoy must credit iron to the barracks capital's local stockpile");
+
+  let aiRecruitSnapshot = aiRecruitStore.getSnapshot();
+  let untilDecision = aiRecruitSnapshot.factions
+    .find((item) => item.id === aiFaction.id).nextAiDecisionAt - aiRecruitSnapshot.elapsedSeconds + 1;
+  const aiEconomyDecision = aiRecruitStore.dispatch({
+    type: "AdvanceTick", dtSeconds: Math.max(1, untilDecision), speed: 1,
+  });
+  assert.equal(aiEconomyDecision.ok, true,
+    aiEconomyDecision.detail ?? "AI intervening economy decision tick rejected");
+  aiRecruitSnapshot = aiRecruitStore.getSnapshot();
+  untilDecision = aiRecruitSnapshot.factions
+    .find((item) => item.id === aiFaction.id).nextAiDecisionAt - aiRecruitSnapshot.elapsedSeconds + 1;
+  const aiTrainingDecision = aiRecruitStore.dispatch({
+    type: "AdvanceTick", dtSeconds: Math.max(1, untilDecision), speed: 1,
+  });
+  assert.equal(aiTrainingDecision.ok, true,
+    aiTrainingDecision.detail ?? "AI post-delivery recruitment decision tick rejected");
+  const capitalAfterAIRecruitment = aiRecruitStore.getSnapshot().territories
+    .find((item) => item.id === aiCapital.id);
+  const aiRecruitmentOrder = capitalAfterAIRecruitment.economyState.unitQueue
+    .find((item) => item.unitType === "spearman");
+  assert.ok(aiRecruitmentOrder,
+    "AI must enqueue spearmen after delivered iron becomes available at its barracks capital");
+  assert.equal(aiRecruitmentOrder.quantity, 5,
+    "AI must use its existing standard recruitment batch size");
+  assert.ok(capitalAfterAIRecruitment.economyState.resources.iron < deliveredIron,
+    "AI recruitment must debit iron from the same local stockpile that received the convoy");
+  assert.equal(isGameState(aiRecruitStore.getSnapshot()), true,
+    "AI resource-funded recruitment must preserve canonical GameState validity");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
