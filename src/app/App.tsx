@@ -69,6 +69,33 @@ export function App() {
       }}
     />;
   }
+  const campaign = state.core?.getSnapshot();
+  if (campaign?.victory) {
+    const winnerName = campaign.factions.find((faction) => faction.id === campaign.victory?.winnerFactionId)?.name
+      ?? "승리 세력";
+    const elapsedHours = Math.floor(campaign.victory.achievedAtSeconds / 3600);
+    const elapsedMinutes = Math.floor((campaign.victory.achievedAtSeconds % 3600) / 60);
+    return (
+      <main className="boot-screen">
+        <section className="boot-card" aria-labelledby="campaign-victory-title">
+          <h1>ELDORIA</h1>
+          <h2 id="campaign-victory-title">대륙 패권 달성</h2>
+          <p><strong>{winnerName}</strong>이(가) 네 기후권을 장악하고 모든 적대 세력을 제압했습니다.</p>
+          <p>총 플레이 시간: {elapsedHours}시간 {elapsedMinutes}분</p>
+          <p>이 캠페인은 승리로 종료되었습니다. 승리 기록을 저장하거나 새로운 왕국을 시작할 수 있습니다.</p>
+          <button type="button" onClick={() => void runtime.save()}>
+            {state.saveStatus === "saved" ? "승리 기록 저장 완료" : state.saveStatus === "saving" ? "저장 중..." : "승리 기록 저장"}
+          </button>
+          <button type="button" onClick={() => {
+            if (!window.confirm("새 왕국을 시작할까요? 현재 승리 기록은 먼저 저장하는 것을 권장합니다.")) return;
+            runtime.startNewGame();
+            setEntered(true);
+          }}>새 왕국 시작</button>
+        </section>
+      </main>
+    );
+  }
+
   if (state.screen === "error") {
     const detail = state.loadResult?.kind === "corrupt"
       ? "저장 데이터가 손상되어 자동으로 덮어쓰지 않았습니다."
