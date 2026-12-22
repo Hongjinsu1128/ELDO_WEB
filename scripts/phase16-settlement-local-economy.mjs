@@ -198,6 +198,28 @@ try {
   assert.deepEqual(aiLogisticsBlocked.state, aiLogistics.state,
     "a blocked AI logistics decision must be a pure no-op");
 
+  // Exercise the AI logistics decision through the same public simulation/store path used in play.
+  // The AI tick must create a real outbound convoy, not merely pass the standalone helper test.
+  const aiLogisticsStore = createGameStore(aiLogisticsFixture);
+  const aiLogisticsTick = aiLogisticsStore.dispatch({
+    type: "AdvanceTick", dtSeconds: 1, speed: 1,
+  });
+  assert.equal(aiLogisticsTick.ok, true,
+    aiLogisticsTick.detail ?? "the public simulation tick must accept an AI logistics step");
+  const integratedAIConvoy = aiLogisticsStore.getSnapshot().resourceTransports
+    .find((item) => item.factionId === aiFaction.id);
+  assert.ok(integratedAIConvoy,
+    "the central simulation tick must run AI logistics and create an outbound convoy");
+  assert.equal(integratedAIConvoy.status, "outbound");
+  assert.equal(integratedAIConvoy.originSettlementId, aiCapital.id);
+  assert.equal(integratedAIConvoy.destinationSettlementId, aiDestination.id);
+  assert.ok(aiLogisticsTick.report?.vassalEvents?.some((event) =>
+    event.kind === "ai_resource_transport_dispatched"
+      && event.transportId === integratedAIConvoy.id),
+  "the public command report must expose the AI logistics dispatch event");
+  assert.equal(isGameState(aiLogisticsStore.getSnapshot()), true,
+    "AI-created convoys must preserve canonical GameState validity");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
