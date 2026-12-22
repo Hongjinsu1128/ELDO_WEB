@@ -9,6 +9,7 @@ try {
   const { CLIMATE_ZONES } = await load("/src/core/types.ts");
   const { checkHegemonyVictory, recordHegemonyVictory } = await load("/src/core/victory.ts");
   const { exportGameState, importGameState, isGameState } = await load("/src/core/storage.ts");
+  const { createGameStore } = await load("/src/core/store.ts");
 
   const initial = createInitialState({ seed: "phase15-release-readiness" });
   const player = initial.factions.find((faction) => !faction.aiControlled);
@@ -66,6 +67,17 @@ try {
   assert.equal(isGameState(won), true, "victory result must remain a valid GameState");
   assert.strictEqual(recordHegemonyVictory(won), won, "victory recording must be idempotent");
 
+  const completedStore = createGameStore(won);
+  const completedSnapshot = completedStore.getSnapshot();
+  const postVictoryTick = completedStore.dispatch({ type: "AdvanceTick", dtSeconds: 60 });
+  assert.equal(postVictoryTick.ok, false, "a completed campaign must reject further simulation ticks");
+  assert.strictEqual(completedStore.getSnapshot(), completedSnapshot,
+    "post-victory commands must not mutate the completed campaign");
+  const postVictoryBuild = completedStore.dispatch({
+    type: "EnqueueBuilding", factionId: player.id, buildingType: "farm", queueId: "after-victory",
+  });
+  assert.equal(postVictoryBuild.ok, false, "a completed campaign must reject new gameplay commands");
+
   const exported = exportGameState(won);
   const restored = importGameState(exported);
   assert.deepEqual(JSON.parse(JSON.stringify(restored)), JSON.parse(JSON.stringify(won)),
@@ -73,7 +85,7 @@ try {
   assert.equal(isGameState(restored), true);
 
   console.log("Phase 15 release readiness: PASS");
-  console.log("Checks: schema-v3 new-game fixture, all-climate hegemony, hostile holdout rejection, idempotent victory, portable save round-trip.");
+  console.log("Checks: schema-v4 new-game fixture, all-climate hegemony, hostile holdout rejection, idempotent victory, terminal command lock, portable save round-trip.");
 } finally {
   await server.close();
 }
