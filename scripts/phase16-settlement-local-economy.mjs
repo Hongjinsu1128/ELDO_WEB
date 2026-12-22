@@ -86,10 +86,26 @@ try {
     const arrival = tickSimulation(dispatched, { dtSeconds: march.remainingSeconds });
     assert.equal(arrival.resolvedBattles.length, 1,
       "both player and AI arrivals must be resolved by the shared simulation combat stage");
-    return arrival.resolvedBattles[0];
+    const battle = arrival.resolvedBattles[0];
+    const returningMarch = arrival.state.marches.find((item) => item.id === marchId);
+    assert.ok(returningMarch && returningMarch.status === "returning",
+      "surviving attackers must enter the return journey after Combat V2 resolution");
+    const returned = tickSimulation(arrival.state, { dtSeconds: returningMarch.remainingSeconds });
+    assert.ok(returned.marchEvents.some((event) => event.marchId === marchId && event.kind === "returned_home"),
+      "the returning march must emit its home-arrival event");
+    assert.equal(returned.state.marches.some((item) => item.id === marchId), false,
+      "a completed return march must be removed from active marches");
+    const origin = returned.state.territories.find((item) => item.id === originId);
+    assert.ok(origin?.combatState, "the original settlement must remain available");
+    const returnedSpearmen = origin.combatState.localGarrison.spearman ?? 0;
+    assert.equal(returnedSpearmen, 10 - battle.attackerLosses,
+      "the original settlement must receive exactly the surviving spearmen");
+    return { battle, returnedSpearmen };
   };
-  const playerBattle = runParityBattle(player.id, capital.id, "phase16-faction-parity-battle");
-  const aiBattle = runParityBattle(aiFaction.id, aiCapital.id, "phase16-faction-parity-battle");
+  const playerRun = runParityBattle(player.id, capital.id, "phase16-faction-parity-battle");
+  const aiRun = runParityBattle(aiFaction.id, aiCapital.id, "phase16-faction-parity-battle");
+  const playerBattle = playerRun.battle;
+  const aiBattle = aiRun.battle;
   assert.deepEqual(
     { winner: playerBattle.winner, captured: playerBattle.captured,
       attackerLosses: playerBattle.attackerLosses, defenderLosses: playerBattle.defenderLosses },
@@ -97,6 +113,8 @@ try {
       attackerLosses: aiBattle.attackerLosses, defenderLosses: aiBattle.defenderLosses },
     "identical player and AI forces must receive identical Combat V2 results against the same neutral settlement",
   );
+  assert.equal(playerRun.returnedSpearmen, aiRun.returnedSpearmen,
+    "identical player and AI forces must return the same surviving garrison to their original settlements");
 
   assert.ok(initial.territories.every((territory) => territory.economyState),
     "new games must persist an independent economy record for every settlement");
