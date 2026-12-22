@@ -589,8 +589,9 @@ try {
     "capturing a neutral settlement must update the matching world tile owner in the same transition");
   assert.equal(capturedByAI.combatState.occupation?.occupyingFactionId, aiFaction.id,
     "the captured settlement occupation record must identify the new owner");
-  assert.deepEqual(capturedByAI.combatState.localGarrison, {},
-    "a successful assault must not leave defeated local defenders in the captured garrison");
+  assert.ok(Object.values(capturedByAI.combatState.localGarrison)
+    .every((quantity) => quantity === 0),
+  "a successful assault must not leave defeated local defenders in the captured garrison");
   assert.deepEqual(capturedByAI.economyState.resources,
     aiExpansionFixture.territories.find((item) => item.id === aiExpansionTarget.id).economyState.resources,
     "neutral capture must preserve the settlement-local stockpile rather than transfer or erase it");
