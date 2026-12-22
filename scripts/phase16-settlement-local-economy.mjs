@@ -238,7 +238,7 @@ try {
     /Insufficient settlement resources/,
     "construction must reject when the selected settlement cannot pay its local cost",
   );
-  assert.deepEqual(poorCapitalFixture, poorCapitalBefore,
+  assert.equal(JSON.stringify(poorCapitalFixture), JSON.stringify(poorCapitalBefore),
     "a rejected construction must leave every settlement and stockpile unchanged");
 
   const poorTrainingFixture = {
@@ -258,7 +258,7 @@ try {
     /Insufficient settlement resources/,
     "recruitment must reject when the selected settlement cannot pay the full batch cost",
   );
-  assert.deepEqual(poorTrainingFixture, poorTrainingBefore,
+  assert.equal(JSON.stringify(poorTrainingFixture), JSON.stringify(poorTrainingBefore),
     "a rejected recruitment must not partially debit resources or enqueue troops");
 
   const wrongOwnerBefore = JSON.parse(JSON.stringify(initial));
@@ -268,7 +268,7 @@ try {
     /not owned by this faction/,
     "settlement commands must not spend another faction's local stockpile",
   );
-  assert.deepEqual(initial, wrongOwnerBefore,
+  assert.equal(JSON.stringify(initial), JSON.stringify(wrongOwnerBefore),
     "a rejected foreign-settlement command must not mutate the world");
 
   console.log("Phase 16 settlement-local economy: PASS");
