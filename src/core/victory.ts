@@ -96,3 +96,17 @@ export function recordHegemonyVictory(state: GameState): GameState {
   }
   return state;
 }
+
+/**
+ * Player defeat uses the same elimination boundary as hegemony:
+ * no controlled territory and no surviving field march. A march in transit
+ * keeps the campaign alive so a returning or conquering force can still recover.
+ * This is derived from existing state and does not add a save-schema field.
+ */
+export function isPlayerDefeated(state: GameState): boolean {
+  const player = state.factions.find((faction) => !faction.aiControlled);
+  if (!player) return false;
+  const controlsTerritory = state.territories.some((territory) => territory.ownerFactionId === player.id);
+  const hasActiveMarch = state.marches.some((march) => march.factionId === player.id);
+  return !controlsTerritory && !hasActiveMarch;
+}
