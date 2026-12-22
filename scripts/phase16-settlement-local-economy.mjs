@@ -429,6 +429,50 @@ try {
   assert.equal(isGameState(aiRecruitStore.getSnapshot()), true,
     "AI recruitment completion must preserve canonical GameState validity");
 
+  // End-to-end: autonomous expansion must dispatch from the AI's actual local garrison.
+  // Ten spearmen produce a five-unit march under the existing 50% dispatch share.
+  const aiExpansionTarget = initial.territories.find((item) =>
+    item.ownerFactionId === null && item.kind === "village");
+  assert.ok(aiExpansionTarget);
+  const aiExpansionFixture = {
+    ...initial,
+    factions: initial.factions.map((item) => item.id === aiFaction.id
+      ? { ...item, nextAiDecisionAt: 0 } : item),
+    territories: initial.territories.map((item) => item.id !== aiCapital.id ? item : ({
+      ...item,
+      economyState: {
+        ...item.economyState,
+        resources: { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 },
+      },
+      combatState: {
+        ...item.combatState,
+        localBuildings: { ...item.combatState.localBuildings, barracks: 1 },
+        localGarrison: { ...item.combatState.localGarrison, spearman: 10 },
+      },
+    })),
+  };
+  const aiExpansionStore = createGameStore(aiExpansionFixture);
+  const aiExpansionTick = aiExpansionStore.dispatch({
+    type: "AdvanceTick", dtSeconds: 1, speed: 1,
+  });
+  assert.equal(aiExpansionTick.ok, true,
+    aiExpansionTick.detail ?? "AI expansion decision tick rejected");
+  const aiExpansionState = aiExpansionStore.getSnapshot();
+  const aiExpansionMarch = aiExpansionState.marches.find((item) => item.factionId === aiFaction.id);
+  assert.ok(aiExpansionMarch,
+    "AI must dispatch a march when its local garrison meets the existing expansion threshold");
+  assert.equal(aiExpansionMarch.originTerritoryId, aiCapital.id,
+    "AI expansion must depart from the settlement that owns the garrison");
+  assert.equal(aiExpansionMarch.units.spearman, 5,
+    "AI expansion must dispatch the existing 50% share of its ten-spearman garrison");
+  assert.equal(aiExpansionMarch.destination.x, aiExpansionTarget.position.x);
+  assert.equal(aiExpansionMarch.destination.y, aiExpansionTarget.position.y);
+  assert.equal(aiExpansionState.territories.find((item) => item.id === aiCapital.id)
+    .combatState.localGarrison.spearman, 5,
+  "dispatch must debit the committed troops from the AI capital's local garrison");
+  assert.equal(isGameState(aiExpansionState), true,
+    "AI expansion dispatch must preserve canonical GameState validity");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
