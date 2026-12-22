@@ -94,7 +94,24 @@ try {
   }
   assert.equal(captured, true,
     "a dispatched assault must travel, resolve Combat V2 and capture an undefended neutral village");
+
+  // Capture is not the end of the military loop: surviving attackers must
+  // complete the automatic return leg and rejoin the original settlement.
+  for (let step = 0; step < 1000
+    && store.getSnapshot().marches.some((item) => item.id === "campaign-flow-first-capture");
+    step += 1) {
+    advance(60);
+  }
   const finalState = store.getSnapshot();
+  assert.equal(finalState.marches.some((item) => item.id === "campaign-flow-first-capture"), false,
+    "a surviving assault must finish its return journey and leave no stale active march");
+  const battleEvent = finalState.chronicle.find((event) =>
+    event.type === "battle_resolved" && event.territoryId === target.id);
+  assert.ok(battleEvent, "the captured village must have a persisted battle result");
+  const returnedCapital = finalState.territories.find((territory) => territory.id === capital.id);
+  assert.equal(returnedCapital.combatState.localGarrison.spearman,
+    10 - battleEvent.data.attackerLosses,
+    "the original settlement garrison must receive exactly the surviving assault spearmen");
   assert.ok((finalState.combatReplays ?? []).length > 0,
     "the first battle must produce a persisted Combat V2 replay");
   assert.ok(finalState.chronicle.some((event) =>
