@@ -633,6 +633,27 @@ try {
   "captured-village construction must debit its own local stockpile");
   assert.equal(isGameState(capturedVillageBuildStore.getSnapshot()), true,
     "AI captured-village construction must preserve canonical GameState validity");
+  const capturedVillageBarracksQueue = capturedVillageAfterBuild.economyState.buildingQueue
+    .find((item) => item.buildingType === "barracks");
+  assert.ok(capturedVillageBarracksQueue?.remainingSeconds > 0,
+    "AI construction must create a real timed queue entry before the facility is usable");
+  const capturedVillageFacilityAndRecruitmentTick = capturedVillageBuildStore.dispatch({
+    type: "AdvanceTick",
+    dtSeconds: Math.max(capturedVillageBarracksQueue.remainingSeconds + 1, 301),
+    speed: 1,
+  });
+  assert.equal(capturedVillageFacilityAndRecruitmentTick.ok, true,
+    capturedVillageFacilityAndRecruitmentTick.detail ?? "captured-village facility completion tick rejected");
+  const capturedVillageAfterFacility = capturedVillageBuildStore.getSnapshot().territories
+    .find((item) => item.id === aiExpansionTarget.id);
+  assert.equal(capturedVillageAfterFacility.combatState.localBuildings.barracks, 1,
+    "the captured village barracks must become operational only after its construction timer completes");
+  assert.ok(capturedVillageAfterFacility.economyState.unitQueue.some((item) => item.unitType === "spearman"),
+    "AI must use the newly completed captured-village barracks for local recruitment on its next decision");
+  assert.ok(capturedVillageAfterFacility.economyState.resources.iron < 200,
+    "recruitment enabled by the completed local barracks must debit the captured village iron stockpile");
+  assert.equal(isGameState(capturedVillageBuildStore.getSnapshot()), true,
+    "captured-village facility completion and subsequent recruitment must preserve canonical GameState validity");
   // Captured settlements must also recruit locally, not only serve as march origins.
   const capturedVillageRecruitmentFixture = {
     ...aiExpansionAfterReturn,
