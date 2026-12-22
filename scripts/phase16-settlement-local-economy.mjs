@@ -725,6 +725,36 @@ try {
   assert.ok(capitalSpearmenAfterReturn + capitalOutboundSpearmen
       >= capitalGarrisonBeforeReturn + returningSpearmen,
   "surviving AI expansion troops must return to the capital and remain accounted for across its garrison and any immediate next expansion march");
+
+  // Complete the player's capture return through the same central simulation tick.
+  const playerReturningMarch = playerCaptureArrival.state.marches
+    .find((item) => item.id === "phase16-player-neutral-capture");
+  assert.ok(playerReturningMarch && playerReturningMarch.status === "returning",
+    "surviving player capture troops must enter the return journey after the same Combat V2 capture");
+  const playerReturningSpearmen = playerReturningMarch.units.spearman ?? 0;
+  assert.ok(playerReturningSpearmen > 0,
+    "the winning player capture march must retain its surviving spearmen");
+  const playerHomeBeforeReturn = playerCaptureArrival.state.territories
+    .find((item) => item.id === capital.id);
+  assert.equal(playerHomeBeforeReturn.combatState.localGarrison.spearman, 5,
+    "the undispatched half of the player capital garrison must remain at home during capture");
+  const playerCaptureReturn = tickSimulation(playerCaptureArrival.state, {
+    dtSeconds: playerReturningMarch.remainingSeconds + 1,
+  });
+  assert.ok(playerCaptureReturn.arrivals.some((event) =>
+    event.marchId === playerReturningMarch.id && event.kind === "returned_home"),
+  "the player capture return must emit the canonical home-arrival event");
+  assert.equal(playerCaptureReturn.state.marches.some((item) => item.id === playerReturningMarch.id), false,
+    "the completed player capture return march must be removed exactly once");
+  const playerHomeAfterReturn = playerCaptureReturn.state.territories
+    .find((item) => item.id === capital.id);
+  const playerHomeSpearmenAfterReturn = playerHomeAfterReturn.combatState.localGarrison.spearman ?? 0;
+  assert.equal(playerHomeSpearmenAfterReturn, 5 + playerReturningSpearmen,
+    "all surviving player capture troops must return to the original capital garrison");
+  assert.equal(playerHomeSpearmenAfterReturn, capitalSpearmenAfterReturn + capitalOutboundSpearmen,
+    "identical player and AI neutral-capture forces must restore the same surviving capital troop total");
+  assert.equal(isGameState(playerCaptureReturn.state), true,
+    "player capture return and garrison restoration must preserve canonical GameState validity");
   assert.equal(isGameState(aiExpansionAfterReturn), true,
     "AI expansion return and garrison restoration must preserve canonical GameState validity");
 
