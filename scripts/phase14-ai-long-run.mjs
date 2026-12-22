@@ -71,8 +71,29 @@ try {
       territory.kind === "village" && territory.ownerFactionId !== null && aiFactionIds.has(territory.ownerFactionId));
     const aiCaptureChronicle = state.chronicle.some((event) =>
       event.type === "territory_captured" && aiFactionIds.has(event.primaryFactionId));
+    const aiDiagnostics = [...aiFactionIds].map((factionId) => {
+      const capital = state.territories.find((territory) =>
+        territory.ownerFactionId === factionId && territory.kind === "capital");
+      return {
+        factionId,
+        capitalId: capital?.id,
+        garrison: capital?.combatState?.localGarrison,
+        buildings: capital?.combatState?.localBuildings,
+        buildingQueue: capital?.economyState?.buildingQueue,
+        unitQueue: capital?.economyState?.unitQueue,
+        resources: capital?.economyState?.resources,
+        ownedVillages: state.territories.filter((territory) =>
+          territory.kind === "village" && territory.ownerFactionId === factionId).map((territory) => territory.id),
+        marches: state.marches.filter((march) => march.factionId === factionId).map((march) => ({
+          id: march.id, destination: march.destination, remainingSeconds: march.remainingSeconds,
+          units: march.units,
+        })),
+        nextAiDecisionAt: state.factions.find((faction) => faction.id === factionId)?.nextAiDecisionAt,
+      };
+    });
     assert.ok(aiCapturedVillage,
-      "autonomous AI must complete at least one neutral village expansion during the five-hour baseline run");
+      "autonomous AI must complete at least one neutral village expansion during the five-hour baseline run; diagnostics="
+        + JSON.stringify({ elapsedSeconds: state.elapsedSeconds, aiEventCount, aiDiagnostics }));
     assert.ok(aiCaptureChronicle,
       "AI expansion must be recorded in the canonical territory-captured chronicle");
     return { state, aiEventCount, elapsedMs: performance.now() - startedAt,
