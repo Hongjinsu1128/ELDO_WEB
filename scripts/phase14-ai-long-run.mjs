@@ -8,7 +8,7 @@ try {
   const { createInitialState } = await load("/src/core/newGame.ts");
   const { tickSimulation } = await load("/src/core/simulation.ts");
   const { tickAIFactions } = await load("/src/core/aiFactions.ts");
-  const { isGameState, getGameStateValidationReport } = await load("/src/core/storage.ts");
+  const { isGameState, getGameStateValidationReport, exportGameState, importGameState } = await load("/src/core/storage.ts");
 
   // AI uses the same legacy unlock, legacy-hall requirement, recruitment queue,
   // and march dispatch path as the player for special units.
@@ -106,9 +106,26 @@ try {
   assert.deepEqual(JSON.parse(JSON.stringify(first.state)), JSON.parse(JSON.stringify(second.state)),
     "same seed and same tick inputs must produce identical long-run AI simulation state");
 
+  // Resume the autonomous campaign from a portable save. Both the original
+  // in-memory state and the restored state must make identical AI decisions,
+  // marches, captures, economy updates, and Chronicle entries after loading.
+  const aiPortableSave = exportGameState(first.state);
+  let uninterrupted = first.state;
+  let resumed = importGameState(aiPortableSave);
+  assert.deepEqual(JSON.parse(JSON.stringify(resumed)), JSON.parse(JSON.stringify(uninterrupted)),
+    "portable save/load must preserve the complete long-run AI campaign state");
+  for (let tick = 0; tick < 20; tick += 1) {
+    uninterrupted = tickSimulation(uninterrupted, { dtSeconds: 300, speed: 1 }).state;
+    resumed = tickSimulation(resumed, { dtSeconds: 300, speed: 1 }).state;
+    assert.deepEqual(JSON.parse(JSON.stringify(resumed)), JSON.parse(JSON.stringify(uninterrupted)),
+      "AI campaign must continue deterministically after portable save/load at resume tick " + tick);
+    assert.equal(isGameState(resumed), true,
+      "resumed AI campaign must remain a valid GameState at tick " + tick);
+  }
+
   console.log("Phase 14 AI long-run reliability: PASS");
   console.log("Ticks per run: 60; AI events: " + first.aiEventCount + "; AI-owned villages: " + first.aiOwnedVillages + "; measured runtime: " + first.elapsedMs.toFixed(1) + "ms.");
-  console.log("Checks: per-tick state validity, finite economy, unique marches, chronicle sequence, deterministic replay.");
+  console.log("Checks: per-tick state validity, finite economy, unique marches, chronicle sequence, deterministic replay, AI portable save/resume continuity.");
 } finally {
   await server.close();
 }
