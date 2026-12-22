@@ -49,6 +49,55 @@ try {
   assert.equal(sharedRejectedBuild.ok, false,
     "the shared executor must reject an unaffordable command before state mutation");
 
+  // Player and AI marches must enter the same Combat V2 arrival resolver.
+  // Mirror the same neutral-village assault with identical unit stacks; only
+  // the attacking faction and its owned capital differ.
+  const aiFaction = initial.factions.find((faction) => faction.aiControlled);
+  assert.ok(aiFaction);
+  const aiCapital = initial.territories.find((territory) =>
+    territory.ownerFactionId === aiFaction.id && territory.kind === "capital");
+  const neutralBattleTarget = initial.territories.find((territory) =>
+    territory.kind === "village" && territory.ownerFactionId === null);
+  assert.ok(aiCapital?.combatState && neutralBattleTarget);
+  const { dispatchMarchToTerritory } = await load("/src/core/march.ts");
+  const { tickSimulation } = await load("/src/core/simulation.ts");
+  const makeBattleFixture = (attackerFactionId, originId) => ({
+    ...initial,
+    factions: initial.factions.map((faction) => faction.id === aiFaction.id
+      ? { ...faction, nextAiDecisionAt: 999999 }
+      : faction),
+    territories: initial.territories.map((territory) => territory.id !== originId ? territory : {
+      ...territory,
+      combatState: { ...territory.combatState, localGarrison: { spearman: 10 } },
+    }),
+  });
+  const runParityBattle = (attackerFactionId, originId, marchId) => {
+    const fixture = makeBattleFixture(attackerFactionId, originId);
+    const dispatched = dispatchMarchToTerritory(fixture, {
+      id: marchId,
+      factionId: attackerFactionId,
+      targetTerritoryId: neutralBattleTarget.id,
+      originTerritoryId: originId,
+      units: { spearman: 10 },
+      combatOrder: "assault",
+    });
+    const march = dispatched.marches.find((item) => item.id === marchId);
+    assert.ok(march, "both factions must create the same canonical outbound march");
+    const arrival = tickSimulation(dispatched, { dtSeconds: march.remainingSeconds });
+    assert.equal(arrival.resolvedBattles.length, 1,
+      "both player and AI arrivals must be resolved by the shared simulation combat stage");
+    return arrival.resolvedBattles[0];
+  };
+  const playerBattle = runParityBattle(player.id, capital.id, "phase16-player-parity-battle");
+  const aiBattle = runParityBattle(aiFaction.id, aiCapital.id, "phase16-ai-parity-battle");
+  assert.deepEqual(
+    { winner: playerBattle.winner, captured: playerBattle.captured,
+      attackerLosses: playerBattle.attackerLosses, defenderLosses: playerBattle.defenderLosses },
+    { winner: aiBattle.winner, captured: aiBattle.captured,
+      attackerLosses: aiBattle.attackerLosses, defenderLosses: aiBattle.defenderLosses },
+    "identical player and AI forces must receive identical Combat V2 results against the same neutral settlement",
+  );
+
   assert.ok(initial.territories.every((territory) => territory.economyState),
     "new games must persist an independent economy record for every settlement");
   assert.deepEqual(capital.economyState.resources, PROVISIONAL_START_RESOURCES,
