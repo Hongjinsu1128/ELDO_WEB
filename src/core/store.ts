@@ -10,6 +10,7 @@ import { tickSimulation } from "./simulation";
 import { isGameState } from "./storage";
 import { isGameSpeed, MAX_ADVANCE_GAME_SECONDS, planSimulationSteps } from "./timeStep";
 import { generateWorld } from "./worldGen";
+import { isPlayerDefeated } from "./victory";
 
 export function isValidGameState(value: unknown): value is GameState {
   return isGameState(value);
@@ -45,7 +46,7 @@ function reduce(
           const tick = tickSimulation(next, { dtSeconds: stepSeconds, speed: 1, imperialLegacies });
           next = tick.state;
           vassalEvents.push(...tick.aiEvents);
-          if (next.victory) break;
+          if (next.victory || isPlayerDefeated(next)) break;
           for (const battle of tick.resolvedBattles) {
             events.push({
               type: "battle_resolved",
