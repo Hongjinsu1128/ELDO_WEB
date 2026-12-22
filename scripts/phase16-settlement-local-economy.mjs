@@ -19,6 +19,10 @@ try {
   const capital = initial.territories.find((territory) =>
     territory.ownerFactionId === player.id && territory.kind === "capital");
   assert.ok(capital?.economyState && capital.combatState);
+  const aiFaction = initial.factions.find((faction) => faction.aiControlled);
+  const aiCapital = initial.territories.find((territory) =>
+    territory.ownerFactionId === aiFaction?.id && territory.kind === "capital");
+  assert.ok(aiFaction && aiCapital?.economyState && aiCapital.combatState);
 
   // Player store dispatch and AI order application share one validated command executor.
   const sharedBuildCommand = {
@@ -233,9 +237,6 @@ try {
 
 
   // AI uses the same validated transport dispatcher, with deterministic local-stockpile triage.
-  const aiFaction = initial.factions.find((faction) => faction.aiControlled);
-  const aiCapital = initial.territories.find((territory) =>
-    territory.ownerFactionId === aiFaction?.id && territory.kind === "capital");
   const aiDestination = initial.territories.find((territory) =>
     territory.ownerFactionId === null && territory.kind === "village");
   assert.ok(aiFaction && aiCapital?.economyState && aiCapital.combatState && aiDestination?.economyState);
