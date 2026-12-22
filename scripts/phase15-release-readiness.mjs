@@ -7,10 +7,9 @@ try {
   const { createInitialState } = await load("/src/core/newGame.ts");
   const { generateWorld } = await load("/src/core/worldGen.ts");
   const { CLIMATE_ZONES } = await load("/src/core/types.ts");
-  const { checkHegemonyVictory, recordHegemonyVictory } = await load("/src/core/victory.ts");
+  const { checkHegemonyVictory, recordHegemonyVictory, isPlayerDefeated } = await load("/src/core/victory.ts");
   const { exportGameState, importGameState, isGameState } = await load("/src/core/storage.ts");
   const { createGameStore } = await load("/src/core/store.ts");
-  const { isPlayerDefeated } = await load("/src/core/victory.ts");
 
   const initial = createInitialState({ seed: "phase15-release-readiness" });
   const player = initial.factions.find((faction) => !faction.aiControlled);
@@ -45,7 +44,7 @@ try {
     worldTiles: initial.worldTiles.map((tile) => ({ ...tile, ownerFactionId: player.id })),
     marches: [],
   };
-  assert.equal(isGameState(crowned), true, "release victory fixture must be a valid schema-v3 state");
+  assert.equal(isGameState(crowned), true, "release victory fixture must be a valid schema-v4 state");
 
   assert.equal(isPlayerDefeated(initial), false, "a living player settlement must prevent defeat");
 
