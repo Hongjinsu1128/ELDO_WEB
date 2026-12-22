@@ -61,7 +61,7 @@ try {
     } : territory),
   };
   const aiTrainingExpected = enqueueUnitTraining(trainingFixture, queueAi.id, "spearman", 5,
-    `ai-training-${queueAi.id}-0`, queueAiCapital.id);
+    `ai-training-${queueAi.id}-0-${queueAiCapital.id}`, queueAiCapital.id);
   const aiTrainingActual = tickAIFactions(trainingFixture, 0).state.factions.find((faction) => faction.id === queueAi.id);
   const aiTrainingExpectedFaction = aiTrainingExpected.factions.find((faction) => faction.id === queueAi.id);
   const expectedTrainingCapital = aiTrainingExpected.territories.find((territory) => territory.id === queueAiCapital.id);
