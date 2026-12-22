@@ -477,6 +477,28 @@ try {
   assert.equal(isGameState(aiExpansionState), true,
     "AI expansion dispatch must preserve canonical GameState validity");
 
+  const aiExpansionArrival = aiExpansionStore.dispatch({
+    type: "AdvanceTick",
+    dtSeconds: aiExpansionMarch.remainingSeconds + 1,
+    speed: 1,
+  });
+  assert.equal(aiExpansionArrival.ok, true,
+    aiExpansionArrival.detail ?? "AI expansion arrival tick rejected");
+  const aiExpansionAfterArrival = aiExpansionStore.getSnapshot();
+  const capturedByAI = aiExpansionAfterArrival.territories
+    .find((item) => item.id === aiExpansionTarget.id);
+  assert.equal(capturedByAI.ownerFactionId, aiFaction.id,
+    "AI's dispatched garrison must complete movement, win the neutral-village battle and capture the target");
+  assert.ok(aiExpansionAfterArrival.combatReplays?.some((item) =>
+    item.attackerFactionId === aiFaction.id && item.territoryId === aiExpansionTarget.id),
+  "AI expansion arrival must persist its Combat V2 battle replay");
+  assert.ok(aiExpansionAfterArrival.chronicle.some((event) =>
+    event.type === "territory_captured" && event.territoryId === aiExpansionTarget.id
+      && event.primaryFactionId === aiFaction.id),
+  "AI neutral-village capture must be recorded in the world chronicle");
+  assert.equal(isGameState(aiExpansionAfterArrival), true,
+    "AI expansion combat and capture must preserve canonical GameState validity");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
