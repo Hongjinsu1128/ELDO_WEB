@@ -41,7 +41,7 @@ try {
     territory.ownerFactionId === queueAi.id && territory.kind === "capital");
   assert.ok(queueAiCapital, "AI queue fixture requires an owned capital");
   const aiBuildingExpected = enqueueBuilding(initial, queueAi.id, "barracks",
-    `ai-building-${queueAi.id}-0`, queueAiCapital.id);
+    `ai-building-${queueAi.id}-0-${queueAiCapital.id}`, queueAiCapital.id);
   const aiBuildingActual = tickAIFactions(initial, 0).state.factions.find((faction) => faction.id === queueAi.id);
   const aiBuildingExpectedFaction = aiBuildingExpected.factions.find((faction) => faction.id === queueAi.id);
   const expectedBuildingCapital = aiBuildingExpected.territories.find((territory) => territory.id === queueAiCapital.id);
