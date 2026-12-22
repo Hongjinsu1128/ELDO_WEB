@@ -1,10 +1,9 @@
-import { dispatchMarchToTerritory } from "./march";
 import { calculateSettlementEconomyRates, UNIT_UPKEEP_PER_HOUR } from "./economy";
 import { getSpecialUnitFoodUpkeep } from "./specialUnits";
 import { AI_TEMPERAMENT_ENABLED, getAiTemperaments, getAiTemperamentHooks } from "./aiTemperament";
 import type { AiTemperament, AiTemperamentRegion } from "./aiTemperament";
-import { enqueueBuilding, enqueueUnitTraining } from "./queues";
-import { dispatchResourceTransport, RESOURCE_TRANSPORT_RULES } from "./resourceTransport";
+import { RESOURCE_TRANSPORT_RULES } from "./resourceTransport";
+import { executeFactionCommand } from "./factionCommand";
 import type { BuildingType, ResourceType } from "./types";
 import type { FactionGameState, GameState } from "./storage";
 import { appendChronicle } from "./chronicle";
@@ -541,12 +540,14 @@ function queueAutonomousDecision(
           : [...RESOURCE_BUILDINGS].sort((a, b) =>
             (localBuildings[a] ?? 0) - (localBuildings[b] ?? 0))[0];
       const queueId = `ai-building-${factionId}-${Math.floor(now)}-${settlement.id}`;
-      try {
-        next = enqueueBuilding(next, factionId, buildingType, queueId, settlement.id);
+      const result = executeFactionCommand(next, {
+        type: "EnqueueBuilding", factionId, buildingType, queueId, settlementId: settlement.id,
+      });
+      if (result.ok) {
+        next = result.state;
         return { state: next, events: [{ kind: "ai_building_queued", factionId, buildingType }] };
-      } catch {
-        // A local shortage or blocked prerequisite falls through to the next owned settlement.
       }
+      // A local shortage or blocked prerequisite falls through to the next owned settlement.
     }
   }
   const recruitmentSettlements = ownedLocalSettlements(next, factionId)
@@ -571,20 +572,23 @@ function queueAutonomousDecision(
       }).concat("spearman")
       : ["spearman"];
     for (const unitType of trainingCandidates) {
-      try {
-        next = enqueueUnitTraining(
-          next, factionId, unitType, trainingBatchSize,
-          `ai-training-${factionId}-${Math.floor(now)}-${settlement.id}`,
-          settlement.id,
-        );
+      const result = executeFactionCommand(next, {
+        type: "EnqueueUnitTraining",
+        factionId,
+        unitType,
+        quantity: trainingBatchSize,
+        queueId: `ai-training-${factionId}-${Math.floor(now)}-${settlement.id}`,
+        settlementId: settlement.id,
+      });
+      if (result.ok) {
+        next = result.state;
         return {
           state: next,
           events: [{ kind: "ai_training_queued", factionId, unitType,
             quantity: trainingBatchSize }],
         };
-      } catch {
-        // Try another owned settlement or unlocked unit through the same validated recruitment path.
       }
+      // Try another owned settlement or unlocked unit through the same validated recruitment path.
     }
   }
   return { state: next, events: [] };
@@ -623,23 +627,23 @@ function dispatchVassalAttack(
       vassalFactionId: relation.vassalFactionId, targetTerritoryId } };
   }
   const marchId = `vassal-attack-${relation.vassalFactionId}-${targetTerritoryId}-${Math.floor(now)}`;
-  try {
-    return {
-      state: dispatchMarchToTerritory(state, {
-        id: marchId,
-        factionId: relation.vassalFactionId,
-        targetTerritoryId,
-        units,
-        originTerritoryId: origin.id,
-        combatOrder: chooseAICombatOrder(state, relation.vassalFactionId, targetTerritoryId, units),
-      }),
+  const result = executeFactionCommand(state, {
+    type: "DispatchMarch",
+    marchId,
+    factionId: relation.vassalFactionId,
+    targetTerritoryId,
+    units,
+    originTerritoryId: origin.id,
+    combatOrder: chooseAICombatOrder(state, relation.vassalFactionId, targetTerritoryId, units),
+  });
+  return result.ok
+    ? {
+      state: result.state,
       event: { kind: "joint_attack_dispatched", overlordFactionId: relation.overlordFactionId,
         vassalFactionId: relation.vassalFactionId, targetTerritoryId, marchId },
-    };
-  } catch {
-    return { state, event: { kind: "joint_attack_unavailable", overlordFactionId: relation.overlordFactionId,
+    }
+    : { state, event: { kind: "joint_attack_unavailable", overlordFactionId: relation.overlordFactionId,
       vassalFactionId: relation.vassalFactionId, targetTerritoryId } };
-  }
 }
 
 /**
@@ -691,18 +695,16 @@ function dispatchAutonomousExpansion(
     if (amount > 0) units[unitType] = amount;
   }
   if (Object.values(units).reduce((sum, count) => sum + count, 0) < 5) return state;
-  try {
-    return dispatchMarchToTerritory(state, {
-      id: `ai-expansion-${factionId}-${target.id}-${Math.floor(now)}`,
-      factionId,
-      targetTerritoryId: target.id,
-      units,
-      originTerritoryId: origin.id,
-      combatOrder: chooseAICombatOrder(state, factionId, target.id, units),
-    });
-  } catch {
-    return state;
-  }
+  const result = executeFactionCommand(state, {
+    type: "DispatchMarch",
+    marchId: `ai-expansion-${factionId}-${target.id}-${Math.floor(now)}`,
+    factionId,
+    targetTerritoryId: target.id,
+    units,
+    originTerritoryId: origin.id,
+    combatOrder: chooseAICombatOrder(state, factionId, target.id, units),
+  });
+  return result.ok ? result.state : state;
 }
 
 /**
@@ -761,27 +763,30 @@ export function dispatchAILogistics(
   const chosen = candidates[0];
   if (!chosen) return { state };
   const transportId = `ai-logistics-${factionId}-${chosen.originId}-${chosen.destinationId}-${chosen.resource}-${Math.floor(now)}`;
-  try {
-    const next = dispatchResourceTransport(
-      state, factionId, chosen.originId, chosen.destinationId,
-      { [chosen.resource]: chosen.amount }, transportId,
-    );
-    return {
-      state: next,
-      event: {
-        kind: "ai_resource_transport_dispatched",
-        factionId,
-        originSettlementId: chosen.originId,
-        destinationSettlementId: chosen.destinationId,
-        resource: chosen.resource,
-        amount: chosen.amount,
-        transportId,
-      },
-    };
-  } catch {
+  const result = executeFactionCommand(state, {
+    type: "DispatchResourceTransport",
+    factionId,
+    originSettlementId: chosen.originId,
+    destinationSettlementId: chosen.destinationId,
+    cargo: { [chosen.resource]: chosen.amount },
+    transportId,
+  });
+  if (!result.ok) {
     // Stale reservations or ownership changes cause a safe no-op; the next decision retries.
     return { state };
   }
+  return {
+    state: result.state,
+    event: {
+      kind: "ai_resource_transport_dispatched",
+      factionId,
+      originSettlementId: chosen.originId,
+      destinationSettlementId: chosen.destinationId,
+      resource: chosen.resource,
+      amount: chosen.amount,
+      transportId,
+    },
+  };
 }
 
 export function tickAIFactions(
@@ -828,15 +833,17 @@ export function tickAIFactions(
           }
           if (Object.keys(units).length) {
             marchId = "vassal-rebellion-" + vassal.id + "-" + hour;
-            try { next = dispatchMarchToTerritory(next, {
-              id: marchId,
+            const result = executeFactionCommand(next, {
+              type: "DispatchMarch",
+              marchId,
               factionId: vassal.id,
               targetTerritoryId: overlordCapital.id,
               units,
               originTerritoryId: origin.id,
               combatOrder: chooseAICombatOrder(next, vassal.id, overlordCapital.id, units),
-            }); }
-            catch { marchId = undefined; }
+            });
+            if (result.ok) next = result.state;
+            else marchId = undefined;
           }
         }
         events.push({ kind: "vassal_rebellion", overlordFactionId: relation.overlordFactionId,
