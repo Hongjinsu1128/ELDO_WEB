@@ -501,6 +501,36 @@ try {
   assert.equal(isGameState(aiExpansionAfterArrival), true,
     "AI expansion combat and capture must preserve canonical GameState validity");
 
+  const returningExpansionMarch = aiExpansionAfterArrival.marches
+    .find((item) => item.id === aiExpansionMarch.id);
+  assert.ok(returningExpansionMarch,
+    "surviving AI expansion troops must remain in a returning march after capture");
+  assert.equal(returningExpansionMarch.status, "returning",
+    "AI expansion survivors must begin their return journey after the capture battle");
+  const returningSpearmen = returningExpansionMarch.units.spearman ?? 0;
+  assert.ok(returningSpearmen > 0,
+    "the winning AI march must retain its surviving spearmen for the return journey");
+  const capitalGarrisonBeforeReturn = aiExpansionAfterArrival.territories
+    .find((item) => item.id === aiCapital.id).combatState.localGarrison.spearman ?? 0;
+  assert.equal(capitalGarrisonBeforeReturn, 5,
+    "the dispatched half of the AI capital garrison must remain at home during the march");
+  const aiExpansionReturn = aiExpansionStore.dispatch({
+    type: "AdvanceTick",
+    dtSeconds: returningExpansionMarch.remainingSeconds + 1,
+    speed: 1,
+  });
+  assert.equal(aiExpansionReturn.ok, true,
+    aiExpansionReturn.detail ?? "AI expansion return tick rejected");
+  const aiExpansionAfterReturn = aiExpansionStore.getSnapshot();
+  assert.equal(aiExpansionAfterReturn.marches.some((item) => item.id === aiExpansionMarch.id), false,
+    "the completed AI return march must be removed exactly once");
+  assert.equal(aiExpansionAfterReturn.territories.find((item) => item.id === aiCapital.id)
+    .combatState.localGarrison.spearman,
+  capitalGarrisonBeforeReturn + returningSpearmen,
+  "surviving AI expansion troops must return to and reinforce their original capital garrison");
+  assert.equal(isGameState(aiExpansionAfterReturn), true,
+    "AI expansion return and garrison restoration must preserve canonical GameState validity");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
