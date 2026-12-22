@@ -574,6 +574,65 @@ try {
   assert.equal(isGameState(capturedVillageOriginState), true,
     "AI expansion from a captured village must preserve canonical GameState validity");
 
+  // Captured villages participate in the same local production tick as capitals.
+  const capturedVillageProductionFixture = {
+    ...aiExpansionAfterReturn,
+    territories: aiExpansionAfterReturn.territories.map((item) => item.id !== aiExpansionTarget.id ? item : ({
+      ...item,
+      economyState: { ...item.economyState, resources: { ...item.economyState.resources, wood: 0 } },
+      combatState: { ...item.combatState,
+        localBuildings: { ...item.combatState.localBuildings, lumber_mill: 1 } },
+    })),
+  };
+  const capturedVillageProduction = tickEconomy(capturedVillageProductionFixture, 3600).state
+    .territories.find((item) => item.id === aiExpansionTarget.id);
+  assert.ok(capturedVillageProduction.economyState.resources.wood > 0,
+    "an AI-owned captured village must produce resources into its own local stockpile");
+
+  // AI construction falls back from a busy capital to a captured village with local resources.
+  const capturedVillageBuildFixture = {
+    ...aiExpansionAfterReturn,
+    elapsedSeconds: 0,
+    marches: aiExpansionAfterReturn.marches.filter((item) => item.factionId !== aiFaction.id),
+    factions: aiExpansionAfterReturn.factions.map((item) => item.id === aiFaction.id
+      ? { ...item, nextAiDecisionAt: 0 } : item),
+    territories: aiExpansionAfterReturn.territories.map((item) => {
+      if (item.id === aiCapital.id) return {
+        ...item,
+        economyState: { ...item.economyState, buildingQueue: [{
+          id: "ai-captured-village-build-lock", buildingType: "farm", targetLevel: 1, remainingSeconds: 300,
+        }] },
+      };
+      if (item.id !== aiExpansionTarget.id) return item;
+      return {
+        ...item,
+        economyState: {
+          ...item.economyState,
+          resources: { wood: 500, stone: 300, iron: 200, food: 300, gold: 100 },
+          buildingQueue: [],
+        },
+        combatState: {
+          ...item.combatState,
+          localBuildings: { ...item.combatState.localBuildings, barracks: 0 },
+        },
+      };
+    }),
+  };
+  const capturedVillageBuildStore = createGameStore(capturedVillageBuildFixture);
+  const capturedVillageBuildTick = capturedVillageBuildStore.dispatch({
+    type: "AdvanceTick", dtSeconds: 1, speed: 1,
+  });
+  assert.equal(capturedVillageBuildTick.ok, true,
+    capturedVillageBuildTick.detail ?? "AI captured-village construction decision tick rejected");
+  const capturedVillageAfterBuild = capturedVillageBuildStore.getSnapshot().territories
+    .find((item) => item.id === aiExpansionTarget.id);
+  assert.ok(capturedVillageAfterBuild.economyState.buildingQueue.some((item) => item.buildingType === "barracks"),
+    "AI must construct at an owned captured village when the capital queue is occupied and local resources permit it");
+  assert.ok(capturedVillageAfterBuild.economyState.resources.wood < 500
+    && capturedVillageAfterBuild.economyState.resources.stone < 300,
+  "captured-village construction must debit its own local stockpile");
+  assert.equal(isGameState(capturedVillageBuildStore.getSnapshot()), true,
+    "AI captured-village construction must preserve canonical GameState validity");
   // Captured settlements must also recruit locally, not only serve as march origins.
   const capturedVillageRecruitmentFixture = {
     ...aiExpansionAfterReturn,
