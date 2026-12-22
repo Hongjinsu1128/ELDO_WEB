@@ -461,8 +461,8 @@ try {
   const aiExpansionMarch = aiExpansionState.marches.find((item) => item.factionId === aiFaction.id);
   assert.ok(aiExpansionMarch,
     "AI must dispatch a march when its local garrison meets the existing expansion threshold");
-  assert.equal(aiExpansionMarch.originTerritoryId, aiCapital.id,
-    "AI expansion must depart from the settlement that owns the garrison");
+  assert.deepEqual(aiExpansionMarch.origin, aiCapital.position,
+    "AI expansion must depart from the position of the settlement that owns the garrison");
   assert.equal(aiExpansionMarch.units.spearman, 5,
     "AI expansion must dispatch the existing 50% share of its ten-spearman garrison");
   assert.equal(aiExpansionMarch.destination.x, aiExpansionTarget.position.x);
