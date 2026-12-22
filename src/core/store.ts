@@ -2,10 +2,8 @@ import type { ImperialLegacyDefinition } from "./types";
 import { establishVassalage, requestJointAttack, setVassalTributePolicy, type AIFactionEvent } from "./aiFactions";
 import type { BattleResolvedEvent, Command, CommandReport, CommandResult, GameState, GameStore } from "./api";
 import { performCoronation, performGrandLordPromotion } from "./kingdom";
-import { dispatchMarchToTerritory } from "./march";
-import { enqueueBuilding, enqueueUnitTraining } from "./queues";
 import { exchangeMarketResources } from "./economy";
-import { dispatchResourceTransport } from "./resourceTransport";
+import { executeFactionCommand } from "./factionCommand";
 import { tickSimulation } from "./simulation";
 import { isGameState } from "./storage";
 import { isGameSpeed, MAX_ADVANCE_GAME_SECONDS, planSimulationSteps } from "./timeStep";
@@ -77,23 +75,13 @@ function reduce(
       case "ExchangeMarketResources":
         return { state: exchangeMarketResources(state, command.factionId, command.resource, command.lots, command.settlementId) };
       case "DispatchResourceTransport":
-        return { state: dispatchResourceTransport(state, command.factionId, command.originSettlementId,
-          command.destinationSettlementId, command.cargo, command.transportId) };
       case "EnqueueBuilding":
-        return { state: enqueueBuilding(state, command.factionId, command.buildingType, command.queueId, command.settlementId) };
       case "EnqueueUnitTraining":
-        return { state: enqueueUnitTraining(state, command.factionId, command.unitType, command.quantity, command.queueId, command.settlementId) };
       case "DispatchMarch": {
-        return {
-          state: dispatchMarchToTerritory(state, {
-            id: command.marchId,
-            factionId: command.factionId,
-            targetTerritoryId: command.targetTerritoryId,
-            originTerritoryId: command.originTerritoryId,
-            combatOrder: command.combatOrder,
-            units: command.units,
-          }),
-        };
+        const result = executeFactionCommand(state, command);
+        return result.ok
+          ? { state: result.state }
+          : { error: { ok: false, reason: "rejected", detail: result.detail } };
       }
       default:
         return { error: { ok: false, reason: "invalid_command" } };
