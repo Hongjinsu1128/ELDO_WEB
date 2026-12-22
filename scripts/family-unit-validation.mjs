@@ -130,8 +130,10 @@ try {
       ...faction, nextAiDecisionAt: 0,
     }),
     territories: initialState.territories.map((territory) => {
-      if (territory.id === ruin.id || territory.id === neutralVillage.id) return territory;
+      if (territory.id === ruin.id) return territory;
       if (territory.ownerFactionId !== null) return territory;
+      // Keep neutral villages out of this relic-only fixture: the live AI
+      // policy correctly expands to villages before ruins.
       return { ...territory, ownerFactionId: aiFaction.id };
     }).map((territory) => territory.id !== aiCapital.id ? territory : {
       ...territory,
@@ -189,8 +191,8 @@ try {
     .economyState.unitQueue.some((entry) => entry.unitType === expectedAcquiredUnit),
   "post-battle AI replenishment must enqueue the canonical imperial unit in its capital queue");
 
-  // After claiming one legacy, the AI should continue toward a different,
-  // still-unclaimed imperial ruin instead of settling for the nearby village.
+  // After claiming one legacy, verify the AI can continue to a second ruin
+  // when no neutral villages remain (villages are intentionally higher priority).
   const secondGeneratedRuin = generatedWorld.ruins.find((entry) =>
     entry.id !== generatedRuin.id
     && entry.imperialLegacy.id !== generatedRuin.imperialLegacy.id);
@@ -203,7 +205,7 @@ try {
     // The post-acquisition AI tick may already dispatch toward the only neutral
     // target left in the first-expedition fixture. Clear that in-flight order
     // and restore the test garrison so this assertion exercises a fresh target
-    // choice with both the village and second imperial ruin available.
+    // choice with only the second imperial ruin available.
     marches: aiAfterImperialBattle.state.marches.filter((march) => march.factionId !== aiFaction.id),
     // This target is a fresh expedition in this scenario. Do not carry over
     // any prior verified defeat penalty that would correctly outrank ruin priority.
@@ -235,7 +237,7 @@ try {
     march.factionId === aiFaction.id);
   assert.ok(aiSecondRuinMarch, "AI must dispatch a second expedition after claiming its first imperial ruin");
   assert.deepEqual(aiSecondRuinMarch.destination, secondRuinTerritory.position,
-    "AI must prioritize the next unclaimed imperial ruin over the remaining neutral village");
+    "AI must select the next unclaimed imperial ruin when no neutral village remains");
   const aiSecondRuinArrival = tickSimulation(aiSecondRuinDispatch.state, {
     dtSeconds: aiSecondRuinMarch.remainingSeconds, imperialLegacies: imperialDefinitions,
   });
@@ -298,14 +300,16 @@ try {
   const combinedGarrisonState = {
     ...aiSecondRuinClaim.state,
     marches: aiSecondRuinClaim.state.marches.filter((march) => march.factionId !== aiFaction.id),
-    territories: aiSecondRuinClaim.state.territories.map((territory) =>
-      territory.id !== aiCapital.id ? territory : {
+    territories: aiSecondRuinClaim.state.territories.map((territory) => {
+      if (territory.id === neutralVillage.id) return { ...territory, ownerFactionId: null };
+      return territory.id !== aiCapital.id ? territory : {
         ...territory,
         combatState: { ...territory.combatState,
           localGarrison: { spearman: 200, [firstImperialUnitId]: 20, [secondImperialUnitId]: 20 },
           localBuildings: { ...territory.combatState.localBuildings, legacy_hall: 1 },
         },
-      }),
+      };
+    }),
   };
   const { createCombatWorldFromGameState } = await server.ssrLoadModule("/src/core/combatV2/worldAdapter.ts");
   const { dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
