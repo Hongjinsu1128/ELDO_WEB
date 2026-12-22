@@ -8,6 +8,7 @@ try {
   const { tickEconomy, calculateEconomyRates, calculateSettlementEconomyRates, exchangeMarketResources } = await load("/src/core/economy.ts");
   const { enqueueBuilding, enqueueUnitTraining, tickQueues } = await load("/src/core/queues.ts");
   const { isGameState } = await load("/src/core/storage.ts");
+  const { createGameStore } = await load("/src/core/store.ts");
   const { dispatchResourceTransport, tickResourceTransports } = await load("/src/core/resourceTransport.ts");
   const { dispatchAILogistics } = await load("/src/core/aiFactions.ts");
 
@@ -271,8 +272,65 @@ try {
   assert.equal(JSON.stringify(initial), JSON.stringify(wrongOwnerBefore),
     "a rejected foreign-settlement command must not mutate the world");
 
+  // Verify the same rejection and transport guarantees through the public game-store command path.
+  const poorBuildStore = createGameStore(poorCapitalFixture);
+  const poorBuildBefore = JSON.stringify(poorBuildStore.getSnapshot());
+  const rejectedBuild = poorBuildStore.dispatch({
+    type: "EnqueueBuilding", factionId: player.id, buildingType: "barracks",
+    queueId: "phase16-store-unaffordable-build", settlementId: capital.id,
+  });
+  assert.equal(rejectedBuild.ok, false, "the public command path must reject unaffordable construction");
+  assert.match(rejectedBuild.detail ?? "", /Insufficient settlement resources/);
+  assert.equal(JSON.stringify(poorBuildStore.getSnapshot()), poorBuildBefore,
+    "a rejected store construction command must preserve the complete snapshot");
+
+  const poorTrainingStore = createGameStore(poorTrainingFixture);
+  const poorTrainingStoreBefore = JSON.stringify(poorTrainingStore.getSnapshot());
+  const rejectedTraining = poorTrainingStore.dispatch({
+    type: "EnqueueUnitTraining", factionId: player.id, unitType: "spearman", quantity: 3,
+    queueId: "phase16-store-unaffordable-training", settlementId: capital.id,
+  });
+  assert.equal(rejectedTraining.ok, false, "the public command path must reject unaffordable recruitment");
+  assert.match(rejectedTraining.detail ?? "", /Insufficient settlement resources/);
+  assert.equal(JSON.stringify(poorTrainingStore.getSnapshot()), poorTrainingStoreBefore,
+    "a rejected store recruitment command must preserve resources and queues");
+
+  const foreignSettlement = initial.territories.find((territory) => territory.ownerFactionId !== player.id);
+  assert.ok(foreignSettlement);
+  const foreignStore = createGameStore(initial);
+  const foreignBefore = JSON.stringify(foreignStore.getSnapshot());
+  const rejectedForeign = foreignStore.dispatch({
+    type: "EnqueueBuilding", factionId: player.id, buildingType: "farm",
+    queueId: "phase16-store-foreign-build", settlementId: foreignSettlement.id,
+  });
+  assert.equal(rejectedForeign.ok, false, "the public command path must reject another faction's settlement");
+  assert.match(rejectedForeign.detail ?? "", /not owned by this faction/);
+  assert.equal(JSON.stringify(foreignStore.getSnapshot()), foreignBefore,
+    "a rejected foreign-settlement command must preserve the complete snapshot");
+
+  const transportStore = createGameStore(transportFixture);
+  const storeTransport = transportStore.dispatch({
+    type: "DispatchResourceTransport", factionId: player.id,
+    originSettlementId: capital.id, destinationSettlementId: transportTarget.id,
+    cargo: { wood: 40 }, transportId: "phase16-store-convoy",
+  });
+  assert.equal(storeTransport.ok, true, storeTransport.detail ?? "store transport command rejected");
+  const storeConvoy = transportStore.getSnapshot().resourceTransports[0];
+  assert.equal(transportStore.getSnapshot().territories.find((territory) => territory.id === capital.id)
+    .economyState.resources.wood, 60,
+  "the public transport command must reserve cargo from the origin stockpile");
+  const arrivalTick = transportStore.dispatch({
+    type: "AdvanceTick", dtSeconds: storeConvoy.travelSeconds + 1, speed: 1,
+  });
+  assert.equal(arrivalTick.ok, true, arrivalTick.detail ?? "store transport arrival tick rejected");
+  assert.equal(transportStore.getSnapshot().resourceTransports.length, 0,
+    "the public simulation path must remove a delivered convoy exactly once");
+  assert.equal(transportStore.getSnapshot().territories.find((territory) => territory.id === transportTarget.id)
+    .economyState.resources.wood, 790,
+  "the public simulation path must deliver cargo into the destination settlement");
+
   console.log("Phase 16 settlement-local economy: PASS");
-  console.log("Checks: local stockpiles, local production/upkeep, gold income, storage caps, market exchange, outbound/returning convoys, construction and recruitment queues.");
+  console.log("Checks: local stockpiles, local production/upkeep, gold income, storage caps, market exchange, outbound/returning convoys, construction/recruitment queues, public store command rejection and convoy delivery.");
 } finally {
   await server.close();
 }
