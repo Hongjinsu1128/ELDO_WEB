@@ -517,7 +517,12 @@ function queueAutonomousDecision(
   const capital = next.territories.find((territory) =>
     territory.ownerFactionId === factionId && territory.kind === "capital");
   if (!capital) return { state: next, events: [] };
-  if (capital.economyState && capital.combatState && capital.economyState.buildingQueue.length === 0) {
+  const decisionSlot = Math.floor(now / AI_FACTION_RULES.decisionIntervalSeconds);
+  // Alternate economy development and recruitment. A completed short build must not
+  // consume every AI decision and starve the garrison of its first recruits.
+  const prioritizeRecruitment = decisionSlot % 2 === 0;
+  if (!prioritizeRecruitment && capital.economyState && capital.combatState
+    && capital.economyState.buildingQueue.length === 0) {
     // AI decisions inspect the same settlement-local levels and queue as player commands.
     const localBuildings = capital.combatState.localBuildings;
     const unlockedSpecialUnits = getUnlockedUnitTypes(factionById(next, factionId))
