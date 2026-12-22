@@ -583,6 +583,17 @@ try {
     .find((item) => item.id === aiExpansionTarget.id);
   assert.equal(capturedByAI.ownerFactionId, aiFaction.id,
     "AI's dispatched garrison must complete movement, win the neutral-village battle and capture the target");
+  const capturedTileByAI = aiExpansionAfterArrival.worldTiles.find((tile) =>
+    tile.x === aiExpansionTarget.position.x && tile.y === aiExpansionTarget.position.y);
+  assert.equal(capturedTileByAI?.ownerFactionId, aiFaction.id,
+    "capturing a neutral settlement must update the matching world tile owner in the same transition");
+  assert.equal(capturedByAI.combatState.occupation?.occupyingFactionId, aiFaction.id,
+    "the captured settlement occupation record must identify the new owner");
+  assert.deepEqual(capturedByAI.combatState.localGarrison, {},
+    "a successful assault must not leave defeated local defenders in the captured garrison");
+  assert.deepEqual(capturedByAI.economyState.resources,
+    aiExpansionFixture.territories.find((item) => item.id === aiExpansionTarget.id).economyState.resources,
+    "neutral capture must preserve the settlement-local stockpile rather than transfer or erase it");
   assert.ok(aiExpansionAfterArrival.combatReplays?.some((serialized) => {
     const replay = JSON.parse(serialized);
     return replay.input?.command?.ownerFactionId === aiFaction.id
