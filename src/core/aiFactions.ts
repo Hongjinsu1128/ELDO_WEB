@@ -542,21 +542,24 @@ function queueAutonomousDecision(
       // If resources cannot fund a building, try a basic military batch below.
     }
   }
-  const refreshedCapital = next.territories.find((territory) =>
-    territory.ownerFactionId === factionId && territory.kind === "capital");
-  if (refreshedCapital?.economyState && refreshedCapital.combatState
-    && refreshedCapital.economyState.unitQueue.length === 0) {
-    const unlockedSpecialUnits = getUnlockedUnitTypes(factionById(next, factionId))
-      .filter((unitId) => !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unitId))
-      .sort();
-    const trainingCandidates = (refreshedCapital.combatState.localBuildings.legacy_hall ?? 0) > 0
-      ? unlockedSpecialUnits.sort((a, b) => {
-        const exactCountA = refreshedCapital.combatState.localGarrison[a] ?? 0;
-        const exactCountB = refreshedCapital.combatState.localGarrison[b] ?? 0;
+  const recruitmentSettlements = ownedLocalSettlements(next, factionId)
+    .filter((settlement) => settlement.economyState!.unitQueue.length === 0)
+    .sort((a, b) =>
+      Number(b.kind === "capital") - Number(a.kind === "capital")
+      || a.id.localeCompare(b.id));
+  const unlockedSpecialUnits = getUnlockedUnitTypes(factionById(next, factionId))
+    .filter((unitId) => !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unitId))
+    .sort();
+  for (const settlement of recruitmentSettlements) {
+    const localGarrison = settlement.combatState!.localGarrison;
+    const trainingCandidates = (settlement.combatState!.localBuildings.legacy_hall ?? 0) > 0
+      ? [...unlockedSpecialUnits].sort((a, b) => {
+        const exactCountA = localGarrison[a] ?? 0;
+        const exactCountB = localGarrison[b] ?? 0;
         const profileA = getSpecialUnitCombatProfile(a);
         const profileB = getSpecialUnitCombatProfile(b);
-        const roleCountA = profileA ? countGarrisonByCombatProfile(refreshedCapital.combatState.localGarrison, profileA) : 0;
-        const roleCountB = profileB ? countGarrisonByCombatProfile(refreshedCapital.combatState.localGarrison, profileB) : 0;
+        const roleCountA = profileA ? countGarrisonByCombatProfile(localGarrison, profileA) : 0;
+        const roleCountB = profileB ? countGarrisonByCombatProfile(localGarrison, profileB) : 0;
         return exactCountA - exactCountB || roleCountA - roleCountB || a.localeCompare(b);
       }).concat("spearman")
       : ["spearman"];
@@ -564,8 +567,8 @@ function queueAutonomousDecision(
       try {
         next = enqueueUnitTraining(
           next, factionId, unitType, trainingBatchSize,
-          `ai-training-${factionId}-${Math.floor(now)}`,
-          refreshedCapital.id,
+          `ai-training-${factionId}-${Math.floor(now)}-${settlement.id}`,
+          settlement.id,
         );
         return {
           state: next,
@@ -573,7 +576,7 @@ function queueAutonomousDecision(
             quantity: trainingBatchSize }],
         };
       } catch {
-        // Try the next unlocked unit through the same validated player recruitment path.
+        // Try another owned settlement or unlocked unit through the same validated recruitment path.
       }
     }
   }
