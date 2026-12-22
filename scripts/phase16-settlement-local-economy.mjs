@@ -431,8 +431,12 @@ try {
 
   // End-to-end: autonomous expansion must dispatch from the AI's actual local garrison.
   // Ten spearmen produce a five-unit march under the existing 50% dispatch share.
-  const aiExpansionTarget = initial.territories.find((item) =>
-    item.ownerFactionId === null && item.kind === "village");
+  const aiExpansionTarget = initial.territories
+    .filter((item) => item.ownerFactionId === null && item.kind === "village")
+    .sort((a, b) =>
+      Math.hypot(a.position.x - aiCapital.position.x, a.position.y - aiCapital.position.y)
+        - Math.hypot(b.position.x - aiCapital.position.x, b.position.y - aiCapital.position.y)
+      || a.id.localeCompare(b.id))[0];
   assert.ok(aiExpansionTarget);
   const aiExpansionFixture = {
     ...initial,
