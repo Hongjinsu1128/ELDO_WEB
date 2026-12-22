@@ -599,9 +599,15 @@ try {
     territories: aiExpansionAfterReturn.territories.map((item) => {
       if (item.id === aiCapital.id) return {
         ...item,
-        economyState: { ...item.economyState, buildingQueue: [{
-          id: "ai-captured-village-build-lock", buildingType: "farm", targetLevel: 1, remainingSeconds: 300,
-        }] },
+        economyState: {
+          ...item.economyState,
+          buildingQueue: [{
+            id: "ai-captured-village-build-lock", buildingType: "farm", targetLevel: 1, remainingSeconds: 300,
+          }],
+          unitQueue: [{
+            id: "ai-captured-village-capital-recruit-lock", unitType: "spearman", quantity: 1, remainingSeconds: 100000,
+          }],
+        },
       };
       if (item.id !== aiExpansionTarget.id) return item;
       return {
