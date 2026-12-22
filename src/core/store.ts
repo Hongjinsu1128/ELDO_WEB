@@ -125,6 +125,9 @@ export function createGameStore(initialState: GameState): GameStore {
     if (snapshot.victory) {
       return { ok: false, reason: "invalid_command", detail: "The campaign has ended in victory; start a new campaign to continue playing." };
     }
+    if (isPlayerDefeated(snapshot)) {
+      return { ok: false, reason: "invalid_command", detail: "The player faction has been eliminated; start a new campaign to continue playing." };
+    }
     const outcome = reduce(snapshot, command, imperialLegacies);
     if ("error" in outcome) return outcome.error;
     if (!isValidGameState(outcome.state)) {
