@@ -405,6 +405,30 @@ try {
   assert.equal(isGameState(aiRecruitStore.getSnapshot()), true,
     "AI resource-funded recruitment must preserve canonical GameState validity");
 
+  // Complete the AI's real training queue through the public simulation loop.
+  // Recruitment is not complete until trained units enter the settlement garrison.
+  const aiQueuedTraining = aiRecruitStore.getSnapshot().territories
+    .find((item) => item.id === aiCapital.id).economyState.unitQueue
+    .find((item) => item.unitType === "spearman");
+  assert.ok(aiQueuedTraining?.remainingSeconds > 0,
+    "AI recruitment must remain an active training queue before its completion tick");
+  const garrisonBeforeAITraining = aiRecruitStore.getSnapshot().territories
+    .find((item) => item.id === aiCapital.id).combatState.localGarrison.spearman ?? 0;
+  const aiTrainingCompletion = aiRecruitStore.dispatch({
+    type: "AdvanceTick", dtSeconds: aiQueuedTraining.remainingSeconds + 1, speed: 1,
+  });
+  assert.equal(aiTrainingCompletion.ok, true,
+    aiTrainingCompletion.detail ?? "AI training completion tick rejected");
+  const capitalAfterAITraining = aiRecruitStore.getSnapshot().territories
+    .find((item) => item.id === aiCapital.id);
+  assert.equal(capitalAfterAITraining.economyState.unitQueue.length, 0,
+    "completed AI recruitment must leave no stale training queue");
+  assert.equal(capitalAfterAITraining.combatState.localGarrison.spearman,
+    garrisonBeforeAITraining + aiRecruitmentOrder.quantity,
+    "AI-trained spearmen must join the capital's local garrison when training completes");
+  assert.equal(isGameState(aiRecruitStore.getSnapshot()), true,
+    "AI recruitment completion must preserve canonical GameState validity");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
