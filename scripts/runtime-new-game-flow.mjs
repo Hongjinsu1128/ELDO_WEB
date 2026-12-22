@@ -34,6 +34,12 @@ try {
   assert.notEqual(restarted.core.getSnapshot().worldSeed, firstSeed,
     "restarting must create a fresh world rather than silently retain the previous campaign");
 
+  const progressed = restarted.core.dispatch({ type: "AdvanceTick", dtSeconds: 37, speed: 1 });
+  assert.equal(progressed.ok, true, progressed.detail ?? "campaign time advance rejected");
+  const progressedSnapshot = restarted.core.getSnapshot();
+  assert.equal(progressedSnapshot.elapsedSeconds, 37,
+    "the active campaign must advance its deterministic game clock before saving");
+
   const saved = await runtime.save();
   assert.equal(saved?.kind, "saved", "the new campaign must be saveable");
   assert.ok(stored, "save must write a portable campaign envelope");
@@ -46,9 +52,28 @@ try {
     "save/load must preserve the campaign seed");
   assert.equal(loaded.core?.getSnapshot().schemaVersion, 4,
     "save/load must preserve the current schema");
+  assert.equal(loaded.core?.getSnapshot().elapsedSeconds, 37,
+    "save/load must preserve progressed campaign time, not just the world seed");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(loaded.core?.getSnapshot())),
+    JSON.parse(JSON.stringify(progressedSnapshot)),
+    "runtime save/load must restore the complete progressed campaign state exactly",
+  );
+
+  const exported = resumed.exportSave();
+  assert.ok(exported, "a loaded campaign must support portable export");
+  const imported = await resumed.importSave(exported);
+  assert.equal(imported, true, "the runtime must accept its own valid portable save");
+  assert.equal(resumed.state.getSnapshot().paused, true,
+    "importing a campaign must pause it before the player resumes");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(resumed.state.getSnapshot().core?.getSnapshot())),
+    JSON.parse(JSON.stringify(progressedSnapshot)),
+    "portable runtime import must replace the active campaign with the exact exported state",
+  );
 
   console.log("Runtime new-game/save flow: PASS");
-  console.log("Checks: empty slot -> new game -> restart loaded campaign -> save -> reload.");
+  console.log("Checks: empty slot -> new game -> restart -> time advance -> save -> reload -> exact state restore -> portable export/import.");
 } finally {
   await server.close();
 }
