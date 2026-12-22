@@ -574,6 +574,68 @@ try {
   assert.equal(isGameState(capturedVillageOriginState), true,
     "AI expansion from a captured village must preserve canonical GameState validity");
 
+  // Captured settlements must also recruit locally, not only serve as march origins.
+  const capturedVillageRecruitmentFixture = {
+    ...aiExpansionAfterReturn,
+    elapsedSeconds: 599,
+    marches: aiExpansionAfterReturn.marches.filter((item) => item.factionId !== aiFaction.id),
+    factions: aiExpansionAfterReturn.factions.map((item) => item.id === aiFaction.id
+      ? { ...item, nextAiDecisionAt: 599 } : item),
+    territories: aiExpansionAfterReturn.territories.map((item) => item.id !== aiExpansionTarget.id
+      ? item : ({
+        ...item,
+        economyState: {
+          ...item.economyState,
+          resources: {
+            ...item.economyState.resources,
+            iron: Math.min(item.economyState.storageCapacity.iron, 500),
+          },
+          unitQueue: [],
+        },
+        combatState: {
+          ...item.combatState,
+          localBuildings: { ...item.combatState.localBuildings, barracks: 1 },
+          localGarrison: { ...item.combatState.localGarrison, spearman: 0 },
+        },
+      })),
+  };
+  const capturedVillageRecruitmentStore = createGameStore(capturedVillageRecruitmentFixture);
+  const capturedVillageRecruitmentDecision = capturedVillageRecruitmentStore.dispatch({
+    type: "AdvanceTick", dtSeconds: 1, speed: 1,
+  });
+  assert.equal(capturedVillageRecruitmentDecision.ok, true,
+    capturedVillageRecruitmentDecision.detail ?? "AI captured-village recruitment decision tick rejected");
+  const capturedVillageRecruitmentState = capturedVillageRecruitmentStore.getSnapshot();
+  const capturedVillageTraining = capturedVillageRecruitmentState.territories
+    .find((item) => item.id === aiExpansionTarget.id).economyState.unitQueue
+    .find((item) => item.unitType === "spearman");
+  assert.ok(capturedVillageTraining,
+    "AI must enqueue recruitment at an owned captured village when its local barracks and resources permit it");
+  assert.equal(capturedVillageTraining.quantity, 5,
+    "captured-village recruitment must retain the existing AI training batch size");
+  assert.ok(capturedVillageRecruitmentState.territories
+    .find((item) => item.id === aiExpansionTarget.id).economyState.resources.iron
+      < capturedVillageRecruitmentFixture.territories
+        .find((item) => item.id === aiExpansionTarget.id).economyState.resources.iron,
+  "captured-village recruitment must debit iron from that village's local stockpile");
+  const capturedVillageGarrisonBeforeTraining =
+    capturedVillageRecruitmentState.territories.find((item) => item.id === aiExpansionTarget.id)
+      .combatState.localGarrison.spearman ?? 0;
+  const capturedVillageTrainingCompletion = capturedVillageRecruitmentStore.dispatch({
+    type: "AdvanceTick", dtSeconds: capturedVillageTraining.remainingSeconds + 1, speed: 1,
+  });
+  assert.equal(capturedVillageTrainingCompletion.ok, true,
+    capturedVillageTrainingCompletion.detail ?? "AI captured-village training completion tick rejected");
+  const capturedVillageAfterTraining = capturedVillageRecruitmentStore.getSnapshot().territories
+    .find((item) => item.id === aiExpansionTarget.id);
+  assert.equal(capturedVillageAfterTraining.economyState.unitQueue.length, 0,
+    "completed captured-village recruitment must clear its local training queue");
+  assert.equal(capturedVillageAfterTraining.combatState.localGarrison.spearman,
+    capturedVillageGarrisonBeforeTraining + capturedVillageTraining.quantity,
+    "trained AI spearmen must join the captured village's own garrison");
+  assert.equal(isGameState(capturedVillageRecruitmentStore.getSnapshot()), true,
+    "captured-village recruitment and training must preserve canonical GameState validity");
+
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
