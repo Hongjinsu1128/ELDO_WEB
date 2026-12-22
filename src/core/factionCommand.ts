@@ -27,7 +27,7 @@ export function executeFactionCommand(
   command: FactionCommand,
 ): FactionCommandExecution {
   try {
-    let next: GameState;
+    let next: GameState = state;
     switch (command.type) {
       case "DispatchResourceTransport":
         next = dispatchResourceTransport(state, command.factionId,
