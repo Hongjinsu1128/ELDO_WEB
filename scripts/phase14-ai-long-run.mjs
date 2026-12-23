@@ -223,7 +223,11 @@ try {
     const activeConvoy = suppliedVillageState.resourceTransports.find((item) =>
       item.id === convoy.event.transportId);
     assert.ok(activeConvoy, "AI supply convoy must enter the canonical transport queue");
-    suppliedVillageState = tickResourceTransports(suppliedVillageState, activeConvoy.remainingSeconds);
+    const convoySave = exportGameState(suppliedVillageState);
+    const restoredConvoyState = importGameState(convoySave);
+    assert.deepEqual(JSON.parse(JSON.stringify(restoredConvoyState)), JSON.parse(JSON.stringify(suppliedVillageState)),
+      "portable save/load must preserve an in-flight AI captured-village supply convoy and its local stockpiles");
+    suppliedVillageState = tickResourceTransports(restoredConvoyState, activeConvoy.remainingSeconds);
     assert.ok(suppliedVillageState.territories.find((territory) =>
       territory.id === logisticsVillageTemplate.id).economyState.resources[expectedResource] > 0,
     "AI convoy arrival must credit the captured village's own local stockpile");
@@ -233,7 +237,12 @@ try {
     territory.id === logisticsVillageTemplate.id);
   assert.equal(suppliedVillage.economyState.unitQueue[0]?.unitType, "spearman",
     "AI must convert resources delivered by its own logistics into captured-village recruitment");
-  suppliedVillageState = tickQueues(firstVillageRecruitment.state,
+  const queuedRecruitmentSave = exportGameState(firstVillageRecruitment.state);
+  const restoredRecruitmentState = importGameState(queuedRecruitmentSave);
+  assert.deepEqual(JSON.parse(JSON.stringify(restoredRecruitmentState)),
+    JSON.parse(JSON.stringify(firstVillageRecruitment.state)),
+    "portable save/load must preserve AI captured-village recruitment queues and the settlement-local garrison");
+  suppliedVillageState = tickQueues(restoredRecruitmentState,
     suppliedVillage.economyState.unitQueue[0].remainingSeconds).state;
   assert.equal(suppliedVillageState.territories.find((territory) =>
     territory.id === logisticsVillageTemplate.id).combatState.localGarrison.spearman,
