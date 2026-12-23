@@ -17,6 +17,7 @@ try {
   const { checkCoronationEligibility, performCoronation, getWorldRegionId,
     checkGrandLordPromotionEligibility, performGrandLordPromotion } = await server.ssrLoadModule("/src/core/kingdom.ts");
   const { createGameStore } = await server.ssrLoadModule("/src/core/store.ts");
+  const { executeFactionCommand } = await server.ssrLoadModule("/src/core/factionCommand.ts");
   const { generateWorld } = await server.ssrLoadModule("/src/core/worldGen.ts");
   const { setTerritoryOwner, getTileControlComponents } = await server.ssrLoadModule("/src/core/tileTerritory.ts");
 
@@ -135,6 +136,17 @@ try {
       }),
     ],
   };
+  assert.equal(isGameState(capturedVillageBuildFixture), true,
+    "captured-village build fixture must satisfy canonical game-state validation before AI decisions");
+  const capturedVillageDirectBuild = executeFactionCommand(capturedVillageBuildFixture, {
+    type: "EnqueueBuilding",
+    factionId: queueAi.id,
+    buildingType: "barracks",
+    queueId: `ai-building-${queueAi.id}-${Math.floor(capturedVillageBuildFixture.elapsedSeconds)}-${capturedVillageId}`,
+    settlementId: capturedVillageId,
+  });
+  assert.equal(capturedVillageDirectBuild.ok, true,
+    `captured-village construction must be accepted by the shared command path: ${capturedVillageDirectBuild.ok ? "" : capturedVillageDirectBuild.detail}`);
   const capturedVillageBuildTick = tickAIFactions(capturedVillageBuildFixture, 0);
   const capturedVillageAfterBuild = capturedVillageBuildTick.state.territories
     .find((territory) => territory.id === capturedVillageId);
