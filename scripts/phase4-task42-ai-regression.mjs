@@ -112,6 +112,8 @@ try {
   };
   const capturedVillageBuildFixture = {
     ...initial,
+    // Odd decision slots run the AI construction branch; even slots prioritize recruitment.
+    elapsedSeconds: AI_FACTION_RULES.decisionIntervalSeconds,
     territories: [
       ...initial.territories.map((territory) => {
         if (territory.id === queueAiCapital.id) return {
