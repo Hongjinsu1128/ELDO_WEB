@@ -106,6 +106,13 @@ try {
     };
   };
 
+  const aiMarketFixture = aiVillageFixture("phase14-ai-market-build", 300, { barracks: 1 });
+  const aiMarketTick = tickAIFactions(aiMarketFixture, 0);
+  const aiMarketCapital = aiMarketTick.state.territories.find((territory) =>
+    territory.ownerFactionId === aiMarketFixture.aiFactionId && territory.kind === "capital");
+  assert.equal(aiMarketCapital?.economyState.buildingQueue[0]?.buildingType, "trading_post",
+    "AI with multiple owned settlements and no existing or queued market must establish logistics through the shared building command");
+
   const villageBuildFixture = aiVillageFixture("phase14-ai-village-build", 300, {});
   const villageBuildTick = tickAIFactions(villageBuildFixture, 0);
   const villageBuild = villageBuildTick.state.territories.find((territory) =>
