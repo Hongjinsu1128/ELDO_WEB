@@ -8,7 +8,8 @@ const pageErrors = [];
 page.on("pageerror", (error) => pageErrors.push(error.message));
 
 async function exportCampaign() {
-  await page.locator(".hud-utility-menu summary").click();
+  const menuOpen = await page.locator(".hud-utility-menu").evaluate((element) => element.open);
+  if (!menuOpen) await page.locator(".hud-utility-menu summary").click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "내보내기", exact: true }).click(),
@@ -97,9 +98,6 @@ try {
   assert.ok(battleText.includes("점령"), "successful assault must report the village capture");
 
   await page.getByRole("button", { name: "연대기" }).click();
-  const marchList = page.locator(".hud-panel-content h4")
-    .filter({ hasText: "진행 중인 행군" })
-    .locator("xpath=following-sibling::ul[1]");
   await page.getByRole("button", { name: "20x", exact: true }).click();
   await page.getByRole("button", { name: "재개" }).click();
   await page.waitForFunction((playerName) => {
