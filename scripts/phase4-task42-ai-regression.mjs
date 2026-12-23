@@ -92,9 +92,17 @@ try {
   // Captured settlements must participate in the same autonomous AI economy
   // and recruitment loop as the capital, using only their own local queues
   // and stockpiles.
-  const neutralVillageTemplate = initial.territories.find((territory) =>
-    territory.ownerFactionId === null && territory.kind === "village");
-  assert.ok(neutralVillageTemplate, "captured-village fixture requires a neutral village to capture");
+  const neutralVillageTemplates = initial.territories
+    .filter((territory) => territory.ownerFactionId === null && territory.kind === "village")
+    .sort((a, b) => a.id.localeCompare(b.id));
+  // The dispatch regression needs a second neutral settlement reachable from
+  // the captured village. A first-by-ID village can sit on a disconnected
+  // island, which correctly leaves the AI with no legal expansion target.
+  const neutralVillageTemplate = neutralVillageTemplates.find((candidate) =>
+    neutralVillageTemplates.some((target) => target.id !== candidate.id
+      && findMarchPath(initial, candidate.position, target.position) !== null));
+  assert.ok(neutralVillageTemplate,
+    "captured-village fixture requires a neutral village with another reachable neutral target");
   const capturedVillageId = neutralVillageTemplate.id;
   // Ownership changes must update both the settlement record and the canonical world-tile control map.
   const capturedVillageOwnedState = setTerritoryOwner(initial, capturedVillageId, queueAi.id);
