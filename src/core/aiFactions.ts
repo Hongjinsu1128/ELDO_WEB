@@ -4,7 +4,7 @@ import { AI_TEMPERAMENT_ENABLED, getAiTemperaments, getAiTemperamentHooks } from
 import type { AiTemperament, AiTemperamentRegion } from "./aiTemperament";
 import { RESOURCE_TRANSPORT_RULES } from "./resourceTransport";
 import { executeFactionCommand } from "./factionCommand";
-import { findMarchReachableTiles } from "./pathfinding";
+import { canMarchReach } from "./pathfinding";
 import type { BuildingType, ResourceType } from "./types";
 import type { FactionGameState, GameState } from "./storage";
 import { appendChronicle } from "./chronicle";
@@ -695,10 +695,9 @@ function dispatchAutonomousExpansion(
       .reduce((sum, [unitType, garrison]) => unitType === "imperial_guard"
         ? sum : sum + Math.floor((garrison ?? 0) * dispatchShare), 0);
     if (dispatchableCount < 5) continue;
-    // One flood fill per candidate origin replaces one full-map path search per target.
-    const reachableTiles = findMarchReachableTiles(state, candidateOrigin.position);
+    // The immutable world connectivity index is built once and reused for every target.
     const reachable = (territory: GameState["territories"][number]): boolean =>
-      reachableTiles.has(String(territory.position.x) + "," + String(territory.position.y));
+      canMarchReach(state, candidateOrigin.position, territory.position);
     const neutralVillages = targetPool.filter((territory) =>
       territory.ownerFactionId === null && territory.kind === "village" && reachable(territory));
     const neutralRuins = targetPool.filter((territory) =>
