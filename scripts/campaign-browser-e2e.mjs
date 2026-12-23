@@ -92,9 +92,24 @@ try {
   await page.getByRole("button", { name: "재개" }).click();
 
   const battleAlert = page.locator(".hud-battle-alert");
-  await battleAlert.waitFor({ state: "visible", timeout: 180000 });
-  const battleText = await battleAlert.innerText();
-  assert.ok(battleText.includes(target.id), "battle alert must identify the selected neutral village");
+  const battleDeadline = Date.now() + 180000;
+  let battleText = "";
+  while (Date.now() < battleDeadline) {
+    if (await battleAlert.isVisible().catch(() => false)) {
+      battleText = await battleAlert.innerText();
+      if (battleText.includes(target.id)) break;
+      // Other factions may resolve battles first at 20x and pause the shared
+      // clock. Dismiss unrelated notifications and resume until our target
+      // settlement's battle is reported.
+      await page.getByRole("button", { name: "알림 닫기" }).click();
+      const resume = page.getByRole("button", { name: "재개" });
+      if (await resume.isVisible().catch(() => false)) await resume.click();
+      battleText = "";
+    }
+    await page.waitForTimeout(250);
+  }
+  assert.ok(battleText.includes(target.id),
+    "no battle report arrived for selected neutral village " + target.id + "; last alert: " + battleText);
   assert.ok(battleText.includes("점령"), "successful assault must report the village capture");
 
   await page.getByRole("button", { name: "연대기" }).click();
