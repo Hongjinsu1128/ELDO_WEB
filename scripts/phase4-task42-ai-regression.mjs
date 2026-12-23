@@ -116,6 +116,8 @@ try {
       ...initial.territories.map((territory) => {
         if (territory.id === queueAiCapital.id) return {
           ...territory,
+          combatState: { ...territory.combatState,
+            localBuildings: { ...territory.combatState.localBuildings, barracks: 1 } },
           economyState: {
             ...territory.economyState,
             buildingQueue: [{ id: "ai-capital-build-slot-occupied",
