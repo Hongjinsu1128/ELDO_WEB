@@ -118,8 +118,74 @@ try {
     event.type === "territory_captured" && event.territoryId === target.id),
   "successful capture must be recorded in the world chronicle");
 
+  // A captured village must become a usable local settlement, not merely an
+  // ownership flag. Establish a market at the capital, ship resources, then
+  // construct directly from the captured village's own stockpile.
+  const marketBuild = store.dispatch({
+    type: "EnqueueBuilding",
+    factionId: player.id,
+    buildingType: "trading_post",
+    queueId: "campaign-flow-capital-market",
+    settlementId: capital.id,
+  });
+  assert.equal(marketBuild.ok, true,
+    marketBuild.detail ?? "capital market construction rejected");
+  advance(60);
+  const marketCapital = store.getSnapshot().territories.find((territory) => territory.id === capital.id);
+  assert.equal(marketCapital.combatState.localBuildings.trading_post, 1,
+    "the capital market must complete before it can dispatch a convoy");
+
+  const capitalResourcesBeforeConvoy = { ...marketCapital.economyState.resources };
+  const convoyDispatch = store.dispatch({
+    type: "DispatchResourceTransport",
+    factionId: player.id,
+    originSettlementId: capital.id,
+    destinationSettlementId: target.id,
+    cargo: { wood: 100, stone: 40 },
+    transportId: "campaign-flow-captured-village-supply",
+  });
+  assert.equal(convoyDispatch.ok, true,
+    convoyDispatch.detail ?? "resource transport to the captured village rejected");
+  const outboundConvoy = store.getSnapshot().resourceTransports.find((item) =>
+    item.id === "campaign-flow-captured-village-supply");
+  assert.ok(outboundConvoy, "the captured-village supply convoy must enter transit");
+  assert.equal(store.getSnapshot().territories.find((territory) => territory.id === capital.id)
+    .economyState.resources.wood, capitalResourcesBeforeConvoy.wood - 100,
+  "dispatch must debit the capital's local wood stockpile");
+  assert.equal(store.getSnapshot().territories.find((territory) => territory.id === target.id)
+    .economyState.resources.wood, 0,
+  "the captured village must not receive resources before convoy arrival");
+  advance(outboundConvoy.remainingSeconds);
+  const suppliedVillage = store.getSnapshot().territories.find((territory) => territory.id === target.id);
+  assert.equal(suppliedVillage.economyState.resources.wood, 100,
+    "the captured village must receive the transported wood in its own stockpile");
+  assert.equal(suppliedVillage.economyState.resources.stone, 40,
+    "the captured village must receive the transported stone in its own stockpile");
+  assert.equal(store.getSnapshot().resourceTransports.some((item) =>
+    item.id === "campaign-flow-captured-village-supply"), false,
+  "a delivered convoy must leave the active transport list");
+
+  const villageFarm = store.dispatch({
+    type: "EnqueueBuilding",
+    factionId: player.id,
+    buildingType: "farm",
+    queueId: "campaign-flow-captured-village-farm",
+    settlementId: target.id,
+  });
+  assert.equal(villageFarm.ok, true,
+    villageFarm.detail ?? "captured-village local farm construction rejected");
+  advance(60);
+  const developedVillage = store.getSnapshot().territories.find((territory) => territory.id === target.id);
+  const developedCapital = store.getSnapshot().territories.find((territory) => territory.id === capital.id);
+  assert.equal(developedVillage.combatState.localBuildings.farm, 1,
+    "the captured village must complete construction using its delivered local resources");
+  assert.equal(developedCapital.combatState.localBuildings.farm ?? 0, 0,
+    "construction in a captured village must not mutate the capital's building state");
+  assert.equal(isGameState(store.getSnapshot()), true,
+    "the post-capture supply and local construction flow must preserve canonical GameState validity");
+
   console.log("Basic campaign loop: PASS");
-  console.log("Checks: new world -> local construction -> recruitment -> march -> portable save/load -> Combat V2 -> neutral capture -> replay/chronicle.");
+  console.log("Checks: new world -> capital construction -> recruitment -> march -> portable save/load -> Combat V2 -> capture/return -> resource convoy -> captured-village local construction -> replay/chronicle.");
 } finally {
   await server.close();
 }
