@@ -534,12 +534,19 @@ function queueAutonomousDecision(
       .sort();
     for (const settlement of buildingSettlements) {
       const localBuildings = settlement.combatState!.localBuildings;
+      const ownedSettlements = ownedLocalSettlements(next, factionId);
+      const hasMarket = ownedSettlements.some((owned) =>
+        (owned.combatState!.localBuildings.trading_post ?? 0) > 0
+        || owned.economyState!.buildingQueue.some((entry) => entry.buildingType === "trading_post"));
+      const needsLogisticsMarket = ownedSettlements.length > 1 && !hasMarket;
       const buildingType: BuildingType = (localBuildings.barracks ?? 0) < 1
         ? "barracks"
         : unlockedSpecialUnits.length > 0 && (localBuildings.legacy_hall ?? 0) < 1
           ? "legacy_hall"
-          : [...RESOURCE_BUILDINGS].sort((a, b) =>
-            (localBuildings[a] ?? 0) - (localBuildings[b] ?? 0))[0];
+          : needsLogisticsMarket
+            ? "trading_post"
+            : [...RESOURCE_BUILDINGS].sort((a, b) =>
+              (localBuildings[a] ?? 0) - (localBuildings[b] ?? 0))[0];
       const queueId = `ai-building-${factionId}-${Math.floor(now)}-${settlement.id}`;
       const result = executeFactionCommand(next, {
         type: "EnqueueBuilding", factionId, buildingType, queueId, settlementId: settlement.id,
