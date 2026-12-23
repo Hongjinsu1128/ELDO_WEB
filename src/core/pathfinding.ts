@@ -39,32 +39,50 @@ export function findMarchPath(state: GameState, origin: {x:number;y:number}, des
   }
   if(!distances.has(goalKey))return null;const path:string[]=[];let current:string|null=goalKey;while(current!==null){path.push(current);current=previous.get(current)??null;}return path.reverse();
 }
+// World terrain is immutable during a campaign. Cache connected components by
+// the worldTiles array so every AI query reuses one map-wide connectivity pass.
+const marchConnectivityCache = new WeakMap<object, ReadonlyMap<string, number>>();
 
-/** Returns every traversable tile reachable from an origin using the default march rules.
- * This is a single-source flood fill for callers that only need reachability, not a path.
- * Its traversability matches findMarchPath with the default (uniform) terrain costs.
- */
-export function findMarchReachableTiles(state: GameState, origin: {x:number;y:number}): ReadonlySet<string> {
-  const tiles = new Map(state.worldTiles.map((tile) => [keyOf(tile), tile]));
-  const startKey = keyOf(origin);
-  const start = tiles.get(startKey);
-  if (!start || start.terrain === "ocean" || start.terrain === "shallow_water") return new Set();
+function getMarchConnectivity(state: GameState): ReadonlyMap<string, number> {
+  const worldTiles = state.worldTiles;
+  const cached = marchConnectivityCache.get(worldTiles);
+  if (cached) return cached;
 
-  const reachable = new Set<string>([startKey]);
-  const queue = [start];
+  const tiles = new Map(worldTiles.map((tile) => [keyOf(tile), tile]));
+  const componentByTile = new Map<string, number>();
   const offsets = [{x:0,y:-1},{x:-1,y:0},{x:1,y:0},{x:0,y:1}];
-  for (let head = 0; head < queue.length; head++) {
-    const current = queue[head];
-    for (const offset of offsets) {
-      const x = current.x + offset.x;
-      const y = current.y + offset.y;
-      const nextKey = String(x) + "," + String(y);
-      if (reachable.has(nextKey)) continue;
-      const tile = tiles.get(nextKey);
-      if (!tile || tile.terrain === "ocean" || tile.terrain === "shallow_water") continue;
-      reachable.add(nextKey);
-      queue.push(tile);
+  let nextComponent = 0;
+
+  for (const tile of worldTiles) {
+    const startKey = keyOf(tile);
+    if (componentByTile.has(startKey) || tile.terrain === "ocean" || tile.terrain === "shallow_water") continue;
+    const component = ++nextComponent;
+    componentByTile.set(startKey, component);
+    const queue = [tile];
+    for (let head = 0; head < queue.length; head++) {
+      const current = queue[head];
+      for (const offset of offsets) {
+        const nextKey = String(current.x + offset.x) + "," + String(current.y + offset.y);
+        if (componentByTile.has(nextKey)) continue;
+        const next = tiles.get(nextKey);
+        if (!next || next.terrain === "ocean" || next.terrain === "shallow_water") continue;
+        componentByTile.set(nextKey, component);
+        queue.push(next);
+      }
     }
   }
-  return reachable;
+
+  marchConnectivityCache.set(worldTiles, componentByTile);
+  return componentByTile;
+}
+
+/** Checks default march reachability in O(1) after one connectivity pass per world. */
+export function canMarchReach(
+  state: GameState,
+  origin: {x:number;y:number},
+  destination: {x:number;y:number},
+): boolean {
+  const components = getMarchConnectivity(state);
+  const originComponent = components.get(keyOf(origin));
+  return originComponent !== undefined && originComponent === components.get(keyOf(destination));
 }
