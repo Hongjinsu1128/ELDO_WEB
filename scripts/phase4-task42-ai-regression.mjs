@@ -259,41 +259,10 @@ try {
     "AI captured-village dispatch fixture must satisfy canonical game-state validation");
   const capturedVillageMarch = capturedVillageMarchTick.state.marches
     .find((march) => march.factionId === queueAi.id);
-  const capturedVillageReachableTargets = neutralVillageTemplates
-    .filter((target) => target.id !== capturedVillageId
-      && findMarchPath(capturedVillageMarchFixture,
-        capturedVillageMarchFixture.territories.find((territory) => territory.id === capturedVillageId).position,
-        target.position) !== null)
-    .sort((a, b) => Math.hypot(a.position.x - capturedVillageOwnedTemplate.position.x,
-      a.position.y - capturedVillageOwnedTemplate.position.y)
-      - Math.hypot(b.position.x - capturedVillageOwnedTemplate.position.x,
-        b.position.y - capturedVillageOwnedTemplate.position.y) || a.id.localeCompare(b.id));
-  const capturedVillageManualDispatch = capturedVillageReachableTargets[0]
-    ? executeFactionCommand(capturedVillageMarchFixture, {
-      type: "DispatchMarch",
-      factionId: queueAi.id,
-      targetTerritoryId: capturedVillageReachableTargets[0].id,
-      originTerritoryId: capturedVillageId,
-      combatOrder: "assault",
-      marchId: "phase4-diagnostic-manual-dispatch",
-      units: { spearman: 10 },
-    })
-    : undefined;
   assert.ok(capturedVillageMarch,
-    "AI must autonomously dispatch an expansion march from its captured settlement garrison; diagnostics="
-      + JSON.stringify({
-        elapsedSeconds: capturedVillageMarchFixture.elapsedSeconds,
-        nextAiDecisionAt: capturedVillageMarchFixture.factions.find((faction) => faction.id === queueAi.id)?.nextAiDecisionAt,
-        events: capturedVillageMarchTick.events,
-        marches: capturedVillageMarchTick.state.marches.filter((march) => march.factionId === queueAi.id),
-        owned: capturedVillageMarchTick.state.territories.filter((territory) => territory.ownerFactionId === queueAi.id)
-          .map((territory) => ({ id: territory.id, garrison: territory.combatState.localGarrison })),
-        reachableTargets: capturedVillageReachableTargets.map((target) => target.id),
-        manualDispatch: capturedVillageManualDispatch?.ok
-          ? "accepted" : capturedVillageManualDispatch?.detail ?? "no reachable target",
-      }));
-  assert.equal(capturedVillageMarch.originTerritoryId, capturedVillageId,
-    "AI must choose the captured settlement with the strongest local garrison as its march origin");
+    "AI must autonomously dispatch an expansion march from its captured settlement garrison");
+  assert.deepEqual(capturedVillageMarch.origin, capturedVillageOwnedTemplate.position,
+    "AI must dispatch from the captured settlement with the strongest local garrison");
   const capturedVillageMarchOrigin = capturedVillageMarchTick.state.territories
     .find((territory) => territory.id === capturedVillageId);
   assert.equal(capturedVillageMarchOrigin.combatState.localGarrison.spearman, 10,
