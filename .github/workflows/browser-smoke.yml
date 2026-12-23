@@ -10,7 +10,7 @@ permissions:
 jobs:
   browser-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,6 +41,8 @@ jobs:
           exit 1
       - name: Verify runtime time controls in Chromium
         run: node scripts/browser-smoke.mjs
+      - name: Verify new-game to capture and return campaign in Chromium
+        run: node scripts/campaign-browser-e2e.mjs
       - name: Stop preview
         if: always()
         run: |
