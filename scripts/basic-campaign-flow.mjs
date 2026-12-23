@@ -181,7 +181,7 @@ try {
     "the captured village must complete construction using its delivered local resources");
   assert.equal(developedCapital.combatState.localBuildings.farm ?? 0, 0,
     "construction in a captured village must not mutate the capital's building state");
-  assert.equal(isGameState(store.getSnapshot()), true,
+  assert.equal(core.isValidGameState(store.getSnapshot()), true,
     "the post-capture supply and local construction flow must preserve canonical GameState validity");
 
   console.log("Basic campaign loop: PASS");
