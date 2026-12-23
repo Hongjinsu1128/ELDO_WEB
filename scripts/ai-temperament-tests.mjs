@@ -13,7 +13,7 @@ try {
     getAiTemperamentHooks, AI_TEMPERAMENT_RULES,
   } = temperament;
 
-  const { findMarchPath, findMarchReachableTiles } = await server.ssrLoadModule("/src/core/pathfinding.ts");
+  const { findMarchPath, canMarchReach } = await server.ssrLoadModule("/src/core/pathfinding.ts");
 
   // Compare the optimized one-search-per-origin selector against the previous
   // per-target Dijkstra implementation on identical generated worlds.
@@ -80,13 +80,12 @@ try {
   const expectedChoice = referenceExpansionChoice(armed, firstAi.id);
   const capital = armed.territories.find((territory) =>
     territory.ownerFactionId === firstAi.id && territory.kind === "capital");
-  const reachable = findMarchReachableTiles(armed, capital.position);
   const targetPool = armed.territories.filter((territory) =>
     (territory.ownerFactionId === null && (territory.kind === "village" || territory.kind === "ruin"))
     || (territory.ownerFactionId !== null && territory.ownerFactionId !== firstAi.id));
   for (const target of targetPool) {
     const legacyReachable = findMarchPath(armed, capital.position, target.position) !== null;
-    assert.equal(reachable.has(target.position.x + "," + target.position.y), legacyReachable,
+    assert.equal(canMarchReach(armed, capital.position, target.position), legacyReachable,
       `reachable set mismatch for ${paritySeed}/${target.id}`);
   }
   const actualState = tickAIFactions(armed, 300).state;
