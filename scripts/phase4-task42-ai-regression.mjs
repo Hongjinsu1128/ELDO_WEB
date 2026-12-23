@@ -87,6 +87,116 @@ try {
     "rejected AI recruitment must not create or debit local resources");
 
 
+
+  // Captured settlements must participate in the same autonomous AI economy
+  // and recruitment loop as the capital, using only their own local queues
+  // and stockpiles.
+  const capturedVillageId = `ai-captured-village-${queueAi.id}`;
+  const capturedVillageBase = {
+    ...queueAiCapital,
+    id: capturedVillageId,
+    kind: "village",
+    position: { x: queueAiCapital.position.x + 1, y: queueAiCapital.position.y },
+    combatState: {
+      ...queueAiCapital.combatState,
+      localBuildings: { ...queueAiCapital.combatState.localBuildings, barracks: 0 },
+      localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 },
+    },
+    economyState: {
+      ...queueAiCapital.economyState,
+      resources: { wood: 10000, stone: 10000, iron: 10000, food: 10000, gold: 10000 },
+      buildingQueue: [],
+      unitQueue: [],
+    },
+  };
+  const capturedVillageBuildFixture = {
+    ...initial,
+    territories: [
+      ...initial.territories.map((territory) => territory.id === queueAiCapital.id ? {
+        ...territory,
+        economyState: {
+          ...territory.economyState,
+          buildingQueue: [{ id: "ai-capital-build-slot-occupied",
+            buildingType: "farm", targetLevel: 1, remainingSeconds: 300 }],
+        },
+      } : territory),
+      capturedVillageBase,
+    ],
+  };
+  const capturedVillageBuildTick = tickAIFactions(capturedVillageBuildFixture, 0);
+  const capturedVillageAfterBuild = capturedVillageBuildTick.state.territories
+    .find((territory) => territory.id === capturedVillageId);
+  assert.equal(capturedVillageAfterBuild.economyState.buildingQueue[0]?.buildingType, "barracks",
+    "AI must build barracks in an owned captured village when the capital queue is occupied");
+  assert.ok(capturedVillageBuildTick.events.some((event) =>
+    event.kind === "ai_building_queued" && event.factionId === queueAi.id
+      && event.buildingType === "barracks"),
+  "captured-village construction must emit the ordinary AI building event");
+  assert.equal(capturedVillageAfterBuild.combatState.localBuildings.barracks, 0,
+    "AI construction must remain queued until the local building timer completes");
+  assert.deepEqual(
+    capturedVillageAfterBuild.economyState.resources,
+    { wood: 10000 - (queueAiCapital.economyState.resources.wood - aiBuildingExpected.territories
+      .find((territory) => territory.id === queueAiCapital.id).economyState.resources.wood),
+      stone: 10000 - (queueAiCapital.economyState.resources.stone - aiBuildingExpected.territories
+        .find((territory) => territory.id === queueAiCapital.id).economyState.resources.stone),
+      iron: 10000, food: 10000, gold: 10000 },
+    "captured-village construction must debit its own stockpile rather than the capital's resources");
+
+  const capturedVillageRecruitFixture = {
+    ...initial,
+    elapsedSeconds: 300,
+    factions: initial.factions.map((faction) => faction.id === queueAi.id
+      ? { ...faction, nextAiDecisionAt: 300 } : faction),
+    territories: [
+      ...initial.territories.map((territory) => territory.id === queueAiCapital.id ? {
+        ...territory,
+        combatState: { ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings, barracks: 1 } },
+        economyState: { ...territory.economyState,
+          buildingQueue: [{ id: "ai-capital-build-slot-busy",
+            buildingType: "farm", targetLevel: 1, remainingSeconds: 300 }],
+          unitQueue: [{ id: "ai-capital-training-slot-busy",
+            unitType: "spearman", quantity: 1, remainingSeconds: 300 }],
+        },
+      } : territory),
+      {
+        ...capturedVillageBase,
+        combatState: { ...capturedVillageBase.combatState,
+          localBuildings: { ...capturedVillageBase.combatState.localBuildings, barracks: 1 } },
+        economyState: { ...capturedVillageBase.economyState,
+          buildingQueue: [{ id: "ai-village-build-slot-busy",
+            buildingType: "farm", targetLevel: 1, remainingSeconds: 300 }],
+        },
+      },
+    ],
+  };
+  const capturedVillageTrainingExpected = enqueueUnitTraining(
+    capturedVillageRecruitFixture, queueAi.id, "spearman", 5,
+    `ai-captured-village-training-${queueAi.id}`, capturedVillageId);
+  const capturedVillageTrainingTick = tickAIFactions(capturedVillageRecruitFixture, 0);
+  const capturedVillageAfterTraining = capturedVillageTrainingTick.state.territories
+    .find((territory) => territory.id === capturedVillageId);
+  const expectedCapturedVillageTraining = capturedVillageTrainingExpected.territories
+    .find((territory) => territory.id === capturedVillageId);
+  assert.deepEqual(capturedVillageAfterTraining.economyState.unitQueue,
+    expectedCapturedVillageTraining.economyState.unitQueue,
+    "AI must recruit in an owned captured village when the capital recruitment queue is occupied");
+  assert.deepEqual(capturedVillageAfterTraining.economyState.resources,
+    expectedCapturedVillageTraining.economyState.resources,
+    "captured-village recruitment must use the same validated local costs as the player reducer");
+  assert.ok(capturedVillageTrainingTick.events.some((event) =>
+    event.kind === "ai_training_queued" && event.factionId === queueAi.id
+      && event.unitType === "spearman" && event.quantity === AI_FACTION_RULES.trainingBatchSize),
+  "captured-village recruitment must emit the standard AI training event");
+  assert.equal(capturedVillageTrainingTick.state.territories
+    .find((territory) => territory.id === queueAiCapital.id).economyState.resources.wood,
+    capturedVillageRecruitFixture.territories.find((territory) =>
+      territory.id === queueAiCapital.id).economyState.resources.wood,
+  "recruitment in the captured village must not debit the capital stockpile");
+  assert.equal(isGameState(capturedVillageTrainingTick.state), true,
+    "AI captured-village construction and recruitment must preserve valid game state");
+
   const factions = initial.factions.map((f) => f.id === player.id ? { ...f, isKing: true } : f);
   const hostile = initial.factions.find((f) => f.id !== player.id);
   assert.ok(hostile, "fixture needs a hostile faction");
