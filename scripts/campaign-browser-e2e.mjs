@@ -96,8 +96,13 @@ try {
   await page.getByRole("button", { name: "재개" }).click();
 
   await page.getByRole("button", { name: "연대기" }).click();
-  const targetBattle = page.locator(".hud-queue li")
-    .filter({ has: page.locator("strong", { hasText: target.id }) });
+  // Chronicle renders immutable settlement names/coordinates, not internal IDs.
+  // Match the persisted territory snapshot label and the event type instead.
+  const targetLocationLabel = `마을 (${target.position.x}, ${target.position.y})`;
+  const targetBattle = page.locator('.chronicle-list li[data-event-type="battle_resolved"]')
+    .filter({ hasText: targetLocationLabel });
+  const targetCapture = page.locator('.chronicle-list li[data-event-type="territory_captured"]')
+    .filter({ hasText: targetLocationLabel });
   const battleDeadline = Date.now() + 180000;
   let battleText = "";
   while (Date.now() < battleDeadline) {
@@ -111,9 +116,12 @@ try {
     if (await resume.isVisible().catch(() => false)) await resume.click();
     await page.waitForTimeout(250);
   }
-  assert.ok(battleText.includes(target.id),
-    "no Chronicle battle event arrived for selected neutral village " + target.id);
-  assert.ok(battleText.includes("점령"), "successful assault must report the village capture");
+  assert.ok(battleText.includes(targetLocationLabel),
+    "no Chronicle battle event arrived for selected neutral village " + targetLocationLabel);
+  assert.ok(battleText.includes("승리"), "successful assault must report an attacker victory");
+  await targetCapture.waitFor({ state: "visible", timeout: 10000 });
+  assert.ok((await targetCapture.first().innerText()).includes("확보"),
+    "successful neutral assault must record the village as secured in the Chronicle");
 
   await page.getByRole("button", { name: "20x", exact: true }).click();
   await page.getByRole("button", { name: "재개" }).click();
