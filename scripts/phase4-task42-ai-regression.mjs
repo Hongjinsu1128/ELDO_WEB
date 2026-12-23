@@ -245,7 +245,8 @@ try {
       return territory;
     }),
   };
-  const capturedVillageMarchTick = tickAIFactions(capturedVillageMarchFixture, 0);
+  // Keep this baseline regression independent from the separately validated optional temperament mode.
+  const capturedVillageMarchTick = tickAIFactions(capturedVillageMarchFixture, 0, { enabled: false });
   assert.equal(isGameState(capturedVillageMarchFixture), true,
     "AI captured-village dispatch fixture must satisfy canonical game-state validation");
   const capturedVillageMarch = capturedVillageMarchTick.state.marches
