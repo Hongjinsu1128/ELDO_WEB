@@ -39,3 +39,32 @@ export function findMarchPath(state: GameState, origin: {x:number;y:number}, des
   }
   if(!distances.has(goalKey))return null;const path:string[]=[];let current:string|null=goalKey;while(current!==null){path.push(current);current=previous.get(current)??null;}return path.reverse();
 }
+
+/** Returns every traversable tile reachable from an origin using the default march rules.
+ * This is a single-source flood fill for callers that only need reachability, not a path.
+ * Its traversability matches findMarchPath with the default (uniform) terrain costs.
+ */
+export function findMarchReachableTiles(state: GameState, origin: {x:number;y:number}): ReadonlySet<string> {
+  const tiles = new Map(state.worldTiles.map((tile) => [keyOf(tile), tile]));
+  const startKey = keyOf(origin);
+  const start = tiles.get(startKey);
+  if (!start || start.terrain === "ocean" || start.terrain === "shallow_water") return new Set();
+
+  const reachable = new Set<string>([startKey]);
+  const queue = [start];
+  const offsets = [{x:0,y:-1},{x:-1,y:0},{x:1,y:0},{x:0,y:1}];
+  for (let head = 0; head < queue.length; head++) {
+    const current = queue[head];
+    for (const offset of offsets) {
+      const x = current.x + offset.x;
+      const y = current.y + offset.y;
+      const nextKey = String(x) + "," + String(y);
+      if (reachable.has(nextKey)) continue;
+      const tile = tiles.get(nextKey);
+      if (!tile || tile.terrain === "ocean" || tile.terrain === "shallow_water") continue;
+      reachable.add(nextKey);
+      queue.push(tile);
+    }
+  }
+  return reachable;
+}
