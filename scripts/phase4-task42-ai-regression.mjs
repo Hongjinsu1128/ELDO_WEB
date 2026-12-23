@@ -306,6 +306,29 @@ try {
     .find((march) => march.factionId === queueAi.id);
   assert.ok(capturedVillageMarch,
     "AI must autonomously dispatch an expansion march from its captured settlement garrison");
+  const capturedVillageMarchTarget = capturedVillageMarchTick.state.territories.find((territory) =>
+    territory.position.x === capturedVillageMarch.destination.x
+      && territory.position.y === capturedVillageMarch.destination.y);
+  assert.ok(capturedVillageMarchTarget, "AI march destination must resolve to a canonical settlement");
+  const directAiMarchCommand = executeFactionCommand(capturedVillageMarchRecruitmentCompletion.state, {
+    type: "DispatchMarch",
+    factionId: queueAi.id,
+    marchId: capturedVillageMarch.id,
+    targetTerritoryId: capturedVillageMarchTarget.id,
+    originTerritoryId: capturedVillageId,
+    units: capturedVillageMarch.units,
+    combatOrder: capturedVillageMarch.combatOrder,
+  });
+  assert.equal(directAiMarchCommand.ok, true,
+    "AI autonomous dispatch must be accepted by the same validated command as a player dispatch");
+  assert.deepEqual(capturedVillageMarch,
+    directAiMarchCommand.state.marches.find((march) => march.id === capturedVillageMarch.id),
+    "AI and direct shared-command dispatch must produce an identical march record");
+  assert.equal(capturedVillageMarchTick.state.territories.find((territory) =>
+    territory.id === capturedVillageId).combatState.localGarrison.spearman,
+    directAiMarchCommand.state.territories.find((territory) =>
+      territory.id === capturedVillageId).combatState.localGarrison.spearman,
+    "AI and direct shared-command dispatch must debit the same local settlement garrison");
   assert.deepEqual(capturedVillageMarch.origin, capturedVillageOwnedTemplate.position,
     "AI must dispatch from the captured settlement with the strongest local garrison");
   const capturedVillageMarchOrigin = capturedVillageMarchTick.state.territories
