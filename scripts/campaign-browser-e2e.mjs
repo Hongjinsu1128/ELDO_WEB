@@ -192,8 +192,8 @@ try {
     const destination = logisticsState.territories.find((territory) => territory.id === target.id);
     assert.ok(destination?.economyState.resources[resource] >= amount,
       target.id + " must receive transported " + resource + " before local construction/training");
-    assert.equal((logisticsState.resourceTransports ?? []).length, 0,
-      "each delivery must complete before the next convoy is dispatched");
+    assert.equal((logisticsState.resourceTransports ?? []).filter((transport) => transport.factionId === player.id).length, 0,
+      "each player delivery must complete before the next player convoy is dispatched");
   }
 
   await page.getByLabel("관리 정착지").selectOption(target.id);
@@ -254,13 +254,19 @@ try {
       "Combat V2 resolves and captures the neutral village",
       "captured ownership and battle replay persist",
       "surviving troops return to the original capital",
-      "manual save and browser reload/continue",
+      "capital market construction and four resource deliveries through the transport UI",
+      "captured village builds its own barracks",
+      "captured village recruits one spearman into its local garrison",
+      "capital and captured-village garrisons remain separate",
+      "local recruitment and buildings survive manual save and browser reload/continue",
       "no uncaught browser runtime errors",
     ],
     targetTerritoryId: target.id,
     targetPosition: target.position,
     battle: battleText,
     returnedGarrison: returnedCapital.combatState.localGarrison,
+    capturedVillageGarrison: restoredVillage.combatState.localGarrison,
+    capturedVillageBuildings: restoredVillage.combatState.localBuildings,
   }, null, 2));
 } finally {
   await browser.close();
