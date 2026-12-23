@@ -4,6 +4,7 @@ import { AI_TEMPERAMENT_ENABLED, getAiTemperaments, getAiTemperamentHooks } from
 import type { AiTemperament, AiTemperamentRegion } from "./aiTemperament";
 import { RESOURCE_TRANSPORT_RULES } from "./resourceTransport";
 import { executeFactionCommand } from "./factionCommand";
+import { findMarchPath } from "./pathfinding";
 import type { BuildingType, ResourceType } from "./types";
 import type { FactionGameState, GameState } from "./storage";
 import { appendChronicle } from "./chronicle";
@@ -667,16 +668,23 @@ function dispatchAutonomousExpansion(
     relation.vassalFactionId === factionId)?.overlordFactionId;
   const distance = (territory: GameState["territories"][number]): number =>
     Math.hypot(territory.position.x - capital.position.x, territory.position.y - capital.position.y);
+  // Rank only targets reachable from the selected local garrison. A target chosen
+  // relative to the capital can be across an impassable water gap from a captured
+  // settlement, causing the shared march command to reject an otherwise valid order.
+  const reachable = (territory: GameState["territories"][number]): boolean =>
+    findMarchPath(state, origin.position, territory.position) !== null;
   const neutralVillages = state.territories.filter((territory) =>
-    territory.ownerFactionId === null && territory.kind === "village");
+    territory.ownerFactionId === null && territory.kind === "village" && reachable(territory));
   const neutralRuins = state.territories.filter((territory) =>
-    territory.ownerFactionId === null && territory.kind === "ruin");
-  const neutralTargets = neutralVillages.length > 0 ? neutralVillages : neutralRuins;
+    territory.ownerFactionId === null && territory.kind === "ruin" && reachable(territory));
   const hostileTargets = state.territories.filter((territory) =>
     territory.ownerFactionId !== null
     && territory.ownerFactionId !== factionId
-    && territory.ownerFactionId !== overlordId);
-  const candidates = neutralTargets.length > 0 ? neutralTargets : hostileTargets;
+    && territory.ownerFactionId !== overlordId
+    && reachable(territory));
+  const candidates = neutralVillages.length > 0
+    ? neutralVillages
+    : neutralRuins.length > 0 ? neutralRuins : hostileTargets;
   const retryPenalty = (territoryId: string): number => {
     const previous = latestVerifiedAICombatAssessment(state, factionId, territoryId);
     if (!previous) return 0;
