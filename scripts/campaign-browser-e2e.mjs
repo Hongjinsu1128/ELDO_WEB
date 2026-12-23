@@ -230,6 +230,18 @@ try {
   await page.getByRole("heading", { name: "새로운 여정" }).waitFor();
   await page.getByRole("button", { name: "왕국 이어하기" }).click();
   await page.locator(".hud-game-time").waitFor();
+  const restoredCampaign = (await exportCampaign()).state;
+  const restoredVillage = restoredCampaign.territories.find((territory) => territory.id === target.id);
+  const restoredCapital = restoredCampaign.territories.find((territory) => territory.id === capital.id);
+  assert.equal(restoredVillage?.combatState.localGarrison.spearman, 1,
+    "browser save/load must preserve the newly recruited captured-village garrison");
+  assert.equal(restoredVillage?.combatState.localBuildings.barracks, 1,
+    "browser save/load must preserve the captured village's barracks");
+  assert.equal(restoredVillage?.economyState.unitQueue.length, 0,
+    "browser save/load must preserve the completed, empty local training queue");
+  assert.equal(restoredCapital?.combatState.localGarrison.spearman,
+    returnedCapital.combatState.localGarrison.spearman,
+    "save/load must keep the capital garrison separate from the captured village");
   assert.equal(pageErrors.length, 0, "browser must not emit uncaught runtime errors: " + pageErrors.join("; "));
 
   console.log(JSON.stringify({
