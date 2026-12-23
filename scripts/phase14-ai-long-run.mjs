@@ -135,7 +135,7 @@ try {
     "AI must recruit spearmen in its captured village through the shared validated training command");
   const villageRecruitEntry = villageRecruit.economyState.unitQueue[0];
   const capitalBeforeVillageRecruit = villageRecruitTick.state.territories.find((territory) =>
-    territory.ownerFactionId === villageRecruitFixture.territories.find((item) =>
+    territory.id === villageRecruitFixture.territories.find((item) =>
       item.ownerFactionId === villageRecruitFixture.aiFactionId && item.kind === "capital").id);
   const completedVillageRecruit = tickQueues(villageRecruitTick.state, villageRecruitEntry.remainingSeconds);
   const recruitedVillage = completedVillageRecruit.state.territories.find((territory) =>
