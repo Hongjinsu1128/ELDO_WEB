@@ -7,8 +7,11 @@ try {
   const load = (path) => server.ssrLoadModule(path);
   const { createInitialState } = await load("/src/core/newGame.ts");
   const { tickSimulation } = await load("/src/core/simulation.ts");
-  const { tickAIFactions } = await load("/src/core/aiFactions.ts");
+  const { tickAIFactions, dispatchAILogistics, AI_FACTION_RULES } = await load("/src/core/aiFactions.ts");
   const { tickQueues } = await load("/src/core/queues.ts");
+  const { tickResourceTransports } = await load("/src/core/resourceTransport.ts");
+  const { findMarchPath } = await load("/src/core/pathfinding.ts");
+  const { setTerritoryOwner } = await load("/src/core/tileTerritory.ts");
   const { isGameState, getGameStateValidationReport, exportGameState, importGameState } = await load("/src/core/storage.ts");
 
   // AI uses the same legacy unlock, legacy-hall requirement, recruitment queue,
@@ -151,6 +154,111 @@ try {
     completion.settlementId === villageRecruitFixture.villageId
       && completion.completedUnits.some((entry) => entry.unitType === "spearman")),
   "AI village recruitment completion must identify the correct local settlement");
+
+  // End-to-end AI outpost logistics: capital market -> captured village stockpile
+  // -> local recruitment queues -> autonomous expansion dispatch.
+  const logisticsBase = createInitialState({ seed: "phase14-ai-village-logistics-war" });
+  const logisticsAi = logisticsBase.factions.find((faction) => faction.aiControlled);
+  const logisticsCapital = logisticsBase.territories.find((territory) =>
+    territory.ownerFactionId === logisticsAi.id && territory.kind === "capital");
+  const logisticsNeutrals = logisticsBase.territories
+    .filter((territory) => territory.ownerFactionId === null && territory.kind === "village")
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const logisticsVillageTemplate = logisticsNeutrals.find((candidate) =>
+    findMarchPath(logisticsBase, logisticsCapital.position, candidate.position) !== null
+      && logisticsNeutrals.some((target) => target.id !== candidate.id
+        && findMarchPath(logisticsBase, candidate.position, target.position) !== null));
+  assert.ok(logisticsAi && logisticsCapital && logisticsVillageTemplate,
+    "AI logistics-war fixture requires a reachable captured village and a second expansion target");
+  const logisticsOwned = setTerritoryOwner(logisticsBase, logisticsVillageTemplate.id, logisticsAi.id);
+  const logisticsState = {
+    ...logisticsOwned,
+    factions: logisticsOwned.factions.map((faction) => faction.id === logisticsAi.id
+      ? { ...faction, nextAiDecisionAt: 0 }
+      : faction.aiControlled ? { ...faction, nextAiDecisionAt: 999999 } : faction),
+    territories: logisticsOwned.territories.map((territory) => {
+      if (territory.id === logisticsCapital.id) return {
+        ...territory,
+        economyState: {
+          ...territory.economyState,
+          resources: { wood: 1000, stone: 1000, iron: 1000, food: 1000, gold: 1000 },
+          storageCapacity: { wood: 1000, stone: 1000, iron: 1000, food: 1000, gold: 1000 },
+          buildingQueue: [{ id: "ai-logistics-capital-build-busy", buildingType: "farm",
+            targetLevel: 1, remainingSeconds: 999999 }],
+          unitQueue: [{ id: "ai-logistics-capital-training-busy", unitType: "spearman",
+            quantity: 1, remainingSeconds: 999999 }],
+        },
+        combatState: { ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings, barracks: 1, trading_post: 1 },
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 } },
+      };
+      if (territory.id === logisticsVillageTemplate.id) return {
+        ...territory,
+        economyState: {
+          ...territory.economyState,
+          resources: { wood: 0, stone: 800, iron: 0, food: 0, gold: 800 },
+          storageCapacity: { wood: 800, stone: 800, iron: 800, food: 800, gold: 800 },
+          buildingQueue: [{ id: "ai-logistics-village-build-busy", buildingType: "farm",
+            targetLevel: 1, remainingSeconds: 999999 }],
+          unitQueue: [],
+        },
+        combatState: { ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings, barracks: 1 },
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 } },
+      };
+      return territory;
+    }),
+  };
+  assert.equal(isGameState(logisticsState), true,
+    "AI logistics-war fixture must satisfy canonical state validation");
+  let suppliedVillageState = logisticsState;
+  for (const expectedResource of ["food", "iron", "wood"]) {
+    const convoy = dispatchAILogistics(suppliedVillageState, logisticsAi.id,
+      suppliedVillageState.elapsedSeconds);
+    assert.equal(convoy.event?.kind, "ai_resource_transport_dispatched",
+      "AI must use its market logistics to supply an owned captured village");
+    assert.equal(convoy.event.resource, expectedResource,
+      "AI logistics must prioritize the captured village's largest local resource deficit deterministically");
+    suppliedVillageState = convoy.state;
+    const activeConvoy = suppliedVillageState.resourceTransports.find((item) =>
+      item.id === convoy.event.transportId);
+    assert.ok(activeConvoy, "AI supply convoy must enter the canonical transport queue");
+    suppliedVillageState = tickResourceTransports(suppliedVillageState, activeConvoy.remainingSeconds);
+    assert.ok(suppliedVillageState.territories.find((territory) =>
+      territory.id === logisticsVillageTemplate.id).economyState.resources[expectedResource] > 0,
+    "AI convoy arrival must credit the captured village's own local stockpile");
+  }
+  const firstVillageRecruitment = tickAIFactions(suppliedVillageState, 0);
+  let suppliedVillage = firstVillageRecruitment.state.territories.find((territory) =>
+    territory.id === logisticsVillageTemplate.id);
+  assert.equal(suppliedVillage.economyState.unitQueue[0]?.unitType, "spearman",
+    "AI must convert resources delivered by its own logistics into captured-village recruitment");
+  suppliedVillageState = tickQueues(firstVillageRecruitment.state,
+    suppliedVillage.economyState.unitQueue[0].remainingSeconds).state;
+  assert.equal(suppliedVillageState.territories.find((territory) =>
+    territory.id === logisticsVillageTemplate.id).combatState.localGarrison.spearman,
+  AI_FACTION_RULES.trainingBatchSize,
+  "completed AI recruitment must place troops in the captured village garrison");
+  const secondVillageRecruitment = tickAIFactions(suppliedVillageState,
+    AI_FACTION_RULES.decisionIntervalSeconds);
+  suppliedVillage = secondVillageRecruitment.state.territories.find((territory) =>
+    territory.id === logisticsVillageTemplate.id);
+  assert.equal(suppliedVillage.economyState.unitQueue[0]?.unitType, "spearman",
+    "AI must continue recruiting from the same captured village after the first batch");
+  suppliedVillageState = tickQueues(secondVillageRecruitment.state,
+    suppliedVillage.economyState.unitQueue[0].remainingSeconds).state;
+  const thirdVillageDecision = tickAIFactions(suppliedVillageState,
+    AI_FACTION_RULES.decisionIntervalSeconds);
+  const villageWarMarch = thirdVillageDecision.state.marches.find((march) =>
+    march.factionId === logisticsAi.id);
+  assert.ok(villageWarMarch,
+    "AI must turn locally recruited captured-village troops into an autonomous expansion march");
+  assert.deepEqual(villageWarMarch.origin, logisticsVillageTemplate.position,
+    "AI expansion must depart from the captured village that produced the troops");
+  assert.equal(villageWarMarch.units.spearman, 5,
+    "AI must dispatch the configured share of the captured village's accumulated local garrison");
+  assert.equal(isGameState(thirdVillageDecision.state), true,
+    "AI logistics, local recruitment and expansion must preserve canonical GameState validity");
 
   const runScenario = () => {
     let state = createInitialState({ seed: "phase14-ai-long-run" });
