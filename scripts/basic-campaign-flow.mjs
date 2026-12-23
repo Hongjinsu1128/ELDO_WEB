@@ -237,10 +237,9 @@ try {
   const recruitedVillage = store.getSnapshot().territories.find((territory) => territory.id === target.id);
   assert.equal(recruitedVillage.combatState.localGarrison.spearman, 10,
     "completed recruitment must add ten spearmen to the captured village's own garrison");
-  assert.equal(recruitedVillage.combatState.localGarrison.spearman,
-    store.getSnapshot().territories.find((territory) => territory.id === capital.id)
-      .combatState.localGarrison.spearman,
-    "the captured village and capital must retain independent garrison counts");
+  assert.equal(store.getSnapshot().territories.find((territory) => territory.id === capital.id)
+    .combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
+  "recruitment in the captured village must not change the capital's independent garrison");
 
   const secondTarget = store.getSnapshot().territories
     .filter((territory) => territory.ownerFactionId === null && territory.kind === "village")
