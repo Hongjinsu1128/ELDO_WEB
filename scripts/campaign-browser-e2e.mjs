@@ -16,7 +16,11 @@ async function exportCampaign() {
   ]);
   const path = await download.path();
   assert.ok(path, "campaign export must produce a downloadable save");
-  return JSON.parse(await readFile(path, "utf8"));
+  const save = JSON.parse(await readFile(path, "utf8"));
+  // Keep the utility popover from covering subsequent HUD controls. The menu
+  // is a native <details> element, so close it through its own summary control.
+  await page.locator(".hud-utility-menu summary").click();
+  return save;
 }
 
 try {
