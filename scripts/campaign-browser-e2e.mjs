@@ -115,12 +115,22 @@ try {
   await page.getByRole("button", { name: "연대기" }).click();
   await page.getByRole("button", { name: "20x", exact: true }).click();
   await page.getByRole("button", { name: "재개" }).click();
-  await page.waitForFunction((playerName) => {
-    const heading = [...document.querySelectorAll(".hud-panel-content h4")]
-      .find((element) => element.textContent?.includes("진행 중인 행군"));
-    const list = heading?.nextElementSibling;
-    return !!list && !list.textContent?.includes(playerName);
-  }, player.name, { timeout: 180000 });
+  const marchHeading = page.locator(".hud-panel-content h4")
+    .filter({ hasText: "진행 중인 행군" });
+  const marchList = marchHeading.locator("xpath=following-sibling::*[1]");
+  const returnDeadline = Date.now() + 180000;
+  let playerMarchActive = true;
+  while (Date.now() < returnDeadline) {
+    playerMarchActive = (await marchList.innerText()).includes(player.name);
+    if (!playerMarchActive) break;
+    // AI battles can also pause the shared 20x clock during the return leg.
+    // Resume those pauses so the player's returning march can finish.
+    const resume = page.getByRole("button", { name: "재개" });
+    if (await resume.isVisible().catch(() => false)) await resume.click();
+    await page.waitForTimeout(250);
+  }
+  assert.equal(playerMarchActive, false,
+    "the player's returning march did not complete before the browser E2E timeout");
 
   const completed = await exportCampaign();
   const finalState = completed.state;
