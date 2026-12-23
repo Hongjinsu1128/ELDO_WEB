@@ -124,9 +124,7 @@ function resolveFactionTemperament(
   assigned?: Readonly<Record<string, AiTemperament>>,
 ): AiTemperament {
   if (options.overrides?.[factionId]) return options.overrides[factionId];
-  const roster = assigned ?? getAiTemperaments(state.worldSeed, state.factions
-    .filter((faction) => faction.aiControlled)
-    .map((faction) => ({ factionId: faction.id, region: factionTemperamentRegion(state, faction.id) })));
+  const roster = assigned ?? getTemperamentAssignments(state);
   return roster[factionId] ?? { ambition: 0, means: 0, virtue: 0 };
 }
 
