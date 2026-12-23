@@ -95,8 +95,13 @@ try {
     territory.ownerFactionId === null && territory.kind === "village");
   assert.ok(neutralVillageTemplate, "captured-village fixture requires a neutral village to capture");
   const capturedVillageId = neutralVillageTemplate.id;
+  // Ownership changes must update both the settlement record and the canonical world-tile control map.
+  const capturedVillageOwnedState = setTerritoryOwner(initial, capturedVillageId, queueAi.id);
+  const capturedVillageOwnedTemplate = capturedVillageOwnedState.territories
+    .find((territory) => territory.id === capturedVillageId);
+  assert.ok(capturedVillageOwnedTemplate, "captured village must remain present after ownership transfer");
   const capturedVillageBase = {
-    ...neutralVillageTemplate,
+    ...capturedVillageOwnedTemplate,
     ownerFactionId: queueAi.id,
     combatState: {
       ...queueAiCapital.combatState,
@@ -111,11 +116,11 @@ try {
     },
   };
   const capturedVillageBuildFixture = {
-    ...initial,
+    ...capturedVillageOwnedState,
     // Odd decision slots run the AI construction branch; even slots prioritize recruitment.
     elapsedSeconds: AI_FACTION_RULES.decisionIntervalSeconds,
     territories: [
-      ...initial.territories.map((territory) => {
+      ...capturedVillageOwnedState.territories.map((territory) => {
         if (territory.id === queueAiCapital.id) return {
           ...territory,
           combatState: { ...territory.combatState,
@@ -151,12 +156,12 @@ try {
     "captured-village construction must debit its own stockpile rather than the capital's resources");
 
   const capturedVillageRecruitFixture = {
-    ...initial,
+    ...capturedVillageOwnedState,
     elapsedSeconds: 300,
     factions: initial.factions.map((faction) => faction.id === queueAi.id
       ? { ...faction, nextAiDecisionAt: 300 } : faction),
     territories: [
-      ...initial.territories.map((territory) => territory.id === queueAiCapital.id ? {
+      ...capturedVillageOwnedState.territories.map((territory) => territory.id === queueAiCapital.id ? {
         ...territory,
         combatState: { ...territory.combatState,
           localBuildings: { ...territory.combatState.localBuildings, barracks: 1 } },
