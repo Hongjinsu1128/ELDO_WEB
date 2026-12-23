@@ -13,6 +13,93 @@ try {
     getAiTemperamentHooks, AI_TEMPERAMENT_RULES,
   } = temperament;
 
+  const { findMarchPath, findMarchReachableTiles } = await server.ssrLoadModule("/src/core/pathfinding.ts");
+
+  // Compare the optimized one-search-per-origin selector against the previous
+  // per-target Dijkstra implementation on identical generated worlds.
+  function referenceExpansionChoice(state, factionId, dispatchShare = 0.5) {
+    if (state.marches.some((march) => march.factionId === factionId)) return null;
+    const capital = state.territories.find((territory) =>
+      territory.ownerFactionId === factionId && territory.kind === "capital");
+    if (!capital) return null;
+    const overlordId = (state.vassalRelations ?? []).find((relation) =>
+      relation.vassalFactionId === factionId)?.overlordFactionId;
+    const distance = (territory) => Math.hypot(
+      territory.position.x - capital.position.x, territory.position.y - capital.position.y,
+    );
+    const targetPool = state.territories.filter((territory) =>
+      (territory.ownerFactionId === null && (territory.kind === "village" || territory.kind === "ruin"))
+      || (territory.ownerFactionId !== null && territory.ownerFactionId !== factionId
+        && territory.ownerFactionId !== overlordId));
+    const origins = state.territories
+      .filter((territory) => territory.ownerFactionId === factionId
+        && territory.combatState !== undefined && territory.economyState !== undefined)
+      .sort((a, b) => {
+        const strength = (territory) => Object.values(territory.combatState.localGarrison)
+          .reduce((sum, count) => sum + (count ?? 0), 0);
+        return strength(b) - strength(a)
+          || Number(b.kind === "capital") - Number(a.kind === "capital")
+          || a.id.localeCompare(b.id);
+      });
+    let origin;
+    let candidates = [];
+    for (const candidateOrigin of origins) {
+      const dispatchable = Object.entries(candidateOrigin.combatState.localGarrison)
+        .reduce((sum, [unit, count]) => unit === "imperial_guard"
+          ? sum : sum + Math.floor((count ?? 0) * dispatchShare), 0);
+      if (dispatchable < 5) continue;
+      const reachable = (territory) =>
+        findMarchPath(state, candidateOrigin.position, territory.position) !== null;
+      const villages = targetPool.filter((territory) =>
+        territory.ownerFactionId === null && territory.kind === "village" && reachable(territory));
+      const ruins = targetPool.filter((territory) =>
+        territory.ownerFactionId === null && territory.kind === "ruin" && reachable(territory));
+      const hostile = targetPool.filter((territory) =>
+        territory.ownerFactionId !== null && reachable(territory));
+      const found = villages.length ? villages : ruins.length ? ruins : hostile;
+      if (found.length) { origin = candidateOrigin; candidates = found; break; }
+    }
+    if (!origin) return null;
+    const target = [...candidates].sort((a, b) =>
+      distance(a) - distance(b) || a.id.localeCompare(b.id))[0];
+    return target ? { originId: origin.id, targetId: target.id } : null;
+  }
+
+  for (const seed of ["expansion-reachability-parity-a", "expansion-reachability-parity-b",
+    "expansion-reachability-parity-c"]) {
+    const generated = createInitialState({ seed });
+    const armed = {
+      ...generated,
+      territories: generated.territories.map((territory) =>
+        territory.kind === "capital" && territory.ownerFactionId !== null
+          && generated.factions.some((faction) => faction.id === territory.ownerFactionId && faction.aiControlled)
+          ? { ...territory, combatState: { ...territory.combatState,
+              localGarrison: { ...territory.combatState.localGarrison, spearman: 20 } } }
+          : territory),
+    };
+    for (const faction of armed.factions.filter((item) => item.aiControlled)) {
+      const expected = referenceExpansionChoice(armed, faction.id);
+      const reachable = findMarchReachableTiles(armed,
+        armed.territories.find((territory) => territory.ownerFactionId === faction.id
+          && territory.kind === "capital").position);
+      for (const target of armed.territories) {
+        const legacyReachable = findMarchPath(armed,
+          armed.territories.find((territory) => territory.ownerFactionId === faction.id
+            && territory.kind === "capital").position, target.position) !== null;
+        assert.equal(reachable.has(target.position.x + "," + target.position.y), legacyReachable,
+          `reachable set mismatch for ${seed}/${faction.id}/${target.id}`);
+      }
+      const actualState = tickAIFactions(armed, 300).state;
+      const actualMarch = actualState.marches.find((march) => march.factionId === faction.id);
+      const actualTarget = actualMarch && armed.territories.find((territory) =>
+        territory.position.x === actualMarch.destination.x && territory.position.y === actualMarch.destination.y);
+      assert.deepEqual(actualTarget ? { originId: armed.territories.find((territory) =>
+        territory.position.x === actualMarch.origin.x && territory.position.y === actualMarch.origin.y)?.id,
+        targetId: actualTarget.id } : null, expected,
+      `AI expansion target/origin changed for ${seed}/${faction.id}`);
+    }
+  }
+
   assert.equal(AI_TEMPERAMENT_ENABLED, false, "temperament must remain disabled by default");
   const a = getAiTemperament("stable-seed", "ai_001", "north");
   assert.deepEqual(a, getAiTemperament("stable-seed", "ai_001", "north"));
