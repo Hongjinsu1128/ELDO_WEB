@@ -74,13 +74,47 @@ function temperamentEnabled(options: AITemperamentRuntimeOptions): boolean {
   return options.enabled ?? AI_TEMPERAMENT_ENABLED;
 }
 
-function factionTemperamentRegion(state: GameState, factionId: string): AiTemperamentRegion | undefined {
-  const capital = state.territories.find((territory) => territory.ownerFactionId === factionId
-    && territory.kind === "capital");
-  if (!capital) return undefined;
-  const tile = state.worldTiles.find((item) => item.x === capital.position.x && item.y === capital.position.y);
-  return tile && ["north", "south", "west", "east"].includes(tile.climateZone)
-    ? tile.climateZone as AiTemperamentRegion : undefined;
+const temperamentWorldTileIndexCache = new WeakMap<object, ReadonlyMap<string, GameState["worldTiles"][number]>>();
+const temperamentRosterCache = new WeakMap<object, Map<string, Readonly<Record<string, AiTemperament>>>>();
+
+function getTemperamentWorldTileIndex(state: GameState): ReadonlyMap<string, GameState["worldTiles"][number]> {
+  const cached = temperamentWorldTileIndexCache.get(state.worldTiles);
+  if (cached) return cached;
+  const index = new Map(state.worldTiles.map((tile) => [String(tile.x) + "," + String(tile.y), tile]));
+  temperamentWorldTileIndexCache.set(state.worldTiles, index);
+  return index;
+}
+
+/** Reuses a deterministic roster for unchanged world seed, AI roster and capital regions. */
+function getTemperamentAssignments(state: GameState): Readonly<Record<string, AiTemperament>> {
+  let worldCache = temperamentRosterCache.get(state.worldTiles);
+  if (!worldCache) {
+    worldCache = new Map();
+    temperamentRosterCache.set(state.worldTiles, worldCache);
+  }
+
+  const capitalsByFaction = new Map<string, { x: number; y: number }>();
+  for (const territory of state.territories) {
+    if (territory.kind === "capital" && territory.ownerFactionId !== null) {
+      capitalsByFaction.set(territory.ownerFactionId, territory.position);
+    }
+  }
+  const tileIndex = getTemperamentWorldTileIndex(state);
+  const seeds = state.factions.filter((faction) => faction.aiControlled).map((faction) => {
+    const capital = capitalsByFaction.get(faction.id);
+    const tile = capital ? tileIndex.get(String(capital.x) + "," + String(capital.y)) : undefined;
+    const region = tile && ["north", "south", "west", "east"].includes(tile.climateZone)
+      ? tile.climateZone as AiTemperamentRegion : undefined;
+    return { factionId: faction.id, region };
+  });
+  const signature = state.worldSeed + "|" + seeds
+    .map((seed) => seed.factionId + ":" + (seed.region ?? "-")).join("|");
+  const cached = worldCache.get(signature);
+  if (cached) return cached;
+
+  const assigned = getAiTemperaments(state.worldSeed, seeds);
+  worldCache.set(signature, assigned);
+  return assigned;
 }
 
 function resolveFactionTemperament(
@@ -837,12 +871,10 @@ export function tickAIFactions(
   }
   const now = state.elapsedSeconds + dtSeconds;
   let next: GameState = { ...state };
-  // Temperament assignment is immutable for this campaign tick. Compute the
-  // roster once instead of regenerating it separately for every AI faction.
+  // Temperament assignment is deterministic for an unchanged world roster.
+  // Cache it across ticks; rebuild only if AI membership or a capital region changes.
   const temperamentAssignments = temperamentEnabled(temperamentOptions)
-    ? getAiTemperaments(next.worldSeed, next.factions
-      .filter((faction) => faction.aiControlled)
-      .map((faction) => ({ factionId: faction.id, region: factionTemperamentRegion(next, faction.id) })))
+    ? getTemperamentAssignments(next)
     : undefined;
   const events: AIFactionEvent[] = [];
   const activeRelations: VassalRelation[] = [];
