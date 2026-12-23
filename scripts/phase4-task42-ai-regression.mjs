@@ -4,7 +4,7 @@ import { createServer } from "vite";
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom" });
 try {
   const { createInitialState } = await server.ssrLoadModule("/src/core/newGame.ts");
-  const { initializeAIFactions, establishVassalage, requestJointAttack, tickAIFactions,
+  const { AI_FACTION_RULES, initializeAIFactions, establishVassalage, requestJointAttack, tickAIFactions,
     calculateVassalAcceptanceScore, getVassalState, setVassalTributePolicy, getVassalDecisionRoll,
     chooseAICombatOrder } =
     await server.ssrLoadModule("/src/core/aiFactions.ts");
