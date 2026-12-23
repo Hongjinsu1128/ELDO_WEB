@@ -80,6 +80,27 @@ try {
     "AI assessment must carry the exact canonical output hash used by the saved replay");
   assert.equal(defenderAssessment.snapshotHash, replay.snapshotHash,
     "AI assessment must carry the exact input snapshot hash");
+  // Re-ticking the committed arrival state must not replay the same battle.
+  // This guards the simulation boundary, not only the lower-level settlement idempotency helper.
+  const battleReplayCount = first.state.combatReplays?.length ?? 0;
+  const battleChronicleCount = first.state.chronicle.filter((event) =>
+    event.type === "battle_resolved" && event.territoryId === target.id).length;
+  const afterArrivalTick = tickSimulation(first.state, { dtSeconds: 0 });
+  assert.equal(afterArrivalTick.resolvedBattles.length, 0,
+    "a march already transitioned to returning must not resolve its arrival battle again");
+  assert.equal(afterArrivalTick.state.combatReplays?.length ?? 0, battleReplayCount,
+    "re-ticking a settled arrival must not append a duplicate Combat V2 replay");
+  assert.equal(afterArrivalTick.state.chronicle.filter((event) =>
+    event.type === "battle_resolved" && event.territoryId === target.id).length, battleChronicleCount,
+    "re-ticking a settled arrival must not append a duplicate battle chronicle event");
+  assert.deepEqual(
+    afterArrivalTick.state.territories.find((territory) => territory.id === target.id).combatState.localGarrison,
+    first.state.territories.find((territory) => territory.id === target.id).combatState.localGarrison,
+    "re-ticking a settled arrival must not apply defender casualties twice",
+  );
+  assert.equal(isGameState(afterArrivalTick.state), true,
+    "duplicate-arrival protection must preserve GameState validity");
+
   const strategicState = {
     ...first.state,
     territories: first.state.territories.map((territory) => territory.id === target.id
