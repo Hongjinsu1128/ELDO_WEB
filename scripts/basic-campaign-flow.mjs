@@ -206,8 +206,8 @@ try {
     "the captured village must receive its additional local stone supply");
   assert.equal(suppliedMilitaryVillage.economyState.resources.iron, 20,
     "the captured village must receive its own iron for recruitment");
-  assert.equal(suppliedMilitaryVillage.economyState.resources.food, 20,
-    "the captured village must receive its own food for recruitment");
+  assert.ok(suppliedMilitaryVillage.economyState.resources.food >= 20,
+    "the captured village must receive enough local food for recruitment, including any production during transit");
 
   const villageBarracks = store.dispatch({
     type: "EnqueueBuilding",
