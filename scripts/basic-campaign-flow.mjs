@@ -278,12 +278,19 @@ try {
   const villageBattle = villageMilitaryFinal.chronicle.find((event) =>
     event.type === "battle_resolved" && event.territoryId === secondTarget.id);
   assert.ok(villageBattle, "the captured-village assault must resolve and persist a battle result");
-  assert.equal(villageMilitaryFinal.territories.find((territory) => territory.id === target.id)
-    .combatState.localGarrison.spearman, 1 + 9 - villageBattle.data.attackerLosses,
-  "surviving spearmen must return to the captured village that dispatched them, alongside its remaining defender");
-  assert.equal(villageMilitaryFinal.territories.find((territory) => territory.id === capital.id)
-    .combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
-  "the captured-village return must not alter the capital garrison");
+  const finalVillage = villageMilitaryFinal.territories.find((territory) => territory.id === target.id);
+  const finalCapital = villageMilitaryFinal.territories.find((territory) => territory.id === capital.id);
+  const survivingVillageMarch = 9 - villageBattle.data.attackerLosses;
+  if (finalVillage.ownerFactionId === player.id) {
+    assert.equal(finalVillage.combatState.localGarrison.spearman, 1 + survivingVillageMarch,
+      "surviving spearmen must return to their still-owned captured-village origin");
+    assert.equal(finalCapital.combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
+      "a return to the captured village must not alter the capital garrison");
+  } else {
+    assert.equal(finalCapital.combatState.localGarrison.spearman,
+      10 - battleEvent.data.attackerLosses + survivingVillageMarch,
+      "when the origin changes hands during travel, surviving spearmen must return to the faction capital");
+  }
   assert.equal(core.isValidGameState(villageMilitaryFinal), true,
     "captured-village recruitment, assault and return must preserve canonical GameState validity");
   assert.equal(core.isValidGameState(store.getSnapshot()), true,
