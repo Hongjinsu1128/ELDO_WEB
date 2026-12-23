@@ -148,6 +148,82 @@ try {
   assert.ok((finalState.combatReplays ?? []).length > 0,
     "the browser campaign must persist a Combat V2 replay");
 
+  // A captured village starts with no buildings or stockpile. Build a market
+  // in the capital, then use the real transport UI to deliver local resources
+  // before constructing a barracks and recruiting directly into that village.
+  async function advanceGame(seconds) {
+    const deadline = Date.now() + seconds * 1000;
+    while (Date.now() < deadline) {
+      const resume = page.getByRole("button", { name: "재개" });
+      if (await resume.isVisible().catch(() => false)) await resume.click();
+      await page.waitForTimeout(200);
+    }
+  }
+
+  await page.getByRole("button", { name: /마을 관리/ }).click();
+  await page.getByLabel("관리 정착지").selectOption(capital.id);
+  await page.locator(".village-site").filter({ hasText: "교역소" }).click();
+  await page.getByRole("button", { name: "건설 대기열 추가" }).click();
+  await page.getByText(new RegExp(capital.id + ": 교역소 건설을 예약했습니다")).waitFor();
+  await advanceGame(5);
+  let logisticsState = (await exportCampaign()).state;
+  const logisticsCapital = logisticsState.territories.find((territory) => territory.id === capital.id);
+  assert.equal(logisticsCapital?.combatState.localBuildings.trading_post, 1,
+    "the capital market must finish construction before it can dispatch resources");
+
+  const transportDistance = Math.abs(capital.position.x - target.position.x)
+    + Math.abs(capital.position.y - target.position.y);
+  const transportTravelSeconds = Math.max(60, transportDistance * 60);
+  const deliveries = [
+    ["wood", 120],
+    ["stone", 70],
+    ["iron", 2],
+    ["food", 2],
+  ];
+  await page.getByLabel("출발 정착지").selectOption(capital.id);
+  await page.getByLabel("도착 정착지").selectOption(target.id);
+  for (const [resource, amount] of deliveries) {
+    await page.getByLabel("수송 자원").selectOption(resource);
+    await page.getByLabel(/수송 수량/).fill(String(amount));
+    await page.getByRole("button", { name: "자원 수송 출발" }).click();
+    await page.getByText(new RegExp("수송을 시작했습니다")).waitFor();
+    await advanceGame(Math.ceil(transportTravelSeconds / 20) + 2);
+    logisticsState = (await exportCampaign()).state;
+    const destination = logisticsState.territories.find((territory) => territory.id === target.id);
+    assert.ok(destination?.economyState.resources[resource] >= amount,
+      target.id + " must receive transported " + resource + " before local construction/training");
+    assert.equal((logisticsState.resourceTransports ?? []).length, 0,
+      "each delivery must complete before the next convoy is dispatched");
+  }
+
+  await page.getByLabel("관리 정착지").selectOption(target.id);
+  await page.locator(".village-building-barracks").click();
+  await page.getByRole("button", { name: "건설 대기열 추가" }).click();
+  await page.getByText(new RegExp(target.id + ": 병영 건설을 예약했습니다")).waitFor();
+  await advanceGame(5);
+  logisticsState = (await exportCampaign()).state;
+  const villageBeforeTraining = logisticsState.territories.find((territory) => territory.id === target.id);
+  assert.equal(villageBeforeTraining?.combatState.localBuildings.barracks, 1,
+    "the captured village must have its own completed barracks");
+  assert.equal(villageBeforeTraining?.combatState.localGarrison.spearman ?? 0, 0,
+    "captured-village recruitment must not be confused with the returning capital garrison");
+
+  await page.getByRole("button", { name: "군사" }).click();
+  await page.getByLabel("훈련 정착지").selectOption(target.id);
+  await page.getByLabel("훈련 수량").fill("1");
+  await page.getByRole("button", { name: "훈련 시작" }).click();
+  await page.getByText(new RegExp(target.id + ": 창병 1명 훈련을 시작했습니다")).waitFor();
+  await advanceGame(3);
+  const recruitedState = (await exportCampaign()).state;
+  const recruitedVillage = recruitedState.territories.find((territory) => territory.id === target.id);
+  assert.equal(recruitedVillage?.combatState.localGarrison.spearman, 1,
+    "a spearman recruited in the captured village must enter that village's local garrison");
+  assert.equal(recruitedVillage?.economyState.unitQueue.length, 0,
+    "completed local recruitment must leave no stale training queue");
+  const recruitmentCapital = recruitedState.territories.find((territory) => territory.id === capital.id);
+  assert.equal(recruitmentCapital?.combatState.localGarrison.spearman, returnedCapital.combatState.localGarrison.spearman,
+    "local village recruitment must not modify the capital garrison");
+
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await page.getByText("저장 완료", { exact: true }).waitFor({ timeout: 10000 });
   await page.reload({ waitUntil: "networkidle" });
