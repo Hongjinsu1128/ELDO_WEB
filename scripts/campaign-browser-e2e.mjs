@@ -175,7 +175,12 @@ try {
   await page.getByRole("button", { name: /마을 관리/ }).click();
   await page.getByLabel("관리 정착지").selectOption(capital.id);
   await page.locator(".village-site").filter({ hasText: "교역소" }).click();
-  await page.getByRole("button", { name: "건설 대기열 추가" }).click();
+  const enqueueConstruction = page.getByRole("button", { name: "건설 대기열 추가" });
+  // The HUD header is sticky in the campaign layout. Center the control in
+  // the scroll viewport before clicking so the header cannot intercept it.
+  await enqueueConstruction.evaluate((element) =>
+    element.scrollIntoView({ block: "center", inline: "nearest" }));
+  await enqueueConstruction.click();
   await page.getByText(new RegExp(capital.id + ": 교역소 건설을 예약했습니다")).waitFor();
   await advanceGame(5);
   let logisticsState = (await exportCampaign()).state;
