@@ -11,7 +11,7 @@ try {
   const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
   const { tickMarches, dispatchMarch, dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
   const { findMarchPath } = await server.ssrLoadModule("/src/core/pathfinding.ts");
-  const { enqueueBuilding, enqueueUnitTraining } = await server.ssrLoadModule("/src/core/queues.ts");
+  const { enqueueBuilding, enqueueUnitTraining, tickQueues } = await server.ssrLoadModule("/src/core/queues.ts");
   const { calculateEconomyRates } = await server.ssrLoadModule("/src/core/economy.ts");
   const { isGameState, getGameStateValidationReport } = await server.ssrLoadModule("/src/core/storage.ts");
   const { checkCoronationEligibility, performCoronation, getWorldRegionId,
@@ -255,14 +255,37 @@ try {
         ...territory,
         combatState: { ...territory.combatState,
           localBuildings: { ...territory.combatState.localBuildings, barracks: 1 },
-          localGarrison: { spearman: 20, archer: 0, cavalry: 0, ram: 0, catapult: 0 },
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 },
         },
       };
       return territory;
     }),
   };
+  // Recruit the march force through the shared validated command, complete its local queue,
+  // then verify autonomous AI expansion uses those newly trained troops.
+  const capturedVillageMarchRecruitment = executeFactionCommand(capturedVillageMarchFixture, {
+    type: "EnqueueUnitTraining",
+    factionId: queueAi.id,
+    unitType: "spearman",
+    quantity: 10,
+    queueId: `ai-march-training-${queueAi.id}-${capturedVillageId}`,
+    settlementId: capturedVillageId,
+  });
+  assert.equal(capturedVillageMarchRecruitment.ok, true,
+    `captured-village march troops must be recruited through the shared command path: ${capturedVillageMarchRecruitment.ok ? "" : capturedVillageMarchRecruitment.detail}`);
+  const capturedVillageMarchTraining = capturedVillageMarchRecruitment.state.territories
+    .find((territory) => territory.id === capturedVillageId).economyState.unitQueue[0];
+  assert.ok(capturedVillageMarchTraining, "newly recruited AI march force must have a local training queue entry");
+  const capturedVillageMarchRecruitmentCompletion = tickQueues(
+    capturedVillageMarchRecruitment.state, capturedVillageMarchTraining.remainingSeconds);
+  assert.equal(capturedVillageMarchRecruitmentCompletion.state.territories
+    .find((territory) => territory.id === capturedVillageId).combatState.localGarrison.spearman, 10,
+  "completed local recruitment must place all newly trained spearmen in the captured village garrison");
+  assert.equal(isGameState(capturedVillageMarchRecruitmentCompletion.state), true,
+    "completed captured-village recruitment must preserve canonical game-state validity");
+
   // Keep this baseline regression independent from the separately validated optional temperament mode.
-  const capturedVillageMarchTick = tickAIFactions(capturedVillageMarchFixture, 0, { enabled: false });
+  const capturedVillageMarchTick = tickAIFactions(capturedVillageMarchRecruitmentCompletion.state, 0, { enabled: false });
   assert.equal(isGameState(capturedVillageMarchFixture), true,
     "AI captured-village dispatch fixture must satisfy canonical game-state validation");
   const capturedVillageMarch = capturedVillageMarchTick.state.marches
@@ -273,8 +296,8 @@ try {
     "AI must dispatch from the captured settlement with the strongest local garrison");
   const capturedVillageMarchOrigin = capturedVillageMarchTick.state.territories
     .find((territory) => territory.id === capturedVillageId);
-  assert.equal(capturedVillageMarchOrigin.combatState.localGarrison.spearman, 10,
-    "AI dispatch must debit the captured village garrison through the shared march command");
+  assert.equal(capturedVillageMarchOrigin.combatState.localGarrison.spearman, 5,
+    "AI dispatch must debit half of the ten newly recruited spearmen from the captured village garrison");
   assert.equal(isGameState(capturedVillageMarchTick.state), true,
     "AI captured-village dispatch must preserve canonical tile ownership and valid game state");
 
@@ -293,8 +316,8 @@ try {
   "AI expansion march must complete its return leg");
   assert.equal(aiMarchReturn.state.territories.find((territory) => territory.id === capturedVillageId)
     .combatState.localGarrison.spearman,
-    10 + (aiReturningMarch.units.spearman ?? 0),
-    "surviving AI troops must return to the captured settlement that dispatched them");
+    5 + (aiReturningMarch.units.spearman ?? 0),
+    "surviving newly recruited AI troops must return to the captured settlement that dispatched them");
   assert.equal(isGameState(aiMarchReturn.state), true,
     "AI battle and return flow must preserve canonical save-valid state");
 
