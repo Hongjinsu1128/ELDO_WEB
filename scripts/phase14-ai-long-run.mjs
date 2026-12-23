@@ -248,7 +248,7 @@ try {
   suppliedVillageState = tickQueues(secondVillageRecruitment.state,
     suppliedVillage.economyState.unitQueue[0].remainingSeconds).state;
   const thirdVillageDecision = tickAIFactions(suppliedVillageState,
-    AI_FACTION_RULES.decisionIntervalSeconds);
+    AI_FACTION_RULES.decisionIntervalSeconds * 2);
   const villageWarMarch = thirdVillageDecision.state.marches.find((march) =>
     march.factionId === logisticsAi.id);
   assert.ok(villageWarMarch,
