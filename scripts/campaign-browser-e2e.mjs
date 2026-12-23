@@ -91,28 +91,26 @@ try {
   await page.getByText(new RegExp(target.id + " 방향으로 ASSAULT 출정했습니다\\." )).waitFor();
   await page.getByRole("button", { name: "재개" }).click();
 
-  const battleAlert = page.locator(".hud-battle-alert");
+  await page.getByRole("button", { name: "연대기" }).click();
+  const targetBattle = page.locator(".hud-queue li")
+    .filter({ has: page.locator("strong", { hasText: target.id }) });
   const battleDeadline = Date.now() + 180000;
   let battleText = "";
   while (Date.now() < battleDeadline) {
-    if (await battleAlert.isVisible().catch(() => false)) {
-      battleText = await battleAlert.innerText();
-      if (battleText.includes(target.id)) break;
-      // Other factions may resolve battles first at 20x and pause the shared
-      // clock. Dismiss unrelated notifications and resume until our target
-      // settlement's battle is reported.
-      await page.getByRole("button", { name: "알림 닫기" }).click();
-      const resume = page.getByRole("button", { name: "재개" });
-      if (await resume.isVisible().catch(() => false)) await resume.click();
-      battleText = "";
+    if (await targetBattle.count()) {
+      battleText = await targetBattle.first().innerText();
+      break;
     }
+    // Runtime automatically pauses at 20x whenever any faction resolves a
+    // battle. The HUD exposes those events in Chronicle rather than a toast.
+    const resume = page.getByRole("button", { name: "재개" });
+    if (await resume.isVisible().catch(() => false)) await resume.click();
     await page.waitForTimeout(250);
   }
   assert.ok(battleText.includes(target.id),
-    "no battle report arrived for selected neutral village " + target.id + "; last alert: " + battleText);
+    "no Chronicle battle event arrived for selected neutral village " + target.id);
   assert.ok(battleText.includes("점령"), "successful assault must report the village capture");
 
-  await page.getByRole("button", { name: "연대기" }).click();
   await page.getByRole("button", { name: "20x", exact: true }).click();
   await page.getByRole("button", { name: "재개" }).click();
   const marchHeading = page.locator(".hud-panel-content h4")
