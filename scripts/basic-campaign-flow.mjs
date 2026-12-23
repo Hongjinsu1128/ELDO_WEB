@@ -255,13 +255,13 @@ try {
     originTerritoryId: target.id,
     combatOrder: "assault",
     marchId: "campaign-flow-captured-village-assault",
-    units: { spearman: 10 },
+    units: { spearman: 9 },
   });
   assert.equal(villageMarch.ok, true,
     villageMarch.detail ?? "captured-village garrison dispatch rejected");
   assert.equal(store.getSnapshot().territories.find((territory) => territory.id === target.id)
-    .combatState.localGarrison.spearman, 0,
-  "dispatch must debit the captured village's own local garrison");
+    .combatState.localGarrison.spearman, 1,
+  "dispatch must debit nine spearmen while leaving one local defender in the captured village");
   assert.equal(store.getSnapshot().territories.find((territory) => territory.id === capital.id)
     .combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
   "dispatch from a captured village must not debit the capital garrison");
@@ -279,8 +279,8 @@ try {
     event.type === "battle_resolved" && event.territoryId === secondTarget.id);
   assert.ok(villageBattle, "the captured-village assault must resolve and persist a battle result");
   assert.equal(villageMilitaryFinal.territories.find((territory) => territory.id === target.id)
-    .combatState.localGarrison.spearman, 10 - villageBattle.data.attackerLosses,
-  "surviving spearmen must return to the captured village that dispatched them");
+    .combatState.localGarrison.spearman, 1 + 9 - villageBattle.data.attackerLosses,
+  "surviving spearmen must return to the captured village that dispatched them, alongside its remaining defender");
   assert.equal(villageMilitaryFinal.territories.find((territory) => territory.id === capital.id)
     .combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
   "the captured-village return must not alter the capital garrison");
