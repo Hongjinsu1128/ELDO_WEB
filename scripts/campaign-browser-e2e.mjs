@@ -228,8 +228,10 @@ try {
   assert.equal(recruitmentCapital?.combatState.localGarrison.spearman, returnedCapital.combatState.localGarrison.spearman,
     "local village recruitment must not modify the capital garrison");
 
+  await page.locator(".hud-utility-menu summary").click();
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await page.getByText("저장 완료", { exact: true }).waitFor({ timeout: 10000 });
+  await page.locator(".hud-utility-menu summary").click();
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "새로운 여정" }).waitFor();
   await page.getByRole("button", { name: "왕국 이어하기" }).click();
