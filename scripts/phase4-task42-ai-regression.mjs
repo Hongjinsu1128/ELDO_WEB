@@ -196,7 +196,7 @@ try {
   };
   const capturedVillageTrainingExpected = enqueueUnitTraining(
     capturedVillageRecruitFixture, queueAi.id, "spearman", 5,
-    `ai-captured-village-training-${queueAi.id}`, capturedVillageId);
+    `ai-training-${queueAi.id}-300-${capturedVillageId}`, capturedVillageId);
   const capturedVillageTrainingTick = tickAIFactions(capturedVillageRecruitFixture, 0);
   const capturedVillageAfterTraining = capturedVillageTrainingTick.state.territories
     .find((territory) => territory.id === capturedVillageId);
