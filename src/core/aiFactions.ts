@@ -684,6 +684,10 @@ function dispatchAutonomousExpansion(
   let origin: (typeof originCandidates)[number] | undefined;
   let candidates: GameState["territories"] = [];
   for (const candidateOrigin of originCandidates) {
+    const dispatchableCount = Object.entries(candidateOrigin.combatState!.localGarrison)
+      .reduce((sum, [unitType, garrison]) => unitType === "imperial_guard"
+        ? sum : sum + Math.floor((garrison ?? 0) * dispatchShare), 0);
+    if (dispatchableCount < 5) continue;
     const reachable = (territory: GameState["territories"][number]): boolean =>
       findMarchPath(state, candidateOrigin.position, territory.position) !== null;
     const neutralVillages = targetPool.filter((territory) =>
