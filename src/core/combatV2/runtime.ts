@@ -29,11 +29,29 @@ export interface RuntimeCombatOutcome {
 }
 
 function originTerritoryFor(state: GameState, march: MarchState): TerritoryState {
+  // Ownership can change while a march is travelling. Its departure point is
+  // immutable historical context for combat/replay and must not invalidate an
+  // already-dispatched order.
   const origin = state.territories.find((territory) =>
-    territory.position.x === march.origin.x && territory.position.y === march.origin.y
-    && territory.ownerFactionId === march.factionId);
-  if (!origin) throw new Error(`March ${march.id} no longer has an owned origin settlement.`);
+    territory.position.x === march.origin.x && territory.position.y === march.origin.y);
+  if (!origin) throw new Error(`March ${march.id} references a missing origin settlement.`);
   return origin;
+}
+
+function lootReturnSettlementFor(
+  state: GameState,
+  march: MarchState,
+  origin: TerritoryState,
+): TerritoryState | null {
+  if (origin.ownerFactionId === march.factionId) return origin;
+  // If the departure settlement changed hands in transit, raid loot must not
+  // be deposited into the new owner's stockpile. Use the attacker's capital,
+  // then its first owned settlement, as a deterministic fallback.
+  return state.territories.find((territory) =>
+    territory.ownerFactionId === march.factionId && territory.kind === "capital")
+    ?? state.territories.filter((territory) => territory.ownerFactionId === march.factionId)
+      .sort((a, b) => a.id.localeCompare(b.id))[0]
+    ?? null;
 }
 
 function stackLosses(result: ReturnType<typeof resolveCombat>, ownerFactionId: string): number {
@@ -71,6 +89,7 @@ export function resolveMarchCombatV2(
   const attackerFaction = state.factions.find((item) => item.id === march.factionId);
   if (!attackerFaction) throw new Error(`Unknown attacking faction: ${march.factionId}`);
   const origin = originTerritoryFor(state, march);
+  const lootReturnSettlement = lootReturnSettlementFor(state, march, origin);
   const commandType: CombatCommandType = march.combatOrder ?? "assault";
 
   let world = createCombatWorldFromGameState(state);
@@ -156,11 +175,11 @@ export function resolveMarchCombatV2(
     const targetAvailable = target.economyState
       ? decimalToQ(String(target.economyState.resources[resource]))
       : factionAvailable;
-    const originCapacity = origin.economyState
-      ? decimalToQ(String(Math.max(0, origin.economyState.storageCapacity[resource]
-        - origin.economyState.resources[resource]
-        - getReservedTransportStorage(state, origin.id, resource))))
-      : factionAvailable;
+    const originCapacity = lootReturnSettlement?.economyState
+      ? decimalToQ(String(Math.max(0, lootReturnSettlement.economyState.storageCapacity[resource]
+        - lootReturnSettlement.economyState.resources[resource]
+        - getReservedTransportStorage(state, lootReturnSettlement.id, resource))))
+      : 0n;
     return [resource, [factionAvailable, targetAvailable, originCapacity].reduce((minimum, amount) =>
       amount < minimum ? amount : minimum, factionAvailable)];
   })) as Record<ResourceType, bigint>;
@@ -254,7 +273,7 @@ export function resolveMarchCombatV2(
   const lootAmounts = Object.fromEntries(RESOURCES.map((resource) =>
     [resource, Number(qToDecimal(result.lootQ[resource]))])) as ResourceAmounts;
   const territoriesAfterLoot = state.territories.map((territory) => {
-    if (territory.id === origin.id) {
+    if (lootReturnSettlement && territory.id === lootReturnSettlement.id) {
       const resources = { ...territory.economyState.resources };
       for (const resource of RESOURCES) resources[resource] += lootAmounts[resource];
       return { ...territory, economyState: { ...territory.economyState, resources } };
