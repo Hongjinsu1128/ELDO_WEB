@@ -256,6 +256,26 @@ try {
   assert.equal(isGameState(capturedVillageMarchTick.state), true,
     "AI captured-village dispatch must preserve canonical tile ownership and valid game state");
 
+  // Exercise the same end-to-end arrival/battle/return orchestration for an AI march.
+  const aiMarchArrival = tickSimulation(capturedVillageMarchTick.state, {
+    dtSeconds: capturedVillageMarch.remainingSeconds,
+  });
+  assert.ok(aiMarchArrival.resolvedBattles.some((battle) => battle.marchId === capturedVillageMarch.id),
+    "AI expansion march arrival must enter the canonical battle resolver");
+  const aiReturningMarch = aiMarchArrival.state.marches.find((march) => march.id === capturedVillageMarch.id);
+  assert.ok(aiReturningMarch && aiReturningMarch.status === "returning",
+    "surviving AI expansion troops must enter the return leg after battle resolution");
+  const aiMarchReturn = tickMarches(aiMarchArrival.state, aiReturningMarch.remainingSeconds);
+  assert.ok(aiMarchReturn.events.some((event) => event.marchId === capturedVillageMarch.id
+    && event.kind === "returned_home"),
+  "AI expansion march must complete its return leg");
+  assert.equal(aiMarchReturn.state.territories.find((territory) => territory.id === capturedVillageId)
+    .combatState.localGarrison.spearman,
+    10 + (aiReturningMarch.units.spearman ?? 0),
+    "surviving AI troops must return to the captured settlement that dispatched them");
+  assert.equal(isGameState(aiMarchReturn.state), true,
+    "AI battle and return flow must preserve canonical save-valid state");
+
   const factions = initial.factions.map((f) => f.id === player.id ? { ...f, isKing: true } : f);
   const hostile = initial.factions.find((f) => f.id !== player.id);
   assert.ok(hostile, "fixture needs a hostile faction");
