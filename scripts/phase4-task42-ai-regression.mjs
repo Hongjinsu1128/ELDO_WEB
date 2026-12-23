@@ -646,13 +646,16 @@ try {
   const secondTarget = initial.territories.find((territory) =>
     territory.kind === "village" && territory.id !== ownedOutpost.id);
   assert.ok(ownedOutpost && secondTarget, "settlement-local march test needs two villages");
+  const localGarrisonOwnedState = setTerritoryOwner(initial, ownedOutpost.id, pathPlayer.id);
   const localGarrisonState = {
-    ...initial,
-    territories: initial.territories.map((territory) => territory.id === ownedOutpost.id
-      ? { ...territory, ownerFactionId: pathPlayer.id,
+    ...localGarrisonOwnedState,
+    territories: localGarrisonOwnedState.territories.map((territory) => territory.id === ownedOutpost.id
+      ? { ...territory,
         combatState: { ...territory.combatState, localGarrison: { spearman: 7 } } }
       : territory),
   };
+  assert.equal(isGameState(localGarrisonState), true,
+    "settlement-local garrison fixture must preserve canonical tile ownership");
   assert.equal(calculateEconomyRates(localGarrisonState)[pathPlayer.id].food, -12,
     "upkeep must include capital and non-capital local garrisons exactly once");
   const outpostDispatch = dispatchMarchToTerritory(localGarrisonState, {
