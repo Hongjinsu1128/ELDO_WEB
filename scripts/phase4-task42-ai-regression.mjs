@@ -202,9 +202,17 @@ try {
       } : territory),
     ],
   };
-  const capturedVillageTrainingExpected = enqueueUnitTraining(
-    capturedVillageRecruitFixture, queueAi.id, "spearman", 5,
-    `ai-training-${queueAi.id}-300-${capturedVillageId}`, capturedVillageId);
+  const capturedVillageTrainingCommand = executeFactionCommand(capturedVillageRecruitFixture, {
+    type: "EnqueueUnitTraining",
+    factionId: queueAi.id,
+    unitType: "spearman",
+    quantity: 5,
+    queueId: `ai-training-${queueAi.id}-300-${capturedVillageId}`,
+    settlementId: capturedVillageId,
+  });
+  assert.equal(capturedVillageTrainingCommand.ok, true,
+    `captured-village recruitment must be accepted by the shared player/AI command path: ${capturedVillageTrainingCommand.ok ? "" : capturedVillageTrainingCommand.detail}`);
+  const capturedVillageTrainingExpected = capturedVillageTrainingCommand.state;
   const capturedVillageTrainingTick = tickAIFactions(capturedVillageRecruitFixture, 0);
   const capturedVillageAfterTraining = capturedVillageTrainingTick.state.territories
     .find((territory) => territory.id === capturedVillageId);
