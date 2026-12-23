@@ -11,7 +11,7 @@ try {
   const { tickSimulation } = await server.ssrLoadModule("/src/core/simulation.ts");
   const { tickMarches, dispatchMarch, dispatchMarchToTerritory } = await server.ssrLoadModule("/src/core/march.ts");
   const { findMarchPath } = await server.ssrLoadModule("/src/core/pathfinding.ts");
-  const { enqueueBuilding, enqueueUnitTraining, tickQueues } = await server.ssrLoadModule("/src/core/queues.ts");
+  const { enqueueBuilding, enqueueUnitTraining, tickQueues, UNIT_QUEUE_RULES } = await server.ssrLoadModule("/src/core/queues.ts");
   const { calculateEconomyRates } = await server.ssrLoadModule("/src/core/economy.ts");
   const { isGameState, getGameStateValidationReport } = await server.ssrLoadModule("/src/core/storage.ts");
   const { checkCoronationEligibility, performCoronation, getWorldRegionId,
@@ -256,6 +256,20 @@ try {
         combatState: { ...territory.combatState,
           localBuildings: { ...territory.combatState.localBuildings, barracks: 1 },
           localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 },
+        },
+        economyState: {
+          ...territory.economyState,
+          // A neutral village starts with no stockpile. Supply only the exact
+          // local resources needed for this test's ten-spearman recruitment.
+          resources: {
+            ...territory.economyState.resources,
+            wood: Math.max(territory.economyState.resources.wood,
+              (UNIT_QUEUE_RULES.spearman.cost.wood ?? 0) * 10),
+            iron: Math.max(territory.economyState.resources.iron,
+              (UNIT_QUEUE_RULES.spearman.cost.iron ?? 0) * 10),
+            food: Math.max(territory.economyState.resources.food,
+              (UNIT_QUEUE_RULES.spearman.cost.food ?? 0) * 10),
+          },
         },
       };
       return territory;
