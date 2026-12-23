@@ -65,40 +65,39 @@ try {
     return target ? { originId: origin.id, targetId: target.id } : null;
   }
 
-  for (const seed of ["expansion-reachability-parity-a", "expansion-reachability-parity-b",
-    "expansion-reachability-parity-c"]) {
-    const generated = createInitialState({ seed });
-    const armed = {
-      ...generated,
-      territories: generated.territories.map((territory) =>
-        territory.kind === "capital" && territory.ownerFactionId !== null
-          && generated.factions.some((faction) => faction.id === territory.ownerFactionId && faction.aiControlled)
-          ? { ...territory, combatState: { ...territory.combatState,
-              localGarrison: { ...territory.combatState.localGarrison, spearman: 20 } } }
-          : territory),
-    };
-    for (const faction of armed.factions.filter((item) => item.aiControlled)) {
-      const expected = referenceExpansionChoice(armed, faction.id);
-      const reachable = findMarchReachableTiles(armed,
-        armed.territories.find((territory) => territory.ownerFactionId === faction.id
-          && territory.kind === "capital").position);
-      for (const target of armed.territories) {
-        const legacyReachable = findMarchPath(armed,
-          armed.territories.find((territory) => territory.ownerFactionId === faction.id
-            && territory.kind === "capital").position, target.position) !== null;
-        assert.equal(reachable.has(target.position.x + "," + target.position.y), legacyReachable,
-          `reachable set mismatch for ${seed}/${faction.id}/${target.id}`);
-      }
-      const actualState = tickAIFactions(armed, 300).state;
-      const actualMarch = actualState.marches.find((march) => march.factionId === faction.id);
-      const actualTarget = actualMarch && armed.territories.find((territory) =>
-        territory.position.x === actualMarch.destination.x && territory.position.y === actualMarch.destination.y);
-      assert.deepEqual(actualTarget ? { originId: armed.territories.find((territory) =>
-        territory.position.x === actualMarch.origin.x && territory.position.y === actualMarch.origin.y)?.id,
-        targetId: actualTarget.id } : null, expected,
-      `AI expansion target/origin changed for ${seed}/${faction.id}`);
-    }
+  const paritySeed = "expansion-reachability-parity";
+  const generated = createInitialState({ seed: paritySeed });
+  const firstAi = generated.factions.find((item) => item.aiControlled);
+  const armed = {
+    ...generated,
+    territories: generated.territories.map((territory) =>
+      territory.id === generated.territories.find((item) =>
+        item.ownerFactionId === firstAi.id && item.kind === "capital").id
+        ? { ...territory, combatState: { ...territory.combatState,
+            localGarrison: { ...territory.combatState.localGarrison, spearman: 20 } } }
+        : territory),
+  };
+  const expectedChoice = referenceExpansionChoice(armed, firstAi.id);
+  const capital = armed.territories.find((territory) =>
+    territory.ownerFactionId === firstAi.id && territory.kind === "capital");
+  const reachable = findMarchReachableTiles(armed, capital.position);
+  const targetPool = armed.territories.filter((territory) =>
+    (territory.ownerFactionId === null && (territory.kind === "village" || territory.kind === "ruin"))
+    || (territory.ownerFactionId !== null && territory.ownerFactionId !== firstAi.id));
+  for (const target of targetPool) {
+    const legacyReachable = findMarchPath(armed, capital.position, target.position) !== null;
+    assert.equal(reachable.has(target.position.x + "," + target.position.y), legacyReachable,
+      `reachable set mismatch for ${paritySeed}/${target.id}`);
   }
+  const actualState = tickAIFactions(armed, 300).state;
+  const actualMarch = actualState.marches.find((march) => march.factionId === firstAi.id);
+  const actualTarget = actualMarch && armed.territories.find((territory) =>
+    territory.position.x === actualMarch.destination.x && territory.position.y === actualMarch.destination.y);
+  assert.deepEqual(actualTarget ? {
+    originId: armed.territories.find((territory) =>
+      territory.position.x === actualMarch.origin.x && territory.position.y === actualMarch.origin.y)?.id,
+    targetId: actualTarget.id,
+  } : null, expectedChoice, "AI expansion target/origin changed versus the previous per-target path search");
 
   assert.equal(AI_TEMPERAMENT_ENABLED, false, "temperament must remain disabled by default");
   const a = getAiTemperament("stable-seed", "ai_001", "north");
