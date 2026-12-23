@@ -87,12 +87,13 @@ function resolveFactionTemperament(
   state: GameState,
   factionId: string,
   options: AITemperamentRuntimeOptions,
+  assigned?: Readonly<Record<string, AiTemperament>>,
 ): AiTemperament {
   if (options.overrides?.[factionId]) return options.overrides[factionId];
-  const assigned = getAiTemperaments(state.worldSeed, state.factions
+  const roster = assigned ?? getAiTemperaments(state.worldSeed, state.factions
     .filter((faction) => faction.aiControlled)
     .map((faction) => ({ factionId: faction.id, region: factionTemperamentRegion(state, faction.id) })));
-  return assigned[factionId] ?? { ambition: 0, means: 0, virtue: 0 };
+  return roster[factionId] ?? { ambition: 0, means: 0, virtue: 0 };
 }
 
 function isFactionInSurvivalMode(state: GameState, factionId: string): boolean {
@@ -836,6 +837,13 @@ export function tickAIFactions(
   }
   const now = state.elapsedSeconds + dtSeconds;
   let next: GameState = { ...state };
+  // Temperament assignment is immutable for this campaign tick. Compute the
+  // roster once instead of regenerating it separately for every AI faction.
+  const temperamentAssignments = temperamentEnabled(temperamentOptions)
+    ? getAiTemperaments(next.worldSeed, next.factions
+      .filter((faction) => faction.aiControlled)
+      .map((faction) => ({ factionId: faction.id, region: factionTemperamentRegion(next, faction.id) })))
+    : undefined;
   const events: AIFactionEvent[] = [];
   const activeRelations: VassalRelation[] = [];
   for (const original of next.vassalRelations ?? []) {
@@ -891,7 +899,7 @@ export function tickAIFactions(
       }
       const vassalFaction = factionById(next, relation.vassalFactionId);
       const vassalHooks = temperamentEnabled(temperamentOptions) && vassalFaction.aiControlled
-        ? getAiTemperamentHooks(resolveFactionTemperament(next, relation.vassalFactionId, temperamentOptions))
+        ? getAiTemperamentHooks(resolveFactionTemperament(next, relation.vassalFactionId, temperamentOptions, temperamentAssignments))
         : null;
       if (vassalState === "disloyal"
         && getVassalDecisionRoll(next.worldSeed, relation.vassalFactionId, hour, "independence")
@@ -910,7 +918,7 @@ export function tickAIFactions(
       const hour = Math.floor(now / relation.tributeIntervalSeconds);
       const vassalFaction = factionById(next, relation.vassalFactionId);
       const vassalHooks = temperamentEnabled(temperamentOptions) && vassalFaction.aiControlled
-        ? getAiTemperamentHooks(resolveFactionTemperament(next, relation.vassalFactionId, temperamentOptions))
+        ? getAiTemperamentHooks(resolveFactionTemperament(next, relation.vassalFactionId, temperamentOptions, temperamentAssignments))
         : null;
       if (state === "restless"
         && getVassalDecisionRoll(next.worldSeed, relation.vassalFactionId, hour, "strike_refusal")
@@ -932,7 +940,7 @@ export function tickAIFactions(
     const lastDecision = faction.nextAiDecisionAt ?? 0;
     if (now < lastDecision) continue;
     const personality = temperamentEnabled(temperamentOptions)
-      ? getAiTemperamentHooks(resolveFactionTemperament(next, faction.id, temperamentOptions))
+      ? getAiTemperamentHooks(resolveFactionTemperament(next, faction.id, temperamentOptions, temperamentAssignments))
       : null;
     const survivalMode = temperamentEnabled(temperamentOptions)
       && isFactionInSurvivalMode(next, faction.id);
