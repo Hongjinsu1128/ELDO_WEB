@@ -163,13 +163,24 @@ try {
   // A captured village starts with no buildings or stockpile. Build a market
   // in the capital, then use the real transport UI to deliver local resources
   // before constructing a barracks and recruiting directly into that village.
+  async function dismissBattleAlert() {
+    const alert = page.locator(".hud-battle-alert");
+    if (await alert.isVisible().catch(() => false)) {
+      await alert.getByRole("button", { name: "알림 닫기" }).click();
+    }
+  }
+
   async function advanceGame(seconds) {
     const deadline = Date.now() + seconds * 1000;
     while (Date.now() < deadline) {
+      // Battle notifications intentionally remain visible until acknowledged.
+      // Dismiss them before resuming or interacting with controls beneath the sticky HUD.
+      await dismissBattleAlert();
       const resume = page.getByRole("button", { name: "재개" });
       if (await resume.isVisible().catch(() => false)) await resume.click();
       await page.waitForTimeout(200);
     }
+    await dismissBattleAlert();
   }
 
   await page.getByRole("button", { name: /마을 관리/ }).click();
@@ -213,8 +224,10 @@ try {
       "each player delivery must complete before the next player convoy is dispatched");
   }
 
+  await dismissBattleAlert();
   await page.getByLabel("관리 정착지").selectOption(target.id);
   await page.locator(".village-building-barracks").click();
+  await dismissBattleAlert();
   await page.getByRole("button", { name: "건설 대기열 추가" }).click();
   await page.getByText(new RegExp(target.id + ": 병영 건설을 예약했습니다")).waitFor();
   await advanceGame(5);
