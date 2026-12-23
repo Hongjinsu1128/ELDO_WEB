@@ -231,6 +231,9 @@ try {
           localBuildings: { ...territory.combatState.localBuildings, barracks: 1 },
           localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 },
         },
+        economyState: { ...territory.economyState,
+          resources: { ...territory.economyState.resources,
+            food: territory.economyState.storageCapacity.food } },
       };
       if (territory.id === capturedVillageId) return {
         ...territory,
@@ -243,6 +246,8 @@ try {
     }),
   };
   const capturedVillageMarchTick = tickAIFactions(capturedVillageMarchFixture, 0);
+  assert.equal(isGameState(capturedVillageMarchFixture), true,
+    "AI captured-village dispatch fixture must satisfy canonical game-state validation");
   const capturedVillageMarch = capturedVillageMarchTick.state.marches
     .find((march) => march.factionId === queueAi.id);
   assert.ok(capturedVillageMarch,
