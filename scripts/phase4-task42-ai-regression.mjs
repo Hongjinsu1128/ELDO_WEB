@@ -111,7 +111,7 @@ try {
     },
     economyState: {
       ...queueAiCapital.economyState,
-      resources: { wood: 10000, stone: 10000, iron: 10000, food: 10000, gold: 10000 },
+      resources: { ...queueAiCapital.economyState.storageCapacity },
       buildingQueue: [],
       unitQueue: [],
     },
@@ -160,9 +160,9 @@ try {
     "AI construction must remain queued until the local building timer completes");
   assert.deepEqual(
     capturedVillageAfterBuild.economyState.resources,
-    { wood: 10000 - (queueAiCapital.economyState.resources.wood - aiBuildingExpected.territories
+    { wood: capturedVillageBase.economyState.resources.wood - (queueAiCapital.economyState.resources.wood - aiBuildingExpected.territories
       .find((territory) => territory.id === queueAiCapital.id).economyState.resources.wood),
-      stone: 10000 - (queueAiCapital.economyState.resources.stone - aiBuildingExpected.territories
+      stone: capturedVillageBase.economyState.resources.stone - (queueAiCapital.economyState.resources.stone - aiBuildingExpected.territories
         .find((territory) => territory.id === queueAiCapital.id).economyState.resources.stone),
       iron: 10000, food: 10000, gold: 10000 },
     "captured-village construction must debit its own stockpile rather than the capital's resources");
