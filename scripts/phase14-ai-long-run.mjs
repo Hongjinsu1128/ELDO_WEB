@@ -8,6 +8,7 @@ try {
   const { createInitialState } = await load("/src/core/newGame.ts");
   const { tickSimulation } = await load("/src/core/simulation.ts");
   const { tickAIFactions } = await load("/src/core/aiFactions.ts");
+  const { tickQueues } = await load("/src/core/queues.ts");
   const { isGameState, getGameStateValidationReport, exportGameState, importGameState } = await load("/src/core/storage.ts");
 
   // AI uses the same legacy unlock, legacy-hall requirement, recruitment queue,
@@ -107,6 +108,24 @@ try {
     territory.id === villageBuildFixture.villageId);
   assert.equal(villageBuild.economyState.buildingQueue[0]?.buildingType, "barracks",
     "AI must build a barracks in its captured village through the shared validated building command");
+  const villageBuildDuration = villageBuild.economyState.buildingQueue[0].remainingSeconds;
+  const capitalBeforeVillageBuild = villageBuildTick.state.territories.find((territory) =>
+    territory.id === villageBuildFixture.territories.find((item) =>
+      item.ownerFactionId === villageBuildFixture.aiFactionId && item.kind === "capital").id);
+  const completedVillageBuild = tickQueues(villageBuildTick.state, villageBuildDuration);
+  const builtVillage = completedVillageBuild.state.territories.find((territory) =>
+    territory.id === villageBuildFixture.villageId);
+  const capitalAfterVillageBuild = completedVillageBuild.state.territories.find((territory) =>
+    territory.id === capitalBeforeVillageBuild.id);
+  assert.equal(builtVillage.combatState.localBuildings.barracks, 1,
+    "completed AI village construction must apply the barracks to that village's local buildings");
+  assert.equal(capitalAfterVillageBuild.combatState.localBuildings.barracks,
+    capitalBeforeVillageBuild.combatState.localBuildings.barracks,
+    "completing a village building must not change the capital's building levels");
+  assert.ok(completedVillageBuild.completions.some((completion) =>
+    completion.settlementId === villageBuildFixture.villageId
+      && completion.completedBuildings.some((entry) => entry.buildingType === "barracks")),
+  "AI village construction completion must identify the correct local settlement");
 
   const villageRecruitFixture = aiVillageFixture("phase14-ai-village-recruit", 0, { barracks: 1 });
   const villageRecruitTick = tickAIFactions(villageRecruitFixture, 0);
@@ -114,6 +133,24 @@ try {
     territory.id === villageRecruitFixture.villageId);
   assert.equal(villageRecruit.economyState.unitQueue[0]?.unitType, "spearman",
     "AI must recruit spearmen in its captured village through the shared validated training command");
+  const villageRecruitEntry = villageRecruit.economyState.unitQueue[0];
+  const capitalBeforeVillageRecruit = villageRecruitTick.state.territories.find((territory) =>
+    territory.ownerFactionId === villageRecruitFixture.territories.find((item) =>
+      item.ownerFactionId === villageRecruitFixture.aiFactionId && item.kind === "capital").id);
+  const completedVillageRecruit = tickQueues(villageRecruitTick.state, villageRecruitEntry.remainingSeconds);
+  const recruitedVillage = completedVillageRecruit.state.territories.find((territory) =>
+    territory.id === villageRecruitFixture.villageId);
+  const capitalAfterVillageRecruit = completedVillageRecruit.state.territories.find((territory) =>
+    territory.id === capitalBeforeVillageRecruit.id);
+  assert.equal(recruitedVillage.combatState.localGarrison.spearman, villageRecruitEntry.quantity,
+    "completed AI village recruitment must add the trained spearmen to that village's local garrison");
+  assert.deepEqual(capitalAfterVillageRecruit.combatState.localGarrison,
+    capitalBeforeVillageRecruit.combatState.localGarrison,
+    "completing village recruitment must not add troops to the capital garrison");
+  assert.ok(completedVillageRecruit.completions.some((completion) =>
+    completion.settlementId === villageRecruitFixture.villageId
+      && completion.completedUnits.some((entry) => entry.unitType === "spearman")),
+  "AI village recruitment completion must identify the correct local settlement");
 
   const runScenario = () => {
     let state = createInitialState({ seed: "phase14-ai-long-run" });
