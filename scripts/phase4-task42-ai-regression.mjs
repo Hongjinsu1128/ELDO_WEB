@@ -208,6 +208,42 @@ try {
   assert.equal(isGameState(capturedVillageTrainingTick.state), true,
     "AI captured-village construction and recruitment must preserve valid game state");
 
+  // Autonomous expansion must select the strongest local garrison, including captured villages,
+  // and dispatch through the same validated march command used by the player.
+  const capturedVillageMarchFixture = {
+    ...capturedVillageOwnedState,
+    territories: capturedVillageOwnedState.territories.map((territory) => {
+      if (territory.id === queueAiCapital.id) return {
+        ...territory,
+        combatState: { ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings, barracks: 1 },
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 },
+        },
+      };
+      if (territory.id === capturedVillageId) return {
+        ...territory,
+        combatState: { ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings, barracks: 1 },
+          localGarrison: { spearman: 20, archer: 0, cavalry: 0, ram: 0, catapult: 0 },
+        },
+      };
+      return territory;
+    }),
+  };
+  const capturedVillageMarchTick = tickAIFactions(capturedVillageMarchFixture, 0);
+  const capturedVillageMarch = capturedVillageMarchTick.state.marches
+    .find((march) => march.factionId === queueAi.id);
+  assert.ok(capturedVillageMarch,
+    "AI must autonomously dispatch an expansion march from its captured settlement garrison");
+  assert.equal(capturedVillageMarch.originTerritoryId, capturedVillageId,
+    "AI must choose the captured settlement with the strongest local garrison as its march origin");
+  const capturedVillageMarchOrigin = capturedVillageMarchTick.state.territories
+    .find((territory) => territory.id === capturedVillageId);
+  assert.equal(capturedVillageMarchOrigin.combatState.localGarrison.spearman, 10,
+    "AI dispatch must debit the captured village garrison through the shared march command");
+  assert.equal(isGameState(capturedVillageMarchTick.state), true,
+    "AI captured-village dispatch must preserve canonical tile ownership and valid game state");
+
   const factions = initial.factions.map((f) => f.id === player.id ? { ...f, isKing: true } : f);
   const hostile = initial.factions.find((f) => f.id !== player.id);
   assert.ok(hostile, "fixture needs a hostile faction");
