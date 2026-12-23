@@ -166,6 +166,14 @@ try {
   "captured-village construction must emit the ordinary AI building event");
   assert.equal(capturedVillageAfterBuild.combatState.localBuildings.barracks, 0,
     "AI construction must remain queued until the local building timer completes");
+  const directCapturedVillageBuild = capturedVillageDirectBuild.state.territories
+    .find((territory) => territory.id === capturedVillageId);
+  assert.deepEqual(capturedVillageAfterBuild.economyState.buildingQueue,
+    directCapturedVillageBuild.economyState.buildingQueue,
+    "AI captured-village construction must create the identical queue entry as the direct shared player command");
+  assert.deepEqual(capturedVillageAfterBuild.economyState.resources,
+    directCapturedVillageBuild.economyState.resources,
+    "AI captured-village construction must debit exactly the same local resources as the direct shared player command");
   assert.deepEqual(
     capturedVillageAfterBuild.economyState.resources,
     { ...capturedVillageBase.economyState.resources,
