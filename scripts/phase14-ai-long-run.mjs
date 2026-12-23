@@ -41,6 +41,80 @@ try {
   assert.ok(specialMarch && specialMarch.units.house_special_01 === 5,
     "AI expansion must dispatch unlocked special units from the local garrison");
 
+
+  // A captured AI village must be able to develop and recruit from its own
+  // settlement-local queues when the capital's corresponding queue is busy.
+  const aiVillageFixture = (seed, now, villageBuildings) => {
+    const base = createInitialState({ seed });
+    const ai = base.factions.find((faction) => faction.aiControlled);
+    const capital = base.territories.find((territory) =>
+      territory.ownerFactionId === ai.id && territory.kind === "capital");
+    const neutralVillage = base.territories.find((territory) =>
+      territory.ownerFactionId === null && territory.kind === "village");
+    assert.ok(ai && capital && neutralVillage,
+      "AI village development fixture requires an AI capital and neutral village");
+    const busyQueue = [{ id: "ai-village-fixture-busy", unitType: "spearman",
+      quantity: 1, remainingSeconds: 999999 }];
+    return {
+      ...base,
+      elapsedSeconds: now,
+      factions: base.factions.map((faction) => faction.id === ai.id
+        ? { ...faction, nextAiDecisionAt: now }
+        : faction),
+      territories: base.territories.map((territory) => {
+        if (territory.id === capital.id) {
+          return {
+            ...territory,
+            economyState: {
+              ...territory.economyState,
+              resources: { wood: 100000, stone: 100000, iron: 100000, food: 100000, gold: 100000 },
+              storageCapacity: { wood: 100000, stone: 100000, iron: 100000, food: 100000, gold: 100000 },
+              buildingQueue: [{ id: "ai-village-fixture-capital-build", buildingType: "farm",
+                targetLevel: 2, remainingSeconds: 999999 }],
+              unitQueue: now === 0 ? busyQueue : [],
+            },
+            combatState: { ...territory.combatState,
+              localBuildings: { ...territory.combatState.localBuildings, barracks: 1 } },
+          };
+        }
+        if (territory.id === neutralVillage.id) {
+          return {
+            ...territory,
+            ownerFactionId: ai.id,
+            economyState: {
+              ...territory.economyState,
+              resources: { wood: 100000, stone: 100000, iron: 100000, food: 100000, gold: 100000 },
+              storageCapacity: { wood: 100000, stone: 100000, iron: 100000, food: 100000, gold: 100000 },
+              buildingQueue: [],
+              unitQueue: [],
+            },
+            combatState: { ...territory.combatState,
+              localBuildings: { ...villageBuildings },
+              localGarrison: {},
+            },
+          };
+        }
+        return territory;
+      }),
+      aiFactionId: ai.id,
+      villageId: neutralVillage.id,
+    };
+  };
+
+  const villageBuildFixture = aiVillageFixture("phase14-ai-village-build", 300, {});
+  const villageBuildTick = tickAIFactions(villageBuildFixture, 0);
+  const villageBuild = villageBuildTick.state.territories.find((territory) =>
+    territory.id === villageBuildFixture.villageId);
+  assert.equal(villageBuild.economyState.buildingQueue[0]?.buildingType, "barracks",
+    "AI must build a barracks in its captured village through the shared validated building command");
+
+  const villageRecruitFixture = aiVillageFixture("phase14-ai-village-recruit", 0, { barracks: 1 });
+  const villageRecruitTick = tickAIFactions(villageRecruitFixture, 0);
+  const villageRecruit = villageRecruitTick.state.territories.find((territory) =>
+    territory.id === villageRecruitFixture.villageId);
+  assert.equal(villageRecruit.economyState.unitQueue[0]?.unitType, "spearman",
+    "AI must recruit spearmen in its captured village through the shared validated training command");
+
   const runScenario = () => {
     let state = createInitialState({ seed: "phase14-ai-long-run" });
     let aiEventCount = 0;
