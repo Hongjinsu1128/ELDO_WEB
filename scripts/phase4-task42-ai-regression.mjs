@@ -13,7 +13,7 @@ try {
   const { findMarchPath } = await server.ssrLoadModule("/src/core/pathfinding.ts");
   const { enqueueBuilding, enqueueUnitTraining } = await server.ssrLoadModule("/src/core/queues.ts");
   const { calculateEconomyRates } = await server.ssrLoadModule("/src/core/economy.ts");
-  const { isGameState } = await server.ssrLoadModule("/src/core/storage.ts");
+  const { isGameState, getGameStateValidationReport } = await server.ssrLoadModule("/src/core/storage.ts");
   const { checkCoronationEligibility, performCoronation, getWorldRegionId,
     checkGrandLordPromotionEligibility, performGrandLordPromotion } = await server.ssrLoadModule("/src/core/kingdom.ts");
   const { createGameStore } = await server.ssrLoadModule("/src/core/store.ts");
@@ -137,7 +137,7 @@ try {
     ],
   };
   assert.equal(isGameState(capturedVillageBuildFixture), true,
-    "captured-village build fixture must satisfy canonical game-state validation before AI decisions");
+    `captured-village build fixture must satisfy canonical game-state validation before AI decisions: ${JSON.stringify(getGameStateValidationReport(capturedVillageBuildFixture))}`);
   const capturedVillageDirectBuild = executeFactionCommand(capturedVillageBuildFixture, {
     type: "EnqueueBuilding",
     factionId: queueAi.id,
