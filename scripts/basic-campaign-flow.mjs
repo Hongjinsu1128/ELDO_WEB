@@ -181,6 +181,112 @@ try {
     "the captured village must complete construction using its delivered local resources");
   assert.equal(developedCapital.combatState.localBuildings.farm ?? 0, 0,
     "construction in a captured village must not mutate the capital's building state");
+
+  // The captured village must also recruit and deploy its own garrison. Supply
+  // its local stockpile, build its own barracks, then use that settlement as
+  // the origin of a second validated assault and return journey.
+  const militarySupply = store.dispatch({
+    type: "DispatchResourceTransport",
+    factionId: player.id,
+    originSettlementId: capital.id,
+    destinationSettlementId: target.id,
+    cargo: { wood: 130, stone: 60, iron: 20, food: 20 },
+    transportId: "campaign-flow-captured-village-military-supply",
+  });
+  assert.equal(militarySupply.ok, true,
+    militarySupply.detail ?? "captured-village military supply convoy rejected");
+  const militaryConvoy = store.getSnapshot().resourceTransports.find((item) =>
+    item.id === "campaign-flow-captured-village-military-supply");
+  assert.ok(militaryConvoy, "the military supply convoy must enter transit");
+  advance(militaryConvoy.remainingSeconds);
+  const suppliedMilitaryVillage = store.getSnapshot().territories.find((territory) => territory.id === target.id);
+  assert.equal(suppliedMilitaryVillage.economyState.resources.wood, 200,
+    "the captured village must receive its additional local wood supply");
+  assert.equal(suppliedMilitaryVillage.economyState.resources.stone, 90,
+    "the captured village must receive its additional local stone supply");
+  assert.equal(suppliedMilitaryVillage.economyState.resources.iron, 20,
+    "the captured village must receive its own iron for recruitment");
+  assert.equal(suppliedMilitaryVillage.economyState.resources.food, 20,
+    "the captured village must receive its own food for recruitment");
+
+  const villageBarracks = store.dispatch({
+    type: "EnqueueBuilding",
+    factionId: player.id,
+    buildingType: "barracks",
+    queueId: "campaign-flow-captured-village-barracks",
+    settlementId: target.id,
+  });
+  assert.equal(villageBarracks.ok, true,
+    villageBarracks.detail ?? "captured-village barracks construction rejected");
+  advance(60);
+  const barracksVillage = store.getSnapshot().territories.find((territory) => territory.id === target.id);
+  assert.equal(barracksVillage.combatState.localBuildings.barracks, 1,
+    "the captured village must complete its own barracks construction");
+
+  const villageRecruitment = store.dispatch({
+    type: "EnqueueUnitTraining",
+    factionId: player.id,
+    unitType: "spearman",
+    quantity: 10,
+    queueId: "campaign-flow-captured-village-spearmen",
+    settlementId: target.id,
+  });
+  assert.equal(villageRecruitment.ok, true,
+    villageRecruitment.detail ?? "captured-village local spearman recruitment rejected");
+  advance(150);
+  const recruitedVillage = store.getSnapshot().territories.find((territory) => territory.id === target.id);
+  assert.equal(recruitedVillage.combatState.localGarrison.spearman, 10,
+    "completed recruitment must add ten spearmen to the captured village's own garrison");
+  assert.equal(recruitedVillage.combatState.localGarrison.spearman,
+    store.getSnapshot().territories.find((territory) => territory.id === capital.id)
+      .combatState.localGarrison.spearman,
+    "the captured village and capital must retain independent garrison counts");
+
+  const secondTarget = store.getSnapshot().territories
+    .filter((territory) => territory.ownerFactionId === null && territory.kind === "village")
+    .filter((territory) => territory.id !== target.id)
+    .sort((a, b) => Math.hypot(a.position.x - target.position.x, a.position.y - target.position.y)
+      - Math.hypot(b.position.x - target.position.x, b.position.y - target.position.y)
+      || a.id.localeCompare(b.id))[0];
+  assert.ok(secondTarget, "generated world must contain another neutral village for the captured-village garrison");
+  const villageMarch = store.dispatch({
+    type: "DispatchMarch",
+    factionId: player.id,
+    targetTerritoryId: secondTarget.id,
+    originTerritoryId: target.id,
+    combatOrder: "assault",
+    marchId: "campaign-flow-captured-village-assault",
+    units: { spearman: 10 },
+  });
+  assert.equal(villageMarch.ok, true,
+    villageMarch.detail ?? "captured-village garrison dispatch rejected");
+  assert.equal(store.getSnapshot().territories.find((territory) => territory.id === target.id)
+    .combatState.localGarrison.spearman, 0,
+  "dispatch must debit the captured village's own local garrison");
+  assert.equal(store.getSnapshot().territories.find((territory) => territory.id === capital.id)
+    .combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
+  "dispatch from a captured village must not debit the capital garrison");
+
+  for (let step = 0; step < 1000
+    && store.getSnapshot().marches.some((item) => item.id === "campaign-flow-captured-village-assault");
+    step += 1) {
+    advance(60);
+  }
+  const villageMilitaryFinal = store.getSnapshot();
+  assert.equal(villageMilitaryFinal.marches.some((item) =>
+    item.id === "campaign-flow-captured-village-assault"), false,
+  "the captured-village assault must finish its return journey");
+  const villageBattle = villageMilitaryFinal.chronicle.find((event) =>
+    event.type === "battle_resolved" && event.territoryId === secondTarget.id);
+  assert.ok(villageBattle, "the captured-village assault must resolve and persist a battle result");
+  assert.equal(villageMilitaryFinal.territories.find((territory) => territory.id === target.id)
+    .combatState.localGarrison.spearman, 10 - villageBattle.data.attackerLosses,
+  "surviving spearmen must return to the captured village that dispatched them");
+  assert.equal(villageMilitaryFinal.territories.find((territory) => territory.id === capital.id)
+    .combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
+  "the captured-village return must not alter the capital garrison");
+  assert.equal(core.isValidGameState(villageMilitaryFinal), true,
+    "captured-village recruitment, assault and return must preserve canonical GameState validity");
   assert.equal(core.isValidGameState(store.getSnapshot()), true,
     "the post-capture supply and local construction flow must preserve canonical GameState validity");
 
