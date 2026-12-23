@@ -661,30 +661,47 @@ function dispatchAutonomousExpansion(
   if (survivalMode || state.marches.some((march) => march.factionId === factionId)) return state;
   const capital = state.territories.find((territory) =>
     territory.ownerFactionId === factionId && territory.kind === "capital");
-  const origin = selectMilitaryOrigin(state, factionId);
-  if (!capital || !origin?.combatState) return state;
+  if (!capital) return state;
 
   const overlordId = (state.vassalRelations ?? []).find((relation) =>
     relation.vassalFactionId === factionId)?.overlordFactionId;
   const distance = (territory: GameState["territories"][number]): number =>
     Math.hypot(territory.position.x - capital.position.x, territory.position.y - capital.position.y);
-  // Rank only targets reachable from the selected local garrison. A target chosen
-  // relative to the capital can be across an impassable water gap from a captured
-  // settlement, causing the shared march command to reject an otherwise valid order.
-  const reachable = (territory: GameState["territories"][number]): boolean =>
-    findMarchPath(state, origin.position, territory.position) !== null;
-  const neutralVillages = state.territories.filter((territory) =>
-    territory.ownerFactionId === null && territory.kind === "village" && reachable(territory));
-  const neutralRuins = state.territories.filter((territory) =>
-    territory.ownerFactionId === null && territory.kind === "ruin" && reachable(territory));
-  const hostileTargets = state.territories.filter((territory) =>
-    territory.ownerFactionId !== null
-    && territory.ownerFactionId !== factionId
-    && territory.ownerFactionId !== overlordId
-    && reachable(territory));
-  const candidates = neutralVillages.length > 0
-    ? neutralVillages
-    : neutralRuins.length > 0 ? neutralRuins : hostileTargets;
+  const targetPool = state.territories.filter((territory) =>
+    (territory.ownerFactionId === null && (territory.kind === "village" || territory.kind === "ruin"))
+    || (territory.ownerFactionId !== null
+      && territory.ownerFactionId !== factionId
+      && territory.ownerFactionId !== overlordId));
+  const originCandidates = ownedLocalSettlements(state, factionId).sort((a, b) => {
+    const strength = (territory: typeof a) => Object.values(territory.combatState!.localGarrison)
+      .reduce<number>((sum, count) => sum + (count ?? 0), 0);
+    return strength(b) - strength(a)
+      || Number(b.kind === "capital") - Number(a.kind === "capital")
+      || a.id.localeCompare(b.id);
+  });
+  // Prefer the strongest garrison, but fall back to the next settlement if the
+  // stronger origin is isolated from every legal expansion target by impassable terrain.
+  let origin: (typeof originCandidates)[number] | undefined;
+  let candidates: GameState["territories"] = [];
+  for (const candidateOrigin of originCandidates) {
+    const reachable = (territory: GameState["territories"][number]): boolean =>
+      findMarchPath(state, candidateOrigin.position, territory.position) !== null;
+    const neutralVillages = targetPool.filter((territory) =>
+      territory.ownerFactionId === null && territory.kind === "village" && reachable(territory));
+    const neutralRuins = targetPool.filter((territory) =>
+      territory.ownerFactionId === null && territory.kind === "ruin" && reachable(territory));
+    const hostileTargets = targetPool.filter((territory) =>
+      territory.ownerFactionId !== null && reachable(territory));
+    const reachableTargets = neutralVillages.length > 0
+      ? neutralVillages
+      : neutralRuins.length > 0 ? neutralRuins : hostileTargets;
+    if (reachableTargets.length > 0) {
+      origin = candidateOrigin;
+      candidates = reachableTargets;
+      break;
+    }
+  }
+  if (!origin?.combatState) return state;
   const retryPenalty = (territoryId: string): number => {
     const previous = latestVerifiedAICombatAssessment(state, factionId, territoryId);
     if (!previous) return 0;
