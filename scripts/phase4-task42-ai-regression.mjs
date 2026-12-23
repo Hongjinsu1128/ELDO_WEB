@@ -91,12 +91,13 @@ try {
   // Captured settlements must participate in the same autonomous AI economy
   // and recruitment loop as the capital, using only their own local queues
   // and stockpiles.
-  const capturedVillageId = `ai-captured-village-${queueAi.id}`;
+  const neutralVillageTemplate = initial.territories.find((territory) =>
+    territory.ownerFactionId === null && territory.kind === "village");
+  assert.ok(neutralVillageTemplate, "captured-village fixture requires a neutral village to capture");
+  const capturedVillageId = neutralVillageTemplate.id;
   const capturedVillageBase = {
-    ...queueAiCapital,
-    id: capturedVillageId,
-    kind: "village",
-    position: { x: queueAiCapital.position.x + 1, y: queueAiCapital.position.y },
+    ...neutralVillageTemplate,
+    ownerFactionId: queueAi.id,
     combatState: {
       ...queueAiCapital.combatState,
       localBuildings: { ...queueAiCapital.combatState.localBuildings, barracks: 0 },
@@ -112,15 +113,17 @@ try {
   const capturedVillageBuildFixture = {
     ...initial,
     territories: [
-      ...initial.territories.map((territory) => territory.id === queueAiCapital.id ? {
-        ...territory,
-        economyState: {
-          ...territory.economyState,
-          buildingQueue: [{ id: "ai-capital-build-slot-occupied",
-            buildingType: "farm", targetLevel: 1, remainingSeconds: 300 }],
-        },
-      } : territory),
-      capturedVillageBase,
+      ...initial.territories.map((territory) => {
+        if (territory.id === queueAiCapital.id) return {
+          ...territory,
+          economyState: {
+            ...territory.economyState,
+            buildingQueue: [{ id: "ai-capital-build-slot-occupied",
+              buildingType: "farm", targetLevel: 1, remainingSeconds: 300 }],
+          },
+        };
+        return territory.id === capturedVillageId ? capturedVillageBase : territory;
+      }),
     ],
   };
   const capturedVillageBuildTick = tickAIFactions(capturedVillageBuildFixture, 0);
@@ -159,8 +162,7 @@ try {
           unitQueue: [{ id: "ai-capital-training-slot-busy",
             unitType: "spearman", quantity: 1, remainingSeconds: 300 }],
         },
-      } : territory),
-      {
+      } : territory.id === capturedVillageId ? {
         ...capturedVillageBase,
         combatState: { ...capturedVillageBase.combatState,
           localBuildings: { ...capturedVillageBase.combatState.localBuildings, barracks: 1 } },
@@ -168,7 +170,7 @@ try {
           buildingQueue: [{ id: "ai-village-build-slot-busy",
             buildingType: "farm", targetLevel: 1, remainingSeconds: 300 }],
         },
-      },
+      } : territory),
     ],
   };
   const capturedVillageTrainingExpected = enqueueUnitTraining(
