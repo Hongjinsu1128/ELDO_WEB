@@ -93,6 +93,14 @@ try {
   await page.getByRole("button", { name: "20x", exact: true }).click();
   await page.getByRole("button", { name: "선택 정착지에서 출정" }).click();
   await page.getByText(new RegExp(target.id + " 방향으로 ASSAULT 출정했습니다\\." )).waitFor();
+  // Read the actual persisted route duration rather than assuming every generated
+  // neutral village is reachable within a fixed one-hour wall-clock window.
+  const dispatchedState = (await exportCampaign()).state;
+  const dispatchedMarch = dispatchedState.marches.find((march) => march.factionId === player.id
+    && march.status === "outbound" && march.destination.x === target.position.x
+    && march.destination.y === target.position.y);
+  assert.ok(dispatchedMarch, "the player assault must persist an outbound march");
+  const battleWaitMs = Math.ceil(dispatchedMarch.remainingSeconds / 20 * 1000) + 60000;
   await page.getByRole("button", { name: "재개" }).click();
 
   await page.getByRole("button", { name: "연대기" }).click();
@@ -103,7 +111,7 @@ try {
     .filter({ hasText: targetLocationLabel });
   const targetCapture = page.locator('.chronicle-list li[data-event-type="territory_captured"]')
     .filter({ hasText: targetLocationLabel });
-  const battleDeadline = Date.now() + 180000;
+  const battleDeadline = Date.now() + battleWaitMs;
   let battleText = "";
   while (Date.now() < battleDeadline) {
     if (await targetBattle.count()) {
