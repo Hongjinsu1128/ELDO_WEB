@@ -7,6 +7,7 @@ try {
   const load = (path) => server.ssrLoadModule(path);
   const { createInitialState } = await load("/src/core/newGame.ts");
   const { tickSimulation } = await load("/src/core/simulation.ts");
+  const { calculateSettlementEconomyRates, tickEconomy } = await load("/src/core/economy.ts");
   const { tickAIFactions, dispatchAILogistics, AI_FACTION_RULES } = await load("/src/core/aiFactions.ts");
   const { tickQueues } = await load("/src/core/queues.ts");
   const { tickResourceTransports } = await load("/src/core/resourceTransport.ts");
@@ -268,6 +269,58 @@ try {
     "AI must dispatch the configured share of the captured village's accumulated local garrison");
   assert.equal(isGameState(thirdVillageDecision.state), true,
     "AI logistics, local recruitment and expansion must preserve canonical GameState validity");
+
+  // A captured AI outpost with local production must sustain its own garrison
+  // over repeated economy periods; stockpiles are never pooled with the capital.
+  const sustainabilityBase = createInitialState({ seed: "phase14-ai-village-sustainability" });
+  const sustainabilityAi = sustainabilityBase.factions.find((faction) => faction.aiControlled);
+  const sustainabilityVillage = sustainabilityBase.territories.find((territory) =>
+    territory.ownerFactionId === null && territory.kind === "village");
+  assert.ok(sustainabilityAi && sustainabilityVillage,
+    "sustainability fixture requires an AI faction and neutral village");
+  const sustainabilityOwned = setTerritoryOwner(sustainabilityBase, sustainabilityVillage.id, sustainabilityAi.id);
+  const sustainabilityState = {
+    ...sustainabilityOwned,
+    territories: sustainabilityOwned.territories.map((territory) => territory.id === sustainabilityVillage.id
+      ? {
+        ...territory,
+        economyState: {
+          ...territory.economyState,
+          resources: { wood: 100, stone: 100, iron: 100, food: 100, gold: 100 },
+          storageCapacity: { wood: 5000, stone: 5000, iron: 5000, food: 5000, gold: 5000 },
+          buildingQueue: [],
+          unitQueue: [],
+        },
+        combatState: {
+          ...territory.combatState,
+          localBuildings: { ...territory.combatState.localBuildings,
+            lumber_mill: 1, quarry: 1, iron_mine: 1, farm: 1 },
+          localGarrison: { spearman: 5 },
+        },
+      }
+      : territory),
+  };
+  const sustainabilityRates = calculateSettlementEconomyRates(sustainabilityState, sustainabilityVillage.id);
+  assert.ok(sustainabilityRates.food > 0,
+    "a locally farmed AI village must cover the upkeep of its five-spearman garrison");
+  for (const resource of ["wood", "stone", "iron", "food"]) {
+    assert.ok(sustainabilityRates[resource] > 0,
+      "captured-village local production must remain net-positive for " + resource);
+  }
+  const firstSixHours = tickEconomy(sustainabilityState, 6 * 3600).state;
+  const savedSustainabilityState = importGameState(exportGameState(firstSixHours));
+  const secondSixHours = tickEconomy(savedSustainabilityState, 6 * 3600).state;
+  const uninterruptedTwelveHours = tickEconomy(firstSixHours, 6 * 3600).state;
+  assert.deepEqual(JSON.parse(JSON.stringify(secondSixHours)), JSON.parse(JSON.stringify(uninterruptedTwelveHours)),
+    "AI village production and upkeep must continue identically after a six-hour save/load boundary");
+  const sustainedVillage = secondSixHours.territories.find((territory) =>
+    territory.id === sustainabilityVillage.id);
+  for (const resource of ["wood", "stone", "iron", "food"]) {
+    assert.ok(sustainedVillage.economyState.resources[resource] > 100,
+      "AI captured-village " + resource + " stockpile must grow over twelve hours after save/load");
+  }
+  assert.equal(isGameState(secondSixHours), true,
+    "twelve-hour AI outpost economy must preserve canonical GameState validity");
 
   const runScenario = () => {
     let state = createInitialState({ seed: "phase14-ai-long-run" });
