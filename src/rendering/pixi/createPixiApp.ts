@@ -76,7 +76,13 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
       river: new Texture({ source: terrainAtlas.source, frame: new Rectangle(384, 288, 128, 96) }),
       wasteland: new Texture({ source: wastelandAtlas.source, frame: new Rectangle(0, 0, 128, 96) }),
     };
-    app.canvas.dataset.mapArtwork = "climate-terrain-paint";
+    const pngTerrain: Partial<Record<TerrainType, string>> = {
+      grassland: "grassland", forest: "forest", volcanic: "volcano", river: "river", wasteland: "wasteland",
+    };
+    await Promise.all(Object.entries(pngTerrain).map(async ([terrain, name]) => {
+      terrainFrames[terrain as TerrainType] = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/terrain/terrain-${name}.png`);
+    }));
+    app.canvas.dataset.mapArtwork = "terrain-png";
     app.canvas.dataset.mapProjection = "isometric";
     app.canvas.dataset.mapAngleDegrees = "45";
     app.canvas.dataset.mapArtworkProjection = "climate-tile-painter";

@@ -1,3 +1,4 @@
+import { useState } from "react";
 const ASSET_ATLAS = `${import.meta.env.BASE_URL}assets/eldoria/ui/atlases/building-resource-atlas.webp`;
 import { BUILDING_DEFINITIONS, RESOURCE_DEFINITIONS, type BuildingType } from "../../core";
 import { calculateSettlementEconomyRates, RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
@@ -26,7 +27,9 @@ function number(value: number): string {
 export function VillageView({ selectedBuilding, onSelectBuilding }: {
   selectedBuilding: BuildingType;
   onSelectBuilding: (building: BuildingType) => void;
+  settlementId: string;
 }) {
+  const [district, setDistrict] = useState<"fields" | "town">("fields");
   const snapshot = useGameSnapshot();
   const { selectedId } = useUiState();
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
@@ -39,7 +42,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
     ? snapshot.territories.find((territory) =>
       territory.position.x === selectedCoordinates[0] && territory.position.y === selectedCoordinates[1])
     : undefined;
-  const activeSettlement = selectedTerritory?.ownerFactionId === player.id ? selectedTerritory : capital;
+  const activeSettlement = snapshot.territories.find((territory) => territory.id === settlementId && territory.ownerFactionId === player.id) ?? (selectedTerritory?.ownerFactionId === player.id ? selectedTerritory : capital);
   if (!activeSettlement?.economyState || !activeSettlement.combatState) {
     return <section className="village-view"><p>정착지 데이터를 불러올 수 없습니다.</p></section>;
   }
@@ -60,8 +63,9 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
         <div><span className="village-eyebrow">YOUR DOMAIN · {isCapital ? "CAPITAL" : "SETTLEMENT"}</span><h1>{player.name}의 {settlementLabel}</h1></div>
         <span className="village-population"><i /> {settlementLabel} 관리 · {activeSettlement.id}</span>
       </div>
-      <div className="village-layout">
-        <section className="village-production" aria-label="생산지">
+      <nav className="village-district-tabs" aria-label="마을 구역"><button type="button" className={district === "fields" ? "is-active" : ""} onClick={() => setDistrict("fields")}>자원 생산지</button><button type="button" className={district === "town" ? "is-active" : ""} onClick={() => setDistrict("town")}>마을 중심</button></nav>
+      <div className={`village-layout village-layout-${district}`}>
+        <section className="village-production" aria-label="생산지" hidden={district !== "fields"}>
           <header><span>RESOURCE FIELDS</span><h2>생산지</h2><p>영지의 다섯 가지 기반 자원</p></header>
           <div className="village-site-list">
             {(["warehouse", "granary"] as const).map((building) => {
@@ -100,7 +104,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
               ))}
             </div>
           </div>
-          <section className="village-first-steps" aria-label="첫 영지 개척 목표">
+          <section className="village-first-steps" aria-label="첫 영지 개척 목표" hidden>
             <div className="village-steps-heading"><span>YOUR FIRST SEASON</span><strong>첫 영지 개척</strong></div>
             <button type="button" onClick={() => onSelectBuilding("lumber_mill")} className={lumberLevel > 0 ? "is-complete" : ""}>
               <i>{lumberLevel > 0 ? "✓" : "1"}</i><span><strong>벌목장 세우기</strong><small>왕국 성장의 첫 자원 확보</small></span>
@@ -114,7 +118,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
           </section>
         </section>
 
-        <section className="village-town" aria-label="마을 건물">
+        <section className="village-town" aria-label="마을 건물" hidden={district !== "town"}>
           <div className="village-town-land">
             <div className="village-town-banner"><span>{isCapital ? "THE CAPITAL" : "SETTLEMENT DISTRICT"}</span><strong>{settlementLabel} 중심 구역</strong><small>{activeSettlement.id}</small></div>
             <div className="village-castle" aria-label={isCapital ? "수도 성채" : "정착지 중심 건물"}>
@@ -135,9 +139,10 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
             })}
             <div className="village-district-caption"><span>{isCapital ? "CAPITAL DISTRICT" : "SETTLEMENT DISTRICT"}</span><strong>{activeSettlement.id}</strong></div>
           </div>
-          <footer className="village-town-legend"><span>시설을 선택해 건설하고 영지를 성장시키세요.</span><span>시설 위치 고정</span></footer>
+          <footer className="village-town-legend"><span>시설을 선택해 건설 정보를 확인하세요.</span></footer>
         </section>
       </div>
+      <section className="village-construction-queue" aria-label="건설 대기열"><strong>건설 대기열</strong>{activeSettlement.economyState.buildingQueue.length === 0 ? <span>진행 중인 건설 없음</span> : activeSettlement.economyState.buildingQueue.map(entry => <span key={entry.id}>{BUILDING_DEFINITIONS[entry.buildingType].name} Lv.{entry.targetLevel} · {Math.ceil(entry.remainingSeconds / 60)}분</span>)}</section>
     </section>
   );
 }
