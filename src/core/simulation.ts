@@ -145,7 +145,7 @@ export function tickSimulation(
       || (territory.ownerFactionId !== null && territory.ownerFactionId !== arrival.factionId)) {
       const combat = resolveMarchCombatV2(state, arrival.marchId, territory.id);
       if (combat.captured && combat.defenderFactionId === null && territory.kind === "village") {
-        const claimed = claimTerritoryLegacy(combat.state, arrival.factionId, territory.id, options.imperialLegacies);
+        const claimed = claimTerritoryLegacy(combat.state, arrival.factionId, territory.id, options.imperialLegacies, true);
         state = awardCapturePrestige(claimed.state, arrival.factionId);
       } else {
         state = combat.captured ? awardCapturePrestige(combat.state, arrival.factionId) : combat.state;
