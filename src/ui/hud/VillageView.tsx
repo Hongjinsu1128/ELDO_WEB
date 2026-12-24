@@ -64,6 +64,17 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
         <section className="village-production" aria-label="생산지">
           <header><span>RESOURCE FIELDS</span><h2>생산지</h2><p>영지의 다섯 가지 기반 자원</p></header>
           <div className="village-site-list">
+            {(["warehouse", "granary"] as const).map((building) => {
+              const level = localBuildings[building] ?? 0;
+              const capacity = building === "granary" ? settlement?.economyState?.storageCapacity.food : settlement?.economyState?.storageCapacity.wood;
+              return <button type="button" key={building}
+                className={`village-site${selectedBuilding === building ? " is-selected" : ""}${level > 0 ? " is-developed" : ""}`}
+                onClick={() => onSelectBuilding(building)} aria-pressed={selectedBuilding === building}>
+                <span className="village-site-art" aria-hidden="true">{building === "warehouse" ? "▣" : "▤"}</span>
+                <span className="village-site-copy"><strong>{BUILDING_DEFINITIONS[building].name}</strong><small>{building === "warehouse" ? "목재·석재·철" : "식량"} 저장 · Lv. {level}</small></span>
+                <span className="village-site-rate"><strong>{number(capacity ?? 0)}</strong><small>저장 한도</small></span>
+              </button>;
+            })}
             {RESOURCE_SITES.map(({ building, asset, note }) => {
               const level = localBuildings[building] ?? 0;
               const resource = BUILDING_DEFINITIONS[building].produces ?? "gold";
