@@ -40,6 +40,8 @@ export const BUILDING_QUEUE_RULES: Record<BuildingType, (targetLevel: number) =>
   iron_mine: (level) => ({ cost: { wood: 50 * level, stone: 20 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
   farm: (level) => ({ cost: { wood: 30 * level, stone: 10 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
   trading_post: (level) => ({ cost: { wood: 60 * level, stone: 25 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  warehouse: (level) => ({ cost: { wood: 80 * level, stone: 60 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+  granary: (level) => ({ cost: { wood: 60 * level, stone: 40 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
   barracks: (level) => ({ cost: { wood: 100 * level, stone: 60 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
   stable: (level) => ({ cost: { wood: 120 * level, stone: 50 * level, gold: 20 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
   siege_workshop: (level) => ({ cost: { wood: 140 * level, stone: 100 * level, iron: 30 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
@@ -225,12 +227,23 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
     const combat = territory.combatState;
     const localBuildings = { ...combat.localBuildings };
     const localGarrison = { ...combat.localGarrison };
+    const storageCapacity = { ...local.storageCapacity };
     const completedBuildings: BuildingQueueEntry[] = [];
     const completedUnits: UnitQueueEntry[] = [];
     const buildingQueue = local.buildingQueue.flatMap((entry) => {
       const remainingSeconds = Math.max(0, entry.remainingSeconds - dtSeconds);
       if (remainingSeconds === 0) {
-        localBuildings[entry.buildingType] = Math.max(localBuildings[entry.buildingType] ?? 0, entry.targetLevel);
+        const previousLevel = localBuildings[entry.buildingType] ?? 0;
+        const nextLevel = Math.max(previousLevel, entry.targetLevel);
+        localBuildings[entry.buildingType] = nextLevel;
+        const storageIncrease = (nextLevel - previousLevel) * 1000;
+        if (entry.buildingType === "warehouse") {
+          storageCapacity.wood += storageIncrease;
+          storageCapacity.stone += storageIncrease;
+          storageCapacity.iron += storageIncrease;
+        } else if (entry.buildingType === "granary") {
+          storageCapacity.food += storageIncrease;
+        }
         completedBuildings.push({ ...entry, remainingSeconds: 0 });
         return [];
       }
@@ -256,7 +269,7 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
     }
     return {
       ...territory,
-      economyState: { ...local, buildingQueue, unitQueue },
+      economyState: { ...local, storageCapacity, buildingQueue, unitQueue },
       combatState: { ...combat, localBuildings, localGarrison, wallLevel: localBuildings.wall ?? 0 },
     };
   });
