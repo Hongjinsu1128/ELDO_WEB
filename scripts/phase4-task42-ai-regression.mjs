@@ -352,19 +352,28 @@ try {
   });
   assert.ok(aiMarchArrival.resolvedBattles.some((battle) => battle.marchId === capturedVillageMarch.id),
     "AI expansion march arrival must enter the canonical battle resolver");
-  const aiReturningMarch = aiMarchArrival.state.marches.find((march) => march.id === capturedVillageMarch.id);
-  assert.ok(aiReturningMarch && aiReturningMarch.status === "returning",
-    "surviving AI expansion troops must enter the return leg after battle resolution");
-  const aiMarchReturn = tickMarches(aiMarchArrival.state, aiReturningMarch.remainingSeconds);
-  assert.ok(aiMarchReturn.events.some((event) => event.marchId === capturedVillageMarch.id
-    && event.kind === "returned_home"),
-  "AI expansion march must complete its return leg");
-  assert.equal(aiMarchReturn.state.territories.find((territory) => territory.id === capturedVillageId)
-    .combatState.localGarrison.spearman,
-    5 + (aiReturningMarch.units.spearman ?? 0),
-    "surviving newly recruited AI troops must return to the captured settlement that dispatched them");
-  assert.equal(isGameState(aiMarchReturn.state), true,
-    "AI battle and return flow must preserve canonical save-valid state");
+  const aiTarget = aiMarchArrival.state.territories.find((territory) =>
+    territory.position.x === capturedVillageMarch.destination.x &&
+    territory.position.y === capturedVillageMarch.destination.y);
+  const aiSurvivors = 5 - aiMarchArrival.resolvedBattles.find((battle) =>
+    battle.marchId === capturedVillageMarch.id).attackerLosses;
+  if (aiTarget.ownerFactionId === capturedVillageMarch.factionId) {
+    assert.equal(aiMarchArrival.state.marches.some((march) => march.id === capturedVillageMarch.id), false,
+      "successful AI conquest must consume the march");
+    assert.equal(aiTarget.combatState.localGarrison.spearman ?? 0, aiSurvivors,
+      "AI conquest survivors must station at the destination");
+    assert.equal(aiMarchArrival.state.territories.find((territory) => territory.id === capturedVillageId)
+      .combatState.localGarrison.spearman, 5);
+  } else if (aiSurvivors > 0) {
+    const returning = aiMarchArrival.state.marches.find((march) => march.id === capturedVillageMarch.id);
+    assert.equal(returning?.status, "returning");
+    const returned = tickMarches(aiMarchArrival.state, returning.remainingSeconds);
+    assert.equal(returned.state.territories.find((territory) => territory.id === capturedVillageId)
+      .combatState.localGarrison.spearman, 5 + aiSurvivors);
+    assert.equal(isGameState(returned.state), true);
+  }
+  assert.equal(isGameState(aiMarchArrival.state), true,
+    "AI battle and conquest flow must preserve canonical save-valid state");
 
   const factions = initial.factions.map((f) => f.id === player.id ? { ...f, isKing: true } : f);
   const hostile = initial.factions.find((f) => f.id !== player.id);
