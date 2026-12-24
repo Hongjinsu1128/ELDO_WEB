@@ -1,7 +1,7 @@
 # ELDORIA — Project Status
 
-> Updated: 2026-12-13  
-> Repository: `Hongjinsu1128/first`  
+> Updated: 2026-12-21  
+> Repository: `Hongjinsu1128/ELDO_WEB`  
 > Main baseline: `04c628c9181dd4058ce3e1073addebd103bce3b0`
 
 ## 1. Project overview
@@ -14,7 +14,7 @@
 ## 2. Development status
 
 - Phase 1–15 implementation roadmap: completed and merged.
-- Combat runtime implementation was explicitly approved on 2026-12-13 for staged I0–I8 work.
+- Runtime/gameplay development was resumed by explicit D1–D10 approval on 2026-12-21. C1 v0.4 remains the approved Combat V2 implementation baseline.
 - Combat V2 currently exists as an isolated domain core. It is not yet wired into the live GameState or player/AI consumers.
 - Phase 12 implemented legacy battle casualty reporting. The five CORE SPEC battle orders are not yet implemented.
 - GitHub Pages deployment is active at https://hongjinsu1128.github.io/first/; manual hands-on desktop/mobile QA is not claimed.
@@ -45,7 +45,7 @@ The user selected **CORE SPEC v1.0 (option B)** and approved U1–U15 as the C0 
 ## 5. Design gate
 
 - C0: approved (U1–U15).
-- C1 v0.4 was explicitly approved by the user on 2026-12-13 as the implementation baseline; balance values remain versioned parameters.
+- C1 v0.4 was explicitly approved by the user on 2026-12-13 as the implementation baseline; D1–D10 reconciliation was explicitly approved on 2026-12-21. Balance values remain versioned parameters.
 - I0–I3 foundation merged in PR #54 (`8a6315d`): domain DTOs, versioned manifest, BigInt Q arithmetic, pure resolver, and initial exact tests.
 - I4 atomic settlement merged in PR #55 (`e097419`): canonical JSON/SHA-256, stack reservations, territory locks, copy-on-write applier, idempotency ledger, rollback, and Chronicle event.
 - I5 march/supply prototype merged in PR #56 (`5f11be1`) is being retired as part of the user-directed removal of all supply-line and field-ration mechanics. Legacy live marching remains deterministic; food upkeep is handled only by the economy system.
@@ -62,11 +62,11 @@ The user selected **CORE SPEC v1.0 (option B)** and approved U1–U15 as the C0 
 - PR #70 passed all 12 repository CI workflows and was squash-merged as `d63f9a3`. GitHub Pages deployment run `49103058038` completed successfully.
 - Current projection is 2.5D/isometric; it is not a fully modeled 3D world.
 
-## 7. Canonical documents
+## 7. Current D1–D10 implementation gates\n\n- General runtime pause: released by user approval on 2026-12-21.\n- D1–D10 approved decisions: `docs/D1_D10_APPROVED_DECISIONS.md`.\n- Settlement-local model is being introduced compatibly; GameState/save schema v3 remains preserved.\n- Active-save replacement, live Combat V2 consumer activation, and production deployment remain gated by G4/manual QA.\n- Current implementation work is on `feat/d1-d10-approved-reconciliation`; no merge to `main` is implied.\n\n## 8. Canonical documents
 
 Read `docs/README.md` for the current document index.
 
-| Purpose | Canonical document |
+| Purpose | Canonical document |\n| D1–D10 approved decisions | `docs/D1_D10_APPROVED_DECISIONS.md` |
 |---|---|
 | Current project status | `docs/PROJECT_STATUS.md` |
 | World setting | `docs/eldoria_setting_v04.md` |

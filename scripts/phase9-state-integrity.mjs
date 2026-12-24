@@ -58,9 +58,10 @@ try {
   const destination = adjacentLand;
   const armed = {
     ...initial,
-    factions: initial.factions.map((faction) => faction.id === player.id
-      ? { ...faction, units: { ...faction.units, spearman: 1 } }
-      : faction),
+    territories: initial.territories.map((territory) => territory.id === playerCapital.id
+      ? { ...territory, combatState: { ...territory.combatState,
+        localGarrison: { spearman: 1, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } }
+      : territory),
   };
   const marching = dispatchMarch(armed, {
     id: "phase9-valid-march",
@@ -138,9 +139,9 @@ try {
 
   const economy = tickEconomy(initial, 3600);
   assert.equal(isGameState(economy.state), true, "economy output must satisfy the state contract");
-  for (const faction of economy.state.factions) {
-    for (const amount of Object.values(faction.resources)) {
-      assert.ok(Number.isFinite(amount) && amount >= 0, "economy must never create negative or non-finite resources");
+  for (const territory of economy.state.territories) {
+    for (const amount of Object.values(territory.economyState.resources)) {
+      assert.ok(Number.isFinite(amount) && amount >= 0, "economy must never create negative or non-finite settlement resources");
     }
   }
 

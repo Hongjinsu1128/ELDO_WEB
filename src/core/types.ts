@@ -13,13 +13,15 @@ export type BuildingType =
   | "iron_mine"
   | "farm"
   | "trading_post"
+  | "warehouse"
+  | "granary"
   | "barracks"
   | "stable"
   | "siege_workshop"
   | "wall"
   | "legacy_hall";
 
-export type UnitType = "spearman" | "archer" | "heavy_cavalry" | "siege_engine";
+export type UnitType = "spearman" | "archer" | "cavalry" | "ram" | "catapult";
 
 export interface ResourceDefinition {
   id: ResourceType;
@@ -95,7 +97,7 @@ export interface WorldTileState {
   x: number;
   y: number;
   climateZone: ClimateZone;
-  terrain: "snowfield" | "tundra" | "coast" | "jungle" | "forest" | "highland" | "desert" | "volcanic" | "grassland" | "mountain" | "snow_mountain" | "desert_mountain" | "ocean" | "shallow_water";
+  terrain: "snowfield" | "tundra" | "coast" | "jungle" | "forest" | "highland" | "desert" | "volcanic" | "grassland" | "mountain" | "snow_mountain" | "desert_mountain" | "ocean" | "shallow_water" | "rocky_shore" | "river" | "wasteland";
   /** null means no faction currently controls this tile. */
   ownerFactionId: string | null;
 }

@@ -1,6 +1,5 @@
-import { resolveMarchBattle } from "./combat";
-import type { BattleReport, UnitCounts } from "./combat";
 import { HOUSE_LEGACY_DEFINITIONS, UNIT_TYPE_LIST } from "./constants";
+import { getImperialSpecialUnitForLegacyId } from "./balance/familyUnits";
 import type { FactionGameState, GameState } from "./storage";
 import { setTerritoryOwner } from "./tileTerritory";
 import type {
@@ -9,15 +8,6 @@ import type {
   ImperialRelicEffect,
   ImperialRelicEffectType,
 } from "./types";
-
-/**
- * Provisional garrison of a neutral village. The setting book does not specify
- * neutral defenders, so the value is centralized here for later balancing.
- */
-export const NEUTRAL_VILLAGE_GARRISON: Readonly<Record<string, number>> = {
-  spearman: 15,
-  archer: 10,
-};
 
 /** Provisional number of ancient guardians (imperial guard units) stationed at a ruin. */
 export const ANCIENT_GUARDIAN_COUNT = 20;
@@ -45,31 +35,15 @@ export interface LegacyClaimResult {
   claim: LegacyClaim;
 }
 
-export interface ConquerNeutralOptions {
-  marchId: string;
-  /** Required when the target is an ancient ruin; the state only stores legacy IDs. */
-  imperialLegacies?: readonly ImperialLegacyDefinition[];
-  /** Overrides the provisional neutral garrison or ancient guardians. */
-  defenderUnits?: UnitCounts;
-}
-
-export interface ConquestResult {
-  state: GameState;
-  report: BattleReport;
-  /** Null when the attacker lost and the territory stays neutral. */
-  claim: LegacyClaim | null;
-}
-
 function findFaction(state: GameState, factionId: string): FactionGameState {
   const faction = state.factions.find((item) => item.id === factionId);
   if (!faction) throw new Error(`Unknown faction: ${factionId}.`);
   return faction;
 }
 
-/** Mirrors the queue rule that maps imperial_legacy_NN to imperial_guard_NN. */
+/** Resolves an acquired imperial legacy to its canonical special-unit identity. */
 function deriveImperialUnitId(legacyId: string): string | null {
-  const match = /^imperial_legacy_(\d+)$/.exec(legacyId);
-  return match ? `imperial_guard_${match[1]}` : null;
+  return getImperialSpecialUnitForLegacyId(legacyId)?.unitId ?? null;
 }
 
 /** Base units plus every special unit unlocked by the faction's inherited legacies. */
@@ -122,6 +96,7 @@ export function claimTerritoryLegacy(
   factionId: string,
   territoryId: string,
   imperialLegacies: readonly ImperialLegacyDefinition[] = [],
+  ownershipAlreadyApplied = false,
 ): LegacyClaimResult {
   const faction = findFaction(state, factionId);
   const territory = state.territories.find((item) => item.id === territoryId);
@@ -129,7 +104,7 @@ export function claimTerritoryLegacy(
   if (territory.kind !== "village" && territory.kind !== "ruin") {
     throw new Error(`Territory ${territoryId} does not carry a legacy.`);
   }
-  if (territory.ownerFactionId !== null) {
+  if (territory.ownerFactionId !== null && !(ownershipAlreadyApplied && territory.ownerFactionId === factionId)) {
     throw new Error(`Territory ${territoryId} is not neutral.`);
   }
 
@@ -190,55 +165,5 @@ export function claimTerritoryLegacy(
   }
 
   const nextState = { ...state, factions: state.factions.map((item) => item.id === factionId ? nextFaction : item) };
-  return { state: setTerritoryOwner(nextState, territoryId, factionId), claim };
-}
-
-/**
- * Fights the neutral defenders of the territory at a returning march's
- * destination and, if the attacker wins, claims the territory and its legacy.
- * Like resolveMarchBattle, call it with a march that still exists after tickMarches.
- */
-export function conquerNeutralTerritory(
-  state: GameState,
-  options: ConquerNeutralOptions,
-): ConquestResult {
-  const march = state.marches.find((item) => item.id === options.marchId);
-  if (!march) throw new Error(`Unknown march: ${options.marchId}.`);
-  const territory = state.territories.find((item) =>
-    item.position.x === march.destination.x && item.position.y === march.destination.y);
-  if (!territory || (territory.kind !== "village" && territory.kind !== "ruin")) {
-    throw new Error("March destination is not a neutral village or ancient ruin.");
-  }
-  if (territory.ownerFactionId !== null) {
-    throw new Error(`Territory ${territory.id} is not neutral.`);
-  }
-
-  let defenderUnits = options.defenderUnits;
-  if (!defenderUnits) {
-    if (territory.kind === "village") {
-      defenderUnits = NEUTRAL_VILLAGE_GARRISON;
-    } else {
-      const legacy = options.imperialLegacies?.find((item) => item.id === territory.imperialLegacyId);
-      if (!legacy) {
-        throw new Error(`Imperial legacy definition not provided for ruin ${territory.id}.`);
-      }
-      defenderUnits = { [legacy.specialUnitId]: ANCIENT_GUARDIAN_COUNT };
-    }
-  }
-
-  const battle = resolveMarchBattle(state, {
-    marchId: options.marchId,
-    defenderFactionId: null,
-    defenderUnits,
-  });
-  if (battle.report.winner !== "attacker") {
-    return { state: battle.state, report: battle.report, claim: null };
-  }
-  const claimed = claimTerritoryLegacy(
-    battle.state,
-    march.factionId,
-    territory.id,
-    options.imperialLegacies,
-  );
-  return { state: claimed.state, report: battle.report, claim: claimed.claim };
+  return { state: ownershipAlreadyApplied ? nextState : setTerritoryOwner(nextState, territoryId, factionId), claim };
 }

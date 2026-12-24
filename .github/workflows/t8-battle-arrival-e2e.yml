@@ -20,11 +20,11 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install project dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Install Playwright and Chromium
         run: |
           npm install --no-save --package-lock=false playwright
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Start Vite development server
         run: |
           npm run dev -- --host 127.0.0.1 --port 4173 > /tmp/eldoria-vite.log 2>&1 &

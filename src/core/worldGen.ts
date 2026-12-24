@@ -1,4 +1,5 @@
 import { HOUSE_LEGACY_DEFINITIONS } from "./constants";
+import { getImperialSpecialUnitForLegacyId } from "./balance/familyUnits";
 import { CLIMATE_ZONES } from "./types";
 import type {
   ClimateZone,
@@ -21,7 +22,10 @@ export type TerrainType =
   | "snow_mountain"
   | "desert_mountain"
   | "ocean"
-  | "shallow_water";
+  | "shallow_water"
+  | "rocky_shore"
+  | "river"
+  | "wasteland";
 
 export interface WorldCoordinate {
   x: number;
@@ -58,6 +62,8 @@ export interface WorldGenOptions {
   ruinCount?: number;
   aiFactionCount?: number;
   houseLegacies?: readonly HouseLegacyDefinition[];
+  /** Selects a persisted terrain-generation revision for save compatibility. */
+  terrainRevision?: "v2" | "v3";
 }
 
 export interface GeneratedWorld {
@@ -143,12 +149,11 @@ function terrainNoise(seed: string, x: number, y: number, scale: number): number
 function createImperialLegacy(index: number, regionIndex: number): ImperialLegacyDefinition {
   const suffix = String(index + 1).padStart(2, "0");
   const region = CLIMATE_ZONES[regionIndex % CLIMATE_ZONES.length];
-  // Every ruin receives a unique guard ID so legacy NN always unlocks guard NN.
   return {
     id: `imperial_legacy_${suffix}`,
     name: IMPERIAL_LEGACY_NAMES[regionIndex % IMPERIAL_LEGACY_NAMES.length],
     regionId: region,
-    specialUnitId: `imperial_guard_${suffix}`,
+    specialUnitId: getImperialSpecialUnitForLegacyId(`imperial_legacy_${suffix}`)?.unitId ?? "imperial_ancient_repeating_ballista",
     relic: {
       id: `imperial_relic_${suffix}`,
       name: `황실 ${region}의 유물 ${suffix}`,
@@ -419,6 +424,7 @@ function continentalTerrain(
   if (elevation > 0.63) return "highland";
   if (temperature < 0.24) return moisture > 0.48 ? "snowfield" : "tundra";
   if (temperature < 0.34) return "tundra";
+  if (temperature > 0.48 && moisture < 0.12) return "wasteland";
   if (temperature > 0.48 && moisture < 0.24) return "desert";
   if (temperature > 0.58 && moisture > 0.73) return "jungle";
   if (moisture > 0.54) return "forest";
@@ -474,6 +480,7 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
   const ruinCount = options.ruinCount ?? DEFAULT_OPTIONS.ruinCount;
   const aiFactionCount = options.aiFactionCount ?? DEFAULT_OPTIONS.aiFactionCount;
   const houseLegacies = options.houseLegacies ?? HOUSE_LEGACY_DEFINITIONS;
+  const terrainRevision = options.terrainRevision ?? "v3";
   for (const [name, value] of Object.entries({ width, height, villageCount, ruinCount, aiFactionCount })) {
     if (!Number.isSafeInteger(value) || value < (name === "width" || name === "height" ? 2 : 0)) {
       throw new Error(`Invalid world generation option: ${name}.`);
@@ -531,12 +538,44 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
       const terrain = terrainByPosition.get(key)!;
       if (!isLand && touchesLand) {
         terrainByPosition.set(key, "shallow_water");
-      } else if (isLand && touchesWater
-        && terrain !== "mountain" && terrain !== "snow_mountain" && terrain !== "desert_mountain") {
-        terrainByPosition.set(key, "coast");
+      } else if (isLand && touchesWater) {
+        if (terrainRevision === "v2") {
+          if (terrain !== "mountain" && terrain !== "snow_mountain" && terrain !== "desert_mountain") {
+            terrainByPosition.set(key, "coast");
+          }
+        } else {
+          const rockyTerrain = terrain === "mountain" || terrain === "highland" || terrain === "desert_mountain";
+          terrainByPosition.set(key, rockyTerrain ? "rocky_shore" : "coast");
+        }
       }
     }
   }
+
+  if (terrainRevision === "v3") {
+    // Deterministic inland river: a narrow, gently meandering watercourse.
+    // This is visual terrain only; movement rules remain unchanged.
+    const riverStart = { x: width * 0.12, y: height * 0.18 };
+    const riverEnd = { x: width * 0.88, y: height * 0.82 };
+    const riverWidth = Math.max(0.72, Math.min(width, height) * 0.018);
+    for (let x = Math.floor(riverStart.x); x <= Math.ceil(riverEnd.x); x += 1) {
+      const progress = (x - riverStart.x) / (riverEnd.x - riverStart.x);
+      const centerY = riverStart.y + (riverEnd.y - riverStart.y) * progress
+        + Math.sin(progress * Math.PI * 2.2) * height * 0.055;
+      for (let y = Math.max(0, Math.floor(centerY - riverWidth)); y <= Math.min(height - 1, Math.ceil(centerY + riverWidth)); y += 1) {
+        const key = `${x},${y}`;
+        if (landMask.has(key) && terrainByPosition.get(key) !== "rocky_shore") {
+          terrainByPosition.set(key, "river");
+        }
+      }
+    }
+  
+  }
+
+  const riverFreePositions = playableLandPositions.filter((position) =>
+    terrainByPosition.get(`${position.x},${position.y}`) !== "river");
+  const spawnableLandPositions = terrainRevision === "v3" && riverFreePositions.length >= totalLocations
+    ? riverFreePositions
+    : playableLandPositions;
 
   const tiles: WorldTile[] = [];
   for (let y = 0; y < height; y += 1) {
@@ -557,7 +596,7 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
   const occupied = new Set<string>();
   const villages: NeutralVillage[] = [];
   for (let index = 0; index < villageCount; index += 1) {
-    const position = randomFreeLandPosition(playableLandPositions, random, occupied);
+    const position = randomFreeLandPosition(spawnableLandPositions, random, occupied);
     const zone = climateByPosition.get(`${position.x},${position.y}`)!;
     const house = pick(regionalHousePools.get(zone) ?? houseLegacies, random);
     villages.push({ id: `village_${String(index + 1).padStart(3, "0")}`, position, houseLegacyId: house.id });
@@ -566,12 +605,12 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
   const ruins: AncientRuin[] = [];
   for (let index = 0; index < ruinCount; index += 1) {
     const zone = CLIMATE_ZONES[index % CLIMATE_ZONES.length];
-    const candidates = playableLandPositions.filter((position) =>
+    const candidates = spawnableLandPositions.filter((position) =>
       !occupied.has(`${position.x},${position.y}`) && climateByPosition.get(`${position.x},${position.y}`) === zone,
     );
     const position = candidates.length > 0
       ? randomFreeLandPosition(candidates, random, occupied)
-      : randomFreeLandPosition(playableLandPositions, random, occupied);
+      : randomFreeLandPosition(spawnableLandPositions, random, occupied);
     ruins.push({
       id: `ancient_ruin_${String(index + 1).padStart(3, "0")}`,
       position,
@@ -581,13 +620,13 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
 
   const factionSpawns: FactionSpawn[] = [{
     factionId: "player",
-    position: randomFreeLandPosition(playableLandPositions, random, occupied),
+    position: randomFreeLandPosition(spawnableLandPositions, random, occupied),
     isPlayer: true,
   }];
   for (let index = 0; index < aiFactionCount; index += 1) {
     factionSpawns.push({
       factionId: `ai_${String(index + 1).padStart(3, "0")}`,
-      position: randomFreeLandPosition(playableLandPositions, random, occupied),
+      position: randomFreeLandPosition(spawnableLandPositions, random, occupied),
       isPlayer: false,
     });
   }

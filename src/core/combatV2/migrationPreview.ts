@@ -107,6 +107,34 @@ const CANONICAL_BUILDINGS = new Set<CanonicalBuildingId>([
   "barracks", "farm", "iron_mine", "legacy_hall", "lumber_mill",
   "quarry", "siege_workshop", "stable", "trading_post",
 ]);
+/**
+ * Explicit compatibility contract for persisted GameState v3 unit IDs.
+ * No conversion is applied to active v3 saves. The old generic siege_engine
+ * cannot be losslessly split into the C1 ram/catapult pair without player input.
+ */
+export const LEGACY_V3_UNIT_COMPATIBILITY = {
+  spearman: { kind: "direct", combatUnitId: "spearman" },
+  archer: { kind: "direct", combatUnitId: "archer" },
+  heavy_cavalry: { kind: "direct", combatUnitId: "cavalry" },
+  siege_engine: { kind: "requires_choice", candidates: ["ram", "catapult"] },
+} as const;
+
+export type LegacyV3UnitId = keyof typeof LEGACY_V3_UNIT_COMPATIBILITY;
+export type LegacyV3SiegeChoice = "ram" | "catapult";
+
+export function resolveLegacyV3UnitCompatibility(
+  legacyUnitId: LegacyV3UnitId,
+  siegeChoice?: LegacyV3SiegeChoice,
+): CombatUnitId | null {
+  const mapping = LEGACY_V3_UNIT_COMPATIBILITY[legacyUnitId];
+  if (mapping.kind === "direct") return mapping.combatUnitId;
+  if (siegeChoice === undefined) return null;
+  if (!mapping.candidates.includes(siegeChoice)) {
+    throw new Error("Legacy siege_engine conversion requires an explicit ram or catapult choice.");
+  }
+  return siegeChoice;
+}
+
 const LEGACY_DEPLOYABLE_UNITS = new Set<CombatUnitId>(["spearman", "archer"]);
 const ZERO_RESOURCES = (): Record<ResourceType, bigint> => ({
   wood: 0n, stone: 0n, iron: 0n, food: 0n, gold: 0n,

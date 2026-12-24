@@ -1,4 +1,5 @@
 import { RESOURCE_TYPES, type ResourceType } from "../types";
+import { getFamilyRegionModifiers, getFamilySpecialUnit } from "../balance/familyUnits";
 import { canonicalJson, hashCombatInputSnapshot, sha256Hex } from "./canonical";
 import { COMBAT_PARAMETER_MANIFEST, COMBAT_UNIT_IDS, validateCombatParameterManifest } from "./parameters";
 import { decimalToQ, divQ, mulQ, powRationalQ } from "./fixedPoint";
@@ -57,6 +58,12 @@ function normalizeStacks(stacks: readonly UnitStack[], label: string): UnitStack
       throw new RangeError(`Invalid location for stack ${stack.stackId}.`);
     }
     if (!UNIT_ORDER.includes(stack.unitId)) throw new TypeError(`Unknown canonical combat unit: ${stack.unitId}`);
+    if (stack.combatStats) {
+      for (const key of ["atk", "defInf", "defCav", "spd", "carry", "food"] as const) {
+        const value = decimalToQ(stack.combatStats[key]);
+        if ((key === "carry" || key === "food") ? value < 0n : value <= 0n) throw new RangeError(`Invalid ${label} stat override: ${stack.stackId}.${key}`);
+      }
+    }
     if (stack.quantity > 0) result.push(stack);
   }
   return result;
@@ -158,8 +165,10 @@ function validateSnapshot(input: CombatInputSnapshot, manifest: CombatParameterM
     if (ids.has(stack.stackId)) throw new Error(`Duplicate unit stack in combat snapshot: ${stack.stackId}`);
     ids.add(stack.stackId);
   }
-  if (localGarrison.some((stack) => stack.ownerFactionId !== input.territory.ownerFactionId)) {
-    throw new Error("Local garrison stack owner must match the territory owner.");
+  const localGarrisonOwnerId = input.territory.ownerFactionId
+    ?? `neutral:${input.territory.territoryId}`;
+  if (localGarrison.some((stack) => stack.ownerFactionId !== localGarrisonOwnerId)) {
+    throw new Error("Local garrison stack owner must match the territory owner or its canonical neutral defender account.");
   }
   const defenders = [...localGarrison, ...support];
   return { attacker, localGarrison, support, defenders };
@@ -172,6 +181,7 @@ function aggregate(stacks: readonly UnitStack[]): Record<CombatUnitId, bigint> {
 }
 
 function calculateAttackPower(
+  attackerStacks: readonly UnitStack[],
   attacker: Record<CombatUnitId, bigint>,
   defenders: Record<CombatUnitId, bigint>,
   terrain: CombatInputSnapshot["territory"]["combatTerrainId"],
@@ -181,26 +191,41 @@ function calculateAttackPower(
   const terrainRow = manifest.terrain[terrain];
   let attack = 0n;
   for (const unit of UNIT_ORDER) {
-    const count = attacker[unit];
-    if (count === 0n) continue;
-    let counterWeightQ = Q;
-    if (defenderTotal > 0n) {
-      const weighted = sum(UNIT_ORDER.map((target) =>
-        defenders[target] * decimalToQ(manifest.counters[unit][target])));
-      counterWeightQ = weighted / defenderTotal;
-    }
+    if (attacker[unit] === 0n) continue;
     const terrainRaw = unit === "cavalry" ? terrainRow.cavalryAttack
       : unit === "archer" ? terrainRow.archerAttack : "1";
-    const baseAttackQ = count * unitStatQ(manifest, unit, "atk");
-    attack += mulQ(mulQ(baseAttackQ, counterWeightQ), decimalToQ(terrainRaw));
+    const unitStacks = attackerStacks.filter((stack) => stack.unitId === unit);
+    for (const stack of unitStacks) {
+      let matchupWeightQ = Q;
+      if (defenderTotal > 0n) {
+        const weighted = sum(UNIT_ORDER.map((target) => {
+          const baseCounterQ = decimalToQ(manifest.counters[unit][target]);
+          return defenders[target] * baseCounterQ;
+        }));
+        matchupWeightQ = weighted / defenderTotal;
+      }
+      const baseAttackQ = BigInt(stack.quantity)
+        * (stack.combatStats ? decimalToQ(stack.combatStats.atk) : unitStatQ(manifest, unit, "atk"));
+      const familyUnit = getFamilySpecialUnit(stack.sourceUnitId ?? stack.unitId);
+      const regionalAttack = familyUnit
+        ? getFamilyRegionModifiers(familyUnit.region, familyUnit.baseClass).attack ?? 1
+        : 1;
+      const specialAttack = familyUnit?.specialRule?.code === "S1"
+        && familyUnit.specialRule.stat === "attack"
+        && familyUnit.specialRule.terrain === terrain
+        ? familyUnit.specialRule.multiplier
+        : 1;
+      const familyAttackQ = decimalToQ(String(regionalAttack * specialAttack));
+      attack += mulQ(mulQ(mulQ(baseAttackQ, matchupWeightQ), decimalToQ(terrainRaw)), familyAttackQ);
+    }
   }
   return attack;
 }
 
 function calculateDefensePower(
   attacker: Record<CombatUnitId, bigint>,
-  local: Record<CombatUnitId, bigint>,
-  support: Record<CombatUnitId, bigint>,
+  localStacks: readonly UnitStack[],
+  supportStacks: readonly UnitStack[],
   wallLevel: number,
   terrain: CombatInputSnapshot["territory"]["combatTerrainId"],
   manifest: CombatParameterManifest,
@@ -209,14 +234,35 @@ function calculateDefensePower(
   if (attackerTotal === 0n) throw new Error("Attacker composition cannot be empty.");
   const cavalryCount = attacker.cavalry;
   const infantryCount = attackerTotal - cavalryCount;
-  const contribution = (unit: CombatUnitId): bigint =>
-    (infantryCount * unitStatQ(manifest, unit, "defInf")
-      + cavalryCount * unitStatQ(manifest, unit, "defCav")) / attackerTotal;
-  const localDefenseQ = sum(UNIT_ORDER.map((unit) => local[unit] * contribution(unit)));
-  const supportDefenseQ = sum(UNIT_ORDER.map((unit) => support[unit] * contribution(unit)));
-  const archerContributionQ = contribution("archer");
-  const archerBonusQ = mulQ(local.archer * archerContributionQ, parameterQ(manifest, "garrisonArcherDefense") - Q);
-  const wallBonusQ = mulQ(localDefenseQ, BigInt(wallLevel) * parameterQ(manifest, "wallDefensePerLevel"));
+  const stackDefense = (stack: UnitStack): bigint => {
+    const inf = stack.combatStats ? decimalToQ(stack.combatStats.defInf) : unitStatQ(manifest, stack.unitId, "defInf");
+    const cav = stack.combatStats ? decimalToQ(stack.combatStats.defCav) : unitStatQ(manifest, stack.unitId, "defCav");
+    const familyUnit = getFamilySpecialUnit(stack.sourceUnitId ?? stack.unitId);
+    const regional = familyUnit
+      ? getFamilyRegionModifiers(familyUnit.region, familyUnit.baseClass)
+      : {};
+    const specialDefense = familyUnit?.specialRule?.code === "S1"
+      && familyUnit.specialRule.stat === "defense"
+      && familyUnit.specialRule.terrain === terrain
+      ? familyUnit.specialRule.multiplier
+      : 1;
+    const infantryMultiplier = (regional.infantryDefense ?? 1) * specialDefense;
+    const cavalryMultiplier = (regional.cavalryDefense ?? 1) * specialDefense;
+    const adjustedInf = mulQ(inf, decimalToQ(String(infantryMultiplier)));
+    const adjustedCav = mulQ(cav, decimalToQ(String(cavalryMultiplier)));
+    return BigInt(stack.quantity) * ((infantryCount * adjustedInf + cavalryCount * adjustedCav) / attackerTotal);
+  };
+  const localDefenseQ = sum(localStacks.map(stackDefense));
+  const supportDefenseQ = sum(supportStacks.map(stackDefense));
+  const localArcherDefenseQ = sum(localStacks.filter((stack) => stack.unitId === "archer").map(stackDefense));
+  const archerBonusQ = mulQ(localArcherDefenseQ, parameterQ(manifest, "garrisonArcherDefense") - Q);
+  const stonehelmRule = localStacks
+    .map((stack) => getFamilySpecialUnit(stack.sourceUnitId ?? stack.unitId)?.specialRule)
+    .find((rule) => rule?.code === "S9" && rule.kind === "wall_defense_per_level");
+  const wallDefensePerLevelQ = stonehelmRule?.code === "S9" && stonehelmRule.kind === "wall_defense_per_level"
+    ? decimalToQ(String(stonehelmRule.to))
+    : parameterQ(manifest, "wallDefensePerLevel");
+  const wallBonusQ = mulQ(localDefenseQ, BigInt(wallLevel) * wallDefensePerLevelQ);
   return mulQ(localDefenseQ + supportDefenseQ + archerBonusQ + wallBonusQ,
     decimalToQ(manifest.terrain[terrain].defense));
 }
@@ -289,30 +335,38 @@ function siegeDamage(
   survivingCount: number,
   effectivenessQ: bigint,
   targetLevel: number,
-  divisor: bigint,
+  divisorQ: bigint,
 ): number {
   if (targetLevel === 0 || survivingCount === 0 || effectivenessQ === 0n) return 0;
   const numerator = BigInt(survivingCount) * effectivenessQ;
-  const denominator = Q * BigInt(targetLevel) * divisor;
+  const denominator = BigInt(targetLevel) * divisorQ;
   const damage = numerator / denominator;
   return Number(minBigInt(BigInt(targetLevel), damage));
 }
 
 function allocateLoot(
   survivingAttackers: readonly StackCasualty[],
+  attackerStacks: readonly UnitStack[],
   lootableResourcesQ: CombatInputSnapshot["lootableResourcesQ"],
   manifest: CombatParameterManifest,
 ): Record<ResourceType, bigint> {
   const lootQ = Object.fromEntries(RESOURCE_TYPES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>;
-  const carryBase = sum(survivingAttackers.map((stack) =>
-    BigInt(stack.survivors) * (unitStatQ(manifest, stack.unitId, "carry") / Q)));
+  const carryBase = sum(survivingAttackers.map((stack) => {
+    const source = attackerStacks.find((candidate) => candidate.stackId === stack.stackId);
+    const sourceUnitId = source?.sourceUnitId ?? source?.unitId ?? stack.unitId;
+    const carryQ = source?.combatStats ? decimalToQ(source.combatStats.carry) : unitStatQ(manifest, stack.unitId, "carry");
+    const familyRule = getFamilySpecialUnit(sourceUnitId)?.specialRule;
+    const raidCarryMultiplier = familyRule?.code === "S4" && familyRule.kind === "raid_carry_multiplier"
+      ? decimalToQ(String(familyRule.multiplier)) : Q;
+    const effectiveCarryQ = mulQ(carryQ, raidCarryMultiplier);
+    return (BigInt(stack.survivors) * effectiveCarryQ) / Q;
+  }));
   const capacity = (carryBase * parameterQ(manifest, "raidLootCarryMultiplier")) / Q;
   const available = Object.fromEntries(RESOURCE_TYPES.map((resource) =>
     [resource, lootableResourcesQ[resource] / Q])) as Record<ResourceType, bigint>;
   const availableTotal = sum(RESOURCE_TYPES.map((resource) => available[resource]));
   const totalLoot = minBigInt(capacity, availableTotal);
   if (totalLoot === 0n || availableTotal === 0n) return lootQ;
-
   const allocations = RESOURCE_TYPES.map((resource) => {
     const numerator = totalLoot * available[resource];
     return { resource, amount: numerator / availableTotal, remainder: numerator % availableTotal };
@@ -322,10 +376,7 @@ function allocateLoot(
     ? compareUtf8(a.resource, b.resource) : a.remainder > b.remainder ? -1 : 1);
   for (const entry of allocations) {
     if (remaining <= 0n) break;
-    if (entry.amount < available[entry.resource]) {
-      entry.amount += 1n;
-      remaining -= 1n;
-    }
+    if (entry.amount < available[entry.resource]) { entry.amount += 1n; remaining -= 1n; }
   }
   for (const entry of allocations) lootQ[entry.resource] = entry.amount * Q;
   return lootQ;
@@ -342,11 +393,9 @@ export function resolveCombat(
   const { attacker, localGarrison, support, defenders } = validateSnapshot(input, manifest);
   const attackerCounts = aggregate(attacker);
   const defenderCounts = aggregate(defenders);
-  const localCounts = aggregate(localGarrison);
-  const supportCounts = aggregate(support);
-  const attackPowerQ = calculateAttackPower(attackerCounts, defenderCounts,
+  const attackPowerQ = calculateAttackPower(attacker, attackerCounts, defenderCounts,
     input.territory.combatTerrainId, manifest);
-  const defensePowerQ = calculateDefensePower(attackerCounts, localCounts, supportCounts,
+  const defensePowerQ = calculateDefensePower(attackerCounts, localGarrison, support,
     input.territory.wallLevel, input.territory.combatTerrainId, manifest);
   if (attackPowerQ <= 0n) throw new Error("Combat attack power must be positive.");
 
@@ -411,18 +460,42 @@ export function resolveCombat(
     }
   }
 
-  const attackerCasualties = allocateLosses(attacker, attackerLossRateQ);
+  const rawAttackerCasualties = allocateLosses(attacker, attackerLossRateQ);
+  const attackerCasualties = commandType === "raid"
+    ? rawAttackerCasualties.map((casualty) => {
+      const source = attacker.find((stack) => stack.stackId === casualty.stackId);
+      const familyRule = getFamilySpecialUnit(source?.sourceUnitId ?? source?.unitId ?? casualty.unitId)?.specialRule;
+      if (familyRule?.code !== "S3" || familyRule.kind !== "raid_loss_multiplier") return casualty;
+      const reducedLosses = Number((BigInt(casualty.losses) * decimalToQ(String(familyRule.multiplier))) / Q);
+      return { ...casualty, losses: reducedLosses, survivors: casualty.initial - reducedLosses };
+    })
+    : rawAttackerCasualties;
   const defenderCasualties = allocateLosses(defenders, defenderLossRateQ);
   const casualties = [...attackerCasualties, ...defenderCasualties];
-  const survivingRam = attackerCasualties.filter((stack) => stack.unitId === "ram")
-    .reduce((total, stack) => total + stack.survivors, 0);
   const survivingCatapult = attackerCasualties.filter((stack) => stack.unitId === "catapult")
     .reduce((total, stack) => total + stack.survivors, 0);
   const buildingTarget = chooseBuilding(input.territory, input.command.targetBuildingId);
-  const wallDamage = siegeDamage(survivingRam, siegeEffectivenessQ, input.territory.wallLevel,
-    parameterQ(manifest, "ramWallDivisor") / Q);
+  const specialRamStacks = attackerCasualties.filter((stack) => {
+    if (stack.unitId !== "ram") return false;
+    const source = attacker.find((candidate) => candidate.stackId === stack.stackId);
+    const rule = getFamilySpecialUnit(source?.sourceUnitId ?? source?.unitId ?? stack.unitId)?.specialRule;
+    return rule?.code === "S6" && rule.kind === "wall_damage_divisor";
+  });
+  const specialRamIds = new Set(specialRamStacks.map((stack) => stack.stackId));
+  const ordinaryRamCount = attackerCasualties
+    .filter((stack) => stack.unitId === "ram" && !specialRamIds.has(stack.stackId))
+    .reduce((total, stack) => total + stack.survivors, 0);
+  const standardWallDamage = siegeDamage(ordinaryRamCount, siegeEffectivenessQ, input.territory.wallLevel,
+    parameterQ(manifest, "ramWallDivisor"));
+  const specialWallDamage = specialRamStacks.reduce((total, stack) => {
+    const source = attacker.find((candidate) => candidate.stackId === stack.stackId);
+    const rule = getFamilySpecialUnit(source?.sourceUnitId ?? source?.unitId ?? stack.unitId)?.specialRule;
+    if (rule?.code !== "S6" || rule.kind !== "wall_damage_divisor") return total;
+    return total + siegeDamage(stack.survivors, siegeEffectivenessQ, input.territory.wallLevel, decimalToQ(String(rule.to)));
+  }, 0);
+  const wallDamage = Math.min(input.territory.wallLevel, standardWallDamage + specialWallDamage);
   const buildingDamage = siegeDamage(survivingCatapult, siegeEffectivenessQ, buildingTarget.level,
-    parameterQ(manifest, "catapultBuildingDivisor") / Q);
+    parameterQ(manifest, "catapultBuildingDivisor"));
 
   let loyaltyDamage = 0;
   if ((commandType === "assault" || commandType === "vassal_strike")
@@ -438,7 +511,7 @@ export function resolveCombat(
     || commandType === "assault" && resultCode === "unopposed";
   const captureAllowed = captureEligible && loyaltyAfter === 0 && !input.territory.captureProtection.protected;
   const lootQ = commandType === "raid" && (resultCode === "attacker_win" || resultCode === "unopposed")
-    ? allocateLoot(attackerCasualties, input.lootableResourcesQ, manifest)
+    ? allocateLoot(attackerCasualties, attacker, input.lootableResourcesQ, manifest)
     : Object.fromEntries(RESOURCE_TYPES.map((resource) => [resource, 0n])) as Record<ResourceType, bigint>;
 
   const participantCommandIds = [...new Set([input.command.commandId, ...input.command.participantCommandIds])]

@@ -1,0 +1,32 @@
+name: AI Temperament Validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ai-temperament:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Deterministic temperament and survival-mode tests
+        run: npm run test:temperament
+      - name: AI regression suite
+        run: node scripts/phase4-task42-ai-regression.mjs
+      - name: AI long-run reliability suite
+        run: node scripts/phase14-ai-long-run.mjs
+      - name: TypeScript and production build
+        run: npm run build

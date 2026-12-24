@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import { RESOURCE_DEFINITIONS } from "../../core";
 import { useRuntime } from "../../app/runtime/RuntimeContext";
 import { useStoreSnapshot } from "../hooks/useStoreSnapshot";
-import { useGameSnapshot } from "../hooks/useGame";
+import { useGameSnapshot, useUiState } from "../hooks/useGame";
 
-const ASSET_ATLAS = `${import.meta.env.BASE_URL}assets/eldoria/building-resource-atlas.webp`;
+const ASSET_ATLAS = `${import.meta.env.BASE_URL}assets/eldoria/ui/atlases/building-resource-atlas.webp`;
 
 function formatGameTime(totalSeconds: number): string {
   const s = Math.floor(totalSeconds);
@@ -25,9 +25,20 @@ export function TopBar() {
   const runtime = useRuntime();
   const runtimeState = useStoreSnapshot(runtime.state);
   const snapshot = useGameSnapshot();
+  const { selectedId } = useUiState();
   const importInput = useRef<HTMLInputElement>(null);
   const [fileStatus, setFileStatus] = useState("");
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
+  const capital = snapshot.territories.find((territory) =>
+    territory.ownerFactionId === player?.id && territory.kind === "capital");
+  const selectedCoordinates = selectedId?.startsWith("tile:")
+    ? selectedId.slice(5).split(",").map(Number) : null;
+  const selectedTerritory = selectedCoordinates?.length === 2
+    ? snapshot.territories.find((territory) =>
+      territory.position.x === selectedCoordinates[0] && territory.position.y === selectedCoordinates[1])
+    : undefined;
+  const activeSettlement = selectedTerritory?.ownerFactionId === player?.id ? selectedTerritory : capital;
+  const activeResources = activeSettlement?.economyState?.resources;
   const saveLabel = runtimeState.saveStatus === "saving" ? "저장 중…"
     : runtimeState.saveStatus === "saved" ? "저장 완료"
       : runtimeState.saveStatus === "failed" ? "저장 실패" : "";
@@ -48,14 +59,14 @@ export function TopBar() {
   return (
     <header className="hud-top">
       <div className="hud-brand">
-        <span className="hud-brand-crest"><img src={`${import.meta.env.BASE_URL}assets/eldoria/brand-crest.svg`} alt="" /></span>
+        <span className="hud-brand-crest"><img src={`${import.meta.env.BASE_URL}assets/eldoria/ui/branding/faction-crest.png`} alt="" /></span>
         <span className="hud-brand-copy"><strong>ELDORIA</strong><small>{player?.name ?? "세력 없음"}</small></span>
       </div>
-      <div className="hud-resource-bar" role="group" aria-label="보유 자원">
+      <div className="hud-resource-bar" role="group" aria-label={`${activeSettlement?.id ?? "수도"} 보유 자원`}>
         {RESOURCE_ORDER.map(({ key, asset, short }) => (
           <div className="hud-resource" key={key} title={RESOURCE_DEFINITIONS[key].description}>
             <span><i className={`hud-resource-icon village-asset-sprite asset-${asset}`} style={{ backgroundImage: `url(${ASSET_ATLAS})` }} aria-hidden="true" />{short}</span>
-            <strong>{Math.floor(player?.resources[key] ?? 0).toLocaleString("ko-KR")}</strong>
+            <strong>{Math.floor(activeResources?.[key] ?? 0).toLocaleString("ko-KR")}</strong>
           </div>
         ))}
       </div>

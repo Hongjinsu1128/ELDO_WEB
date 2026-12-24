@@ -1,7 +1,7 @@
 import type { ResourceType } from "../types";
 import type { COMBAT_RULESET_VERSION, BALANCE_PARAMETER_VERSION } from "./versions";
 
-export type CombatUnitId = "spearman" | "archer" | "cavalry" | "ram" | "catapult";
+export type CombatUnitId = "spearman" | "archer" | "cavalry" | "ram" | "catapult" | "imperial_guard";
 export type CombatCommandType = "raid" | "skirmish" | "assault" | "reinforce" | "vassal_strike";
 export type CombatTerrain = "plains" | "highland" | "forest" | "snow";
 export type UnitStackState = "garrison" | "marching" | "reserved" | "returning" | "occupying" | "stationed" | "disbanded";
@@ -13,10 +13,19 @@ export type CanonicalBuildingId =
   | "barracks" | "farm" | "iron_mine" | "legacy_hall" | "lumber_mill"
   | "quarry" | "siege_workshop" | "stable" | "trading_post";
 
+export interface UnitCombatStatOverrides {
+  readonly atk: string; readonly defInf: string; readonly defCav: string;
+  readonly spd: string; readonly carry: string; readonly food: string;
+}
+
 export interface UnitStack {
   readonly stackId: string;
   readonly ownerFactionId: string;
   readonly unitId: CombatUnitId;
+  /** Original persisted unit key when a legacy special unit uses a shared V2 profile. */
+  readonly sourceUnitId?: string;
+  /** Per-house numerical overrides; tactical class remains unitId for shared counters/terrain. */
+  readonly combatStats?: UnitCombatStatOverrides;
   readonly quantity: number;
   readonly sourceTerritoryId: string;
   readonly currentLocation: { readonly x: number; readonly y: number };

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
-// GitHub Pages serves this project from /<repository-name>/.
-// Keep the base path explicit so built asset URLs work on the project site.
-export default defineConfig({
-  base: '/first/',
-});
+// Desktop builds use relative asset paths so Electron can load the app from file://.
+// Web builds keep the GitHub Pages repository base path.
+export default defineConfig(({ mode }) => ({
+  base: mode === 'desktop' ? './' : '/first/',
+}));

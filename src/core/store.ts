@@ -2,12 +2,13 @@ import type { ImperialLegacyDefinition } from "./types";
 import { establishVassalage, requestJointAttack, setVassalTributePolicy, type AIFactionEvent } from "./aiFactions";
 import type { BattleResolvedEvent, Command, CommandReport, CommandResult, GameState, GameStore } from "./api";
 import { performCoronation, performGrandLordPromotion } from "./kingdom";
-import { dispatchMarch } from "./march";
-import { enqueueBuilding, enqueueUnitTraining } from "./queues";
+import { exchangeMarketResources } from "./economy";
+import { executeFactionCommand } from "./factionCommand";
 import { tickSimulation } from "./simulation";
 import { isGameState } from "./storage";
 import { isGameSpeed, MAX_ADVANCE_GAME_SECONDS, planSimulationSteps } from "./timeStep";
 import { generateWorld } from "./worldGen";
+import { isPlayerDefeated } from "./victory";
 
 export function isValidGameState(value: unknown): value is GameState {
   return isGameState(value);
@@ -43,6 +44,7 @@ function reduce(
           const tick = tickSimulation(next, { dtSeconds: stepSeconds, speed: 1, imperialLegacies });
           next = tick.state;
           vassalEvents.push(...tick.aiEvents);
+          if (next.victory || isPlayerDefeated(next)) break;
           for (const battle of tick.resolvedBattles) {
             events.push({
               type: "battle_resolved",
@@ -70,21 +72,16 @@ function reduce(
         return { state: requestJointAttack(state, command.overlordFactionId, command.targetTerritoryId) };
       case "SetVassalTributePolicy":
         return { state: setVassalTributePolicy(state, command.overlordFactionId, command.vassalFactionId, command.policy) };
+      case "ExchangeMarketResources":
+        return { state: exchangeMarketResources(state, command.factionId, command.resource, command.lots, command.settlementId) };
+      case "DispatchResourceTransport":
       case "EnqueueBuilding":
-        return { state: enqueueBuilding(state, command.factionId, command.buildingType, command.queueId) };
       case "EnqueueUnitTraining":
-        return { state: enqueueUnitTraining(state, command.factionId, command.unitType, command.quantity, command.queueId) };
       case "DispatchMarch": {
-        const target = state.territories.find((territory) => territory.id === command.targetTerritoryId);
-        if (!target) throw new Error(`Unknown target territory: ${command.targetTerritoryId}.`);
-        return {
-          state: dispatchMarch(state, {
-            id: command.marchId,
-            factionId: command.factionId,
-            destination: target.position,
-            units: command.units,
-          }),
-        };
+        const result = executeFactionCommand(state, command);
+        return result.ok
+          ? { state: result.state }
+          : { error: { ok: false, reason: "rejected", detail: result.detail } };
       }
       default:
         return { error: { ok: false, reason: "invalid_command" } };
@@ -96,6 +93,7 @@ function reduce(
 
 export function createGameStore(initialState: GameState): GameStore {
   if (!isValidGameState(initialState)) throw new TypeError("Invalid initial GameState");
+  // A recorded campaign victory is terminal: preserve the result and prevent further simulation or commands.
   const imperialLegacies = generateWorld(initialState.worldSeed).ruins.map((ruin) => ruin.imperialLegacy);
   let snapshot = freezeSnapshot(initialState);
   let notifying = false;
@@ -112,6 +110,12 @@ export function createGameStore(initialState: GameState): GameStore {
   };
   const dispatch = (command: Command): CommandResult => {
     if (notifying) throw new Error("dispatch cannot be called from a store listener");
+    if (snapshot.victory) {
+      return { ok: false, reason: "invalid_command", detail: "The campaign has ended in victory; start a new campaign to continue playing." };
+    }
+    if (isPlayerDefeated(snapshot)) {
+      return { ok: false, reason: "invalid_command", detail: "The player faction has been eliminated; start a new campaign to continue playing." };
+    }
     const outcome = reduce(snapshot, command, imperialLegacies);
     if ("error" in outcome) return outcome.error;
     if (!isValidGameState(outcome.state)) {

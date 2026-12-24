@@ -1,47 +1,62 @@
 import type { ImperialLegacyDefinition } from "./types";
 import { tickEconomy, type GameSpeed } from "./economy";
 import { tickQueues } from "./queues";
+import { tickResourceTransports } from "./resourceTransport";
 import { tickMarches, type MarchArrivalEvent } from "./march";
-import { conquerNeutralTerritory } from "./legacy";
-import { resolveMarchBattle } from "./combat";
-import { tickAIFactions, type AIFactionEvent } from "./aiFactions";
+import { ANCIENT_GUARDIAN_COUNT, claimTerritoryLegacy } from "./legacy";
+import { resolveMarchCombatV2 } from "./combatV2/runtime";
+import { tickAIFactions, type AIFactionEvent, type AITemperamentRuntimeOptions } from "./aiFactions";
 import { recordHegemonyVictory } from "./victory";
 import { awardCapturePrestige } from "./kingdom";
 import type { GameState } from "./storage";
-import { setTerritoryOwner } from "./tileTerritory";
-import { appendChronicle, territorySnapshotName, type ChronicleDraft } from "./chronicle";
-import type { BattleReport } from "./combat";
+import { appendChronicle, territorySnapshotName } from "./chronicle";
+import { getRelicExcavationDurationSeconds } from "./balance/familyUnits";
 
-const sumLosses = (losses: Record<string, number>): number =>
-  Object.values(losses).reduce((total, count) => total + count, 0);
-
-function battleDraft(
-  report: BattleReport,
-  territoryId: string,
-  attackerFactionId: string,
-  defenderFactionId: string | null,
-  captured: boolean,
-  territoryName: string,
-): ChronicleDraft {
-  return {
-    type: "battle_resolved",
-    primaryFactionId: attackerFactionId,
-    secondaryFactionId: defenderFactionId,
-    territoryId,
-    territoryName,
-    data: {
-      winner: report.winner,
-      captured,
-      attackerLosses: sumLosses(report.attacker.losses),
-      defenderLosses: sumLosses(report.defender.losses),
-    },
-  };
+/** Advances persistent ruin excavation timers and grants the relic only on completion. */
+function advanceRelicExcavations(
+  state: GameState,
+  gameSeconds: number,
+  imperialLegacies: readonly ImperialLegacyDefinition[] = [],
+): GameState {
+  if (gameSeconds <= 0) return state;
+  let next = state;
+  for (const territory of state.territories) {
+    const excavation = territory.relicExcavation;
+    if (!excavation) continue;
+    const remainingSeconds = Math.max(0, excavation.remainingSeconds - gameSeconds);
+    if (remainingSeconds > 0) {
+      next = {
+        ...next,
+        territories: next.territories.map((item) => item.id === territory.id
+          ? { ...item, relicExcavation: { ...excavation, remainingSeconds } }
+          : item),
+      };
+      continue;
+    }
+    const claimed = claimTerritoryLegacy(next, excavation.factionId, territory.id, imperialLegacies);
+    const territories = claimed.state.territories.map((item) => {
+      if (item.id !== territory.id) return item;
+      const { relicExcavation: _completed, ...completedTerritory } = item;
+      return completedTerritory;
+    });
+    next = awardCapturePrestige({ ...claimed.state, territories }, excavation.factionId);
+    next = appendChronicle(next, [{
+      type: "territory_captured",
+      primaryFactionId: excavation.factionId,
+      territoryId: territory.id,
+      territoryName: territorySnapshotName(territory.kind, territory.position),
+      data: { method: "neutral_claim" },
+    }]);
+  }
+  return next;
 }
 
 export interface SimulationTickOptions {
   dtSeconds: number;
   speed?: GameSpeed;
   imperialLegacies?: readonly ImperialLegacyDefinition[];
+  /** Opt-in deterministic AI personality settings; omitted in normal play until D-T1(B). */
+  aiTemperament?: AITemperamentRuntimeOptions;
 }
 
 export interface SimulationTickResult {
@@ -76,10 +91,11 @@ export function tickSimulation(
 
   const economy = tickEconomy(initialState, options.dtSeconds, speed);
   const gameSeconds = options.dtSeconds * speed;
-  const queues = tickQueues(economy.state, gameSeconds);
+  const transportState = tickResourceTransports(economy.state, gameSeconds);
+  const queues = tickQueues(transportState, gameSeconds);
   const marches = tickMarches(queues.state, options.dtSeconds, speed);
 
-  let state = marches.state;
+  let state = advanceRelicExcavations(marches.state, gameSeconds, options.imperialLegacies);
   const resolvedBattles: SimulationTickResult["resolvedBattles"] = [];
 
   for (const arrival of marches.events) {
@@ -90,74 +106,88 @@ export function tickSimulation(
       item.position.x === arrival.position.x && item.position.y === arrival.position.y);
     if (!territory) continue;
 
-    if (territory.ownerFactionId === null
-      && (territory.kind === "village" || territory.kind === "ruin")) {
-      if (territory.kind === "ruin"
-        && !options.imperialLegacies?.some((legacy) => legacy.id === territory.imperialLegacyId)) {
-        continue;
-      }
-      const result = conquerNeutralTerritory(state, {
-        marchId: arrival.marchId,
-        imperialLegacies: options.imperialLegacies,
+    if (territory.ownerFactionId === null && territory.kind === "ruin" && !territory.relicExcavation) {
+      const legacy = options.imperialLegacies?.find((item) => item.id === territory.imperialLegacyId);
+      if (!legacy) continue;
+      const combat = resolveMarchCombatV2(state, arrival.marchId, territory.id, {
+        quantity: ANCIENT_GUARDIAN_COUNT,
       });
-      state = result.claim ? awardCapturePrestige(result.state, arrival.factionId) : result.state;
+      const won = combat.winner === "attacker";
+      const excavationSeconds = won ? getRelicExcavationDurationSeconds(arrival.units) : 0;
+      state = won
+        ? {
+          ...combat.state,
+          territories: combat.state.territories.map((item) => item.id !== territory.id ? item : {
+            ...item,
+            relicExcavation: {
+              factionId: arrival.factionId,
+              remainingSeconds: excavationSeconds,
+              startedByMarchId: arrival.marchId,
+              acceleratedByBarent: excavationSeconds < getRelicExcavationDurationSeconds({}),
+            },
+          }),
+        }
+        : combat.state;
+      const territoryName = territorySnapshotName(territory.kind, territory.position);
       state = appendChronicle(state, [
-        battleDraft(result.report, territory.id, arrival.factionId, null, result.claim !== null, territorySnapshotName(territory.kind, territory.position)),
-        ...(result.claim ? [{
-          type: "territory_captured" as const,
-          primaryFactionId: arrival.factionId,
-          territoryId: territory.id,
-          territoryName: territorySnapshotName(territory.kind, territory.position),
-          data: { method: "neutral_claim" as const },
-        }] : []),
+        {
+          type: "battle_resolved", primaryFactionId: arrival.factionId, territoryId: territory.id, territoryName,
+          data: { winner: combat.winner, captured: false, attackerLosses: combat.attackerLosses, defenderLosses: combat.defenderLosses },
+        },
       ]);
-      resolvedBattles.push({
-        marchId: arrival.marchId,
-        territoryId: territory.id,
-        attackerFactionId: arrival.factionId,
-        defenderFactionId: null,
-        winner: result.report.winner,
-        captured: result.claim !== null,
-        attackerLosses: sumLosses(result.report.attacker.losses),
-        defenderLosses: sumLosses(result.report.defender.losses),
-      });
+      resolvedBattles.push({ marchId: arrival.marchId, territoryId: territory.id,
+        attackerFactionId: arrival.factionId, defenderFactionId: null, winner: combat.winner,
+        captured: false, attackerLosses: combat.attackerLosses, defenderLosses: combat.defenderLosses });
       continue;
     }
 
-    if (territory.ownerFactionId !== null
-      && territory.ownerFactionId !== arrival.factionId) {
-      const result = resolveMarchBattle(state, { marchId: arrival.marchId });
-      state = result.state;
-      const captured = result.report.winner === "attacker";
-      if (captured) {
-        state = awardCapturePrestige(state, arrival.factionId);
-        state = setTerritoryOwner(state, territory.id, arrival.factionId);
+    if ((territory.ownerFactionId === null && territory.kind === "village")
+      || (territory.ownerFactionId !== null && territory.ownerFactionId !== arrival.factionId)) {
+      const combat = resolveMarchCombatV2(state, arrival.marchId, territory.id);
+      if (combat.captured && combat.defenderFactionId === null && territory.kind === "village") {
+        const claimed = claimTerritoryLegacy(combat.state, arrival.factionId, territory.id, options.imperialLegacies, true);
+        state = awardCapturePrestige(claimed.state, arrival.factionId);
+      } else {
+        state = combat.captured ? awardCapturePrestige(combat.state, arrival.factionId) : combat.state;
       }
+      const territoryName = territorySnapshotName(territory.kind, territory.position);
       state = appendChronicle(state, [
-        battleDraft(result.report, territory.id, arrival.factionId, territory.ownerFactionId, captured, territorySnapshotName(territory.kind, territory.position)),
-        ...(captured ? [{
+        {
+          type: "battle_resolved",
+          primaryFactionId: arrival.factionId,
+          ...(combat.defenderFactionId ? { secondaryFactionId: combat.defenderFactionId } : {}),
+          territoryId: territory.id,
+          territoryName,
+          data: {
+            winner: combat.winner,
+            captured: combat.captured,
+            attackerLosses: combat.attackerLosses,
+            defenderLosses: combat.defenderLosses,
+          },
+        },
+        ...(combat.captured ? [{
           type: "territory_captured" as const,
           primaryFactionId: arrival.factionId,
-          secondaryFactionId: territory.ownerFactionId,
+          ...(combat.defenderFactionId ? { secondaryFactionId: combat.defenderFactionId } : {}),
           territoryId: territory.id,
-          territoryName: territorySnapshotName(territory.kind, territory.position),
-          data: { method: "conquest" as const },
+          territoryName,
+          data: { method: combat.defenderFactionId ? "conquest" as const : "neutral_claim" as const },
         }] : []),
       ]);
       resolvedBattles.push({
         marchId: arrival.marchId,
         territoryId: territory.id,
         attackerFactionId: arrival.factionId,
-        defenderFactionId: territory.ownerFactionId,
-        winner: result.report.winner,
-        captured,
-        attackerLosses: sumLosses(result.report.attacker.losses),
-        defenderLosses: sumLosses(result.report.defender.losses),
+        defenderFactionId: combat.defenderFactionId,
+        winner: combat.winner,
+        captured: combat.captured,
+        attackerLosses: combat.attackerLosses,
+        defenderLosses: combat.defenderLosses,
       });
     }
   }
 
-  const ai = tickAIFactions(state, 0);
+  const ai = tickAIFactions(state, 0, options.aiTemperament);
   return {
     state: recordHegemonyVictory(ai.state),
     aiEvents: ai.events,

@@ -19,9 +19,12 @@ async function runBattleArrival(speed) {
 
     state = {
       ...state,
-      factions: state.factions.map((faction) => faction.id === "player"
-        ? { ...faction, units: { ...faction.units, spearman: 20 } }
-        : faction),
+      territories: state.territories.map((territory) =>
+        territory.kind === "capital" && territory.ownerFactionId === "player"
+          ? { ...territory, combatState: { ...territory.combatState, localGarrison: {
+            ...territory.combatState.localGarrison, spearman: 20,
+          } } }
+          : territory),
     };
 
     const capital = state.territories.find((territory) =>
@@ -57,7 +60,7 @@ async function runBattleArrival(speed) {
 
     const serialized = JSON.stringify({
       format: "eldoria-save",
-      version: 3,
+      version: 4,
       savedAt: new Date().toISOString(),
       state,
     });
@@ -77,7 +80,7 @@ async function runBattleArrival(speed) {
     if (!nextFrame) throw new Error("Runtime did not schedule its second animation frame.");
     const arrivalFrame = nextFrame;
     nextFrame = null;
-    arrivalFrame(250);
+    arrivalFrame(300);
 
     const snapshot = runtime.state.getSnapshot();
     return {
@@ -86,6 +89,8 @@ async function runBattleArrival(speed) {
       notificationCount: snapshot.battleNotifications.length,
       event: snapshot.battleNotifications[0] ?? null,
       gameTime: snapshot.core?.getSnapshot().elapsedSeconds ?? null,
+      march: snapshot.core?.getSnapshot().marches.find((entry) => entry.id === "e2e-player-march") ?? null,
+      runtimeScreen: snapshot.screen,
     };
   }, speed);
 }
@@ -93,7 +98,7 @@ async function runBattleArrival(speed) {
 try {
   await page.goto("http://127.0.0.1:4173/first/", { waitUntil: "networkidle" });
   const at20x = await runBattleArrival(20);
-  if (!at20x.paused) throw new Error("20x battle arrival did not automatically pause the Runtime.");
+  if (!at20x.paused) throw new Error("20x battle arrival did not automatically pause the Runtime: " + JSON.stringify(at20x));
   if (at20x.notificationCount !== 1) {
     throw new Error("20x battle arrival did not deliver exactly one battle notification: " + at20x.notificationCount);
   }

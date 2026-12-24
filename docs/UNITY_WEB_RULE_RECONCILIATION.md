@@ -3,7 +3,7 @@
 - Audit date: 2026-12-21
 - ELDO_WEB baseline audited: `main` at `d94e05c2212e41188fd298c707b9e0f3eef1b4c3`
 - Unity reference baseline: `Hongjinsu1128/first` branch `feat/fantasy-manhwa-3d-foundation` at `6b95fad94fc5eb89e5d5a9f69858342ec232f6ec`
-- Scope: stage 1 read-only audit. No runtime code, GameState schema, save adapter, combat activation, or balance values changed.
+- Scope: stage 1 read-only audit baseline, followed by user-approved D1–D10 implementation. This file records the audit evidence; current decisions are in `docs/D1_D10_APPROVED_DECISIONS.md`.
 - Source line numbers below are 1-based and refer to the exact commits above.
 
 ## 1. Authority and gates
@@ -39,7 +39,7 @@
 
 The Unity building-unlock note copied from `docs/ELDORIA_BUILDING_UNLOCK_RULES.md` still labels facility ID 4 Market as “Gold production”. The current Unity balance source says `facilityMarketHourlyYield = 0` and explicitly says the market is exchange-only; it also defines population/castle gold-income parameters and market lot prices. Therefore the note is stale and must not be treated as the authoritative current gold rule. D2 remains a user decision because it also determines the compatibility treatment for existing web `trading_post` saves.
 
-The original stage brief's statement that the Unity market is exchange-only is supported by the balance source; the copied design note's “Market = Gold production” wording is not.
+The original stage brief's statement that the Unity market is exchange-only is supported by the balance source; the copied design note's “Market = Gold production” wording is not. D2 is now approved: market exchange-only, with gold income from population and lord-castle level. Legacy v3 `trading_post` levels remain inert compatibility data until explicit migration.
 
 ## 4. Vassal rule comparison
 
@@ -101,16 +101,16 @@ The following ranges cover every serialized balance field in the 376-line Unity 
 
 | ID | Decision / disposition | Required before |
 |---|---|---|
-| D1 | Runtime pause is still in force according to `POST_PHASE15_DISCUSSION.md`. **No release confirmation found in repository.** | Stage 2 |
-| D2 | Market exchange-only vs trading-post gold production; recommend market exchange-only + population/lord-castle gold income. Decide legacy save mapping. | Stage 6 |
-| D3 | Recommend keep web real-time clock and 1/5/20x speeds; convert Unity campaign hours using the source comment (1 campaign hour ≈ 60 real seconds) into web game seconds. | Stage 4 |
-| D4 | Do not choose 150 or 12. Define desired coronation pacing / capture count, then derive value. | Stage 7 |
-| D5 | Keep current four live unit IDs; map to Unity five units only. Switch to five units only with Combat V2/G4 release. | Stage 5 |
-| D6 | Preserve GameState/save v3; derive existing faction buildings onto capital only in-memory until approved v4/G4. | Stage 3 |
-| D7 | V2 C1 v0.4 is the approved target defense model; legacy Unity single defense values are reference-only. No runtime activation before G4. | Already approved target; G4 for activation |
-| D8 | Per-settlement simultaneous construction slots: not stated by Unity queue method as a 1-slot limit; Unity allows queue count up to 32. Need explicit design decision for web. | Stage 4 |
-| D9 | New decision: should vassal acceptance include Unity's capped war-pressure score term, or retain web formula? | Stage 7 |
-| D10 | New decision: existing-overlord penalty predicate—king status (web) or higher prestige (Unity). | Stage 7 |
+| D1 | **Approved:** runtime/gameplay development resumed by explicit user approval on 2026-12-21. | Stage 2 released; G4 remains separate |
+| D2 | **Approved:** market is exchange-only; gold income from population + lord-castle level. Legacy v3 trading_post retained inert until explicit migration. | Stage 6 |
+| D3 | **Approved:** keep web elapsed-game-seconds clock and 1/5/20x; 1 Unity campaign work hour = 60 real seconds at 1×. | Stage 4 |
+| D4 | **Approved:** 150 prestige per successful settlement capture; eight captures align with the 1,200 coronation prestige threshold. Award only on successful ownership change. | Stage 7 |
+| D5 | **Approved:** preserve four live v3 unit IDs during compatibility phase; explicit adapter mapping only. Five-unit C1 roster activates through G4-gated Combat V2 release. | Stage 5 |
+| D6 | **Approved:** preserve GameState/save v3; read-only/in-memory settlement projection; legacy faction facilities/queues/inventory attributed to capital only. No v4 persistence before G4. | Stage 3 |
+| D7 | **Approved:** C1 v0.4 is target combat model; continue isolated implementation and exact QA. Live consumers remain gated by G4/manual QA. | Already approved target; G4 for activation |
+| D8 | **Approved:** one simultaneous construction slot per settlement; recruitment queues independent. v3 capital compatibility queue remains max one active building. | Stage 4 |
+| D9 | **Approved:** include capped additive war-pressure score; Unity balance cap = 50; preserve 100 acceptance threshold and existing matching components. | Stage 7 |
+| D10 | **Approved:** existing-overlord penalty uses higher prestige predicate; −20 if current overlord prestige is higher, otherwise −40 (ties included). | Stage 7 |
 
 ## 7. Stage 1 completion statement
 

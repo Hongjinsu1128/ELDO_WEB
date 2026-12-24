@@ -11,14 +11,14 @@ try {
   const { performCoronation, performGrandLordPromotion } = await load("/src/core/kingdom.ts");
   const { recordHegemonyVictory } = await load("/src/core/victory.ts");
   const { isGameState, serializeGameState, deserializeGameState, exportGameState, importGameState,
-    migrateGameState, saveGameState, loadGameState } = await load("/src/core/storage.ts");
+    migrateGameState, saveGameState, loadGameState, getGameStateValidationReport } = await load("/src/core/storage.ts");
   const { createGameStore } = await load("/src/core/store.ts");
   const { loadGame } = await load("/src/core/persistence.ts");
   const { appendChronicle, isChronicleList, queryChronicle, CHRONICLE_EVENT_CATEGORY,
     describeChronicleEvent, formatChronicleTime } = await load("/src/core/chronicle.ts");
 
   const initial = createInitialState({ seed: "phase8-chronicle" });
-  assert.equal(initial.schemaVersion, 3);
+  assert.equal(initial.schemaVersion, 4);
   assert.deepEqual(initial.chronicle, []);
   const player = initial.factions.find((f) => !f.aiControlled);
   const enemy = initial.factions.find((f) => f.aiControlled);
@@ -27,9 +27,26 @@ try {
   // ---- Fixtures ----
   const armed = {
     ...initial,
-    factions: initial.factions.map((f) => f.id === player.id
-      ? { ...f, units: { ...f.units, spearman: 200 } }
-      : { ...f, aiControlled: false, units: {} }),
+    factions: initial.factions.map((f) => ({ ...f, aiControlled: false })),
+    territories: initial.territories.map((territory) => {
+      if (!territory.combatState) return territory;
+      if (territory.kind === "village" && territory.ownerFactionId === null) {
+        // Neutral villages start empty in the campaign; this battle fixture arms
+        // the target explicitly so the one-spearman assault is a genuine defeat.
+        return { ...territory, combatState: { ...territory.combatState, loyalty: 0,
+          localGarrison: { spearman: 15, archer: 10, cavalry: 0, ram: 0, catapult: 0 } } };
+      }
+      if (territory.kind !== "capital") return territory;
+      if (territory.ownerFactionId === player.id) {
+        return { ...territory, combatState: { ...territory.combatState,
+          localGarrison: { spearman: 200, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } };
+      }
+      if (territory.ownerFactionId === enemy.id) {
+        return { ...territory, combatState: { ...territory.combatState, loyalty: 0,
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } };
+      }
+      return territory;
+    }),
   };
   const enemyCapital = capitalOf(armed, enemy.id);
   function marchToArrival(state, id, factionId, destination, units) {
@@ -61,6 +78,7 @@ try {
   assert.equal(battleEvent.primaryFactionName, player.name);
   assert.equal(battleEvent.atSeconds, battle.state.elapsedSeconds);
   assert.deepEqual(log.map((e) => e.id), ["chr_000001", "chr_000002"]);
+  if (!isGameState(battle.state)) console.error("Chronicle capture validation", getGameStateValidationReport(battle.state), JSON.stringify({ territories: battle.state.territories.filter((t) => t.ownerFactionId).map((t) => ({ id: t.id, owner: t.ownerFactionId, kind: t.kind, garrison: t.combatState.localGarrison })), marches: battle.state.marches, assessments: battle.state.aiCombatAssessments }));
   assert.equal(isGameState(battle.state), true);
 
   // Name snapshots do not follow later renames.
@@ -87,9 +105,19 @@ try {
   // 6. AI attacker events are recorded the same way, exactly once.
   const aiArmed = {
     ...initial,
-    factions: initial.factions.map((f) => f.id === enemy.id
-      ? { ...f, aiControlled: false, units: { spearman: 200 } }
-      : { ...f, aiControlled: false, units: {} }),
+    factions: initial.factions.map((f) => ({ ...f, aiControlled: false })),
+    territories: initial.territories.map((territory) => {
+      if (territory.kind !== "capital" || !territory.combatState) return territory;
+      if (territory.ownerFactionId === enemy.id) {
+        return { ...territory, combatState: { ...territory.combatState,
+          localGarrison: { spearman: 200, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } };
+      }
+      if (territory.ownerFactionId === player.id) {
+        return { ...territory, combatState: { ...territory.combatState, loyalty: 0,
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } };
+      }
+      return territory;
+    }),
   };
   const playerCapital = capitalOf(aiArmed, player.id);
   const aiBattle = tickSimulation(marchToArrival(aiArmed, "chr-ai", enemy.id, playerCapital.position, { spearman: 100 }), { dtSeconds: 1 });
@@ -129,10 +157,23 @@ try {
   assert.equal(formatChronicleTime(90000), "2일 01:00");
 
   const w = initial.worldWidth, h = initial.worldHeight;
+  const coronTemplate = initial.territories[0];
   const coronTerritories = Array.from({ length: 8 }, (_, index) => ({
-    id: "c_" + index, ownerFactionId: player.id,
+    ...coronTemplate,
+    id: "c_" + index,
+    ownerFactionId: player.id,
     position: index < 4 ? { x: 1 + index, y: 1 } : { x: w - 2 - (index - 4), y: h - 2 },
     kind: index === 0 ? "capital" : "village",
+    economyState: {
+      ...coronTemplate.economyState,
+      resources: { wood: 0, stone: 0, iron: 0, food: 0, gold: 0 },
+      population: 0, lordCastleLevel: 0, buildingQueue: [], unitQueue: [],
+    },
+    combatState: {
+      ...coronTemplate.combatState,
+      localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 },
+      localBuildings: {}, wallLevel: 0,
+    },
   }));
   const coronState = { ...initial,
     factions: initial.factions.map((f) => f.id === player.id ? { ...player, prestige: 1200,
@@ -144,9 +185,7 @@ try {
   assert.equal(crowned.chronicle[0].primaryFactionId, player.id);
 
   // 4. Vassalage established, policy change (only real changes), independence, rebellion.
-  const strong = initial.factions.map((f) => f.id === player.id
-    ? { ...f, isKing: true, units: { ...f.units, spearman: 100 } }
-    : { ...f, units: { ...f.units, spearman: 20 } });
+  const strong = initial.factions.map((f) => f.id === player.id ? { ...f, isKing: true } : f);
   const pCap = capitalOf(initial, player.id), eCap = capitalOf(initial, enemy.id);
   const occupied = new Set(initial.territories.filter((territory) => territory.id !== eCap.id)
     .map((territory) => territory.position.x + "," + territory.position.y));
@@ -160,7 +199,13 @@ try {
       && tile.terrain !== "ocean" && tile.terrain !== "shallow_water"));
   assert.ok(adjacentLand, "vassal fixture needs an adjacent unoccupied land tile");
   let vassalState = { ...initial, factions: strong,
-    territories: initial.territories.map((t) => t.id === eCap.id ? { ...t, position: adjacentLand } : t) };
+    territories: initial.territories.map((t) => t.id === eCap.id
+      ? { ...t, position: adjacentLand, combatState: { ...t.combatState,
+        localGarrison: { spearman: 20, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } }
+      : t.id === pCap.id
+        ? { ...t, combatState: { ...t.combatState,
+          localGarrison: { spearman: 100, archer: 0, cavalry: 0, ram: 0, catapult: 0 } } }
+        : t) };
   vassalState = establishVassalage(vassalState, player.id, enemy.id);
   assert.deepEqual(vassalState.chronicle.map((e) => e.type), ["vassalage_established"]);
   assert.equal(vassalState.chronicle[0].primaryFactionId, player.id);
@@ -172,8 +217,11 @@ try {
   assert.deepEqual(harsh.chronicle[1].data, { from: "standard", to: "harsh" });
   assert.equal(CHRONICLE_EVENT_CATEGORY.tribute_policy_changed, "economic");
 
-  const policyFixture = { ...harsh, factions: harsh.factions.map((f) => f.id === enemy.id
-    ? { ...f, buildings: { ...f.buildings, lumber_mill: 10 } } : f) };
+  const policyFixture = { ...harsh, territories: harsh.territories.map((territory) =>
+    territory.ownerFactionId === enemy.id && territory.kind === "capital"
+      ? { ...territory, combatState: { ...territory.combatState,
+        localBuildings: { ...territory.combatState.localBuildings, lumber_mill: 10 } } }
+      : territory) };
   const rebellionFixture = { ...policyFixture, vassalRelations: policyFixture.vassalRelations.map((r) => ({
     ...r, tributePolicy: "harsh", discontent: 87, nextTributeAt: 3600 })) };
   const rebelled = tickAIFactions(rebellionFixture, 3600);
@@ -228,25 +276,14 @@ try {
   assert.equal(viaPersistence.kind, "loaded");
   assert.deepEqual(viaPersistence.state.chronicle, rich.chronicle);
 
-  const stripped = (s) => { const { chronicle, ...others } = s; return others; };
-  // 12. Legacy migration: v2 and v1 saves load with an empty chronicle; progress unchanged.
+  // 12. The approved V4 cutover intentionally rejects all prior save schemas.
   const { chronicle: _drop, ...rest } = battle.state;
-  const v2 = { ...rest, schemaVersion: 2 };
-  const migrated = migrateGameState(v2, 2);
-  assert.equal(migrated.schemaVersion, 3);
-  assert.deepEqual(migrated.chronicle, []);
-  assert.deepEqual(stripped({ ...migrated, schemaVersion: 2 }), JSON.parse(JSON.stringify(stripped(v2))), "legacy progress unchanged");
-  const v2Envelope = JSON.stringify({ format: "eldoria-save", version: 2, savedAt: "x", state: v2 });
-  assert.deepEqual(deserializeGameState(v2Envelope).chronicle, []);
-  const v2Loaded = await loadGame({ read: async () => ({ kind: "found", data: v2Envelope }), write: async () => ({ kind: "ok" }), clear: async () => ({ kind: "ok" }) });
-  assert.equal(v2Loaded.kind, "loaded");
-  assert.equal(v2Loaded.migratedFrom, 2);
-  const { chronicle: _c, worldTiles: _t, worldWidth: _w, worldHeight: _h, ...v1body } = rest;
-  const v1 = { ...v1body, schemaVersion: 1 };
-  const fromV1 = migrateGameState(v1, 1);
-  assert.equal(fromV1.schemaVersion, 3);
-  assert.deepEqual(fromV1.chronicle, []);
-  assert.throws(() => migrateGameState({ ...v2, chronicle: [] }, 2) && migrateGameState({ ...v2, factions: "bad" }, 2));
+  const v3 = { ...rest, schemaVersion: 3 };
+  assert.throws(() => migrateGameState(v3, 3), /incompatible with the settlement-local v4 runtime/);
+  const v3Envelope = JSON.stringify({ format: "eldoria-save", version: 3, savedAt: "x", state: v3 });
+  assert.throws(() => deserializeGameState(v3Envelope), /Unsupported save version/);
+  assert.throws(() => migrateGameState({ ...rest, schemaVersion: 2 }, 2), /incompatible with the settlement-local v4 runtime/);
+
 
   // 13. Invalid data is rejected and never corrupts a save.
   const ev = rich.chronicle[0];
@@ -270,7 +307,7 @@ try {
   assert.equal(isGameState({ ...rich, chronicle: undefined }), false, "v3 requires a chronicle");
   const legacyEventWithoutTerritoryName = { ...battleEvent }; delete legacyEventWithoutTerritoryName.territoryName;
   assert.equal(isChronicleList([legacyEventWithoutTerritoryName]), true, "legacy event without territory snapshot remains valid");
-  const corruptEnvelope = JSON.stringify({ format: "eldoria-save", version: 3, savedAt: "x", state: { ...rich, chronicle: [{ junk: true }] } });
+  const corruptEnvelope = JSON.stringify({ format: "eldoria-save", version: 4, savedAt: "x", state: { ...rich, chronicle: [{ junk: true }] } });
   assert.throws(() => deserializeGameState(corruptEnvelope));
   const corruptLoaded = await loadGame({ read: async () => ({ kind: "found", data: corruptEnvelope }), write: async () => ({ kind: "ok" }), clear: async () => ({ kind: "ok" }) });
   assert.equal(corruptLoaded.kind, "corrupt");
@@ -296,12 +333,13 @@ try {
   assert.ok(describeChronicleEvent(battleEvent).includes(player.name));
 
   // Gameplay unchanged: chronicle capture does not alter any non-chronicle state field.
+  const stripped = (snapshot) => { const { chronicle, ...others } = snapshot; return others; };
   const noLogTick = tickSimulation({ ...arrived, chronicle: [] }, { dtSeconds: 1 }).state;
   assert.deepEqual(stripped(noLogTick), stripped(battle.state));
   const mixed = createGameStore(initial);
   assert.equal(mixed.dispatch({ type: "AdvanceTick", dtSeconds: 10 }).ok, true);
 
-  console.log("PASS: World Chronicle capture, ordering, persistence, migration, validation, scale");
+  console.log("PASS: World Chronicle capture, ordering, persistence, V4 cutover, validation, scale");
 } finally {
   await server.close();
 }

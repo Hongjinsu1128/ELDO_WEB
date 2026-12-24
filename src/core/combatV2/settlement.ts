@@ -62,6 +62,14 @@ function canonicalResultHash(result: CombatResult): string {
 }
 
 function validateApplyEnvelope(input: CombatInputSnapshot, result: CombatResult): void {
+  const participantIds = [
+    ...input.attackerStacks.map((stack) => stack.stackId),
+    ...input.territory.localGarrison.map((stack) => stack.stackId),
+    ...input.fieldSupportStacks.map((stack) => stack.stackId),
+  ];
+  if (participantIds.some((id) => !id.trim()) || new Set(participantIds).size !== participantIds.length) {
+    throw new Error("Combat input contains an empty or duplicate participant stack ID.");
+  }
   if (result.battleId !== input.battleId || result.initiatingCommandId !== input.command.commandId) {
     throw new Error("Combat result identity does not match the input snapshot.");
   }
@@ -185,8 +193,9 @@ function validateTerritoryAndResources(input: CombatInputSnapshot, state: Combat
   if (!account) throw new Error(`Missing territory owner account: ${ownerId}`);
   for (const resource of RESOURCE_TYPES) {
     const available = account.resourcesQ[resource] - account.reservedResourcesQ[resource];
-    if (available < 0n || available !== input.lootableResourcesQ[resource]) {
-      throw new Error(`Lootable resource snapshot changed: ${resource}`);
+    if (available < 0n || input.lootableResourcesQ[resource] < 0n
+      || input.lootableResourcesQ[resource] > available) {
+      throw new Error(`Lootable resource snapshot exceeds the locked available balance: ${resource}`);
     }
   }
 }
@@ -398,6 +407,13 @@ export function applyCombatResult(
     }
     factions[targetOwnerId] = { ...account, resourcesQ };
   }
+  const attackerAccount = factions[input.command.ownerFactionId];
+  if (!attackerAccount) throw new Error(`Missing attacking faction account: ${input.command.ownerFactionId}`);
+  const attackerResourcesQ = { ...attackerAccount.resourcesQ };
+  for (const resource of RESOURCE_TYPES) {
+    attackerResourcesQ[resource] += result.lootQ[resource];
+  }
+  factions[input.command.ownerFactionId] = { ...attackerAccount, resourcesQ: attackerResourcesQ };
 
   const reservations = cloneRecord(state.reservations);
   for (const stack of [...input.attackerStacks, ...input.fieldSupportStacks]) {
