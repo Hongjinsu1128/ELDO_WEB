@@ -131,42 +131,25 @@ try {
   assert.ok((await targetCapture.first().innerText()).includes("확보"),
     "successful neutral assault must record the village as secured in the Chronicle");
 
-  await page.getByRole("button", { name: "20x", exact: true }).click();
-  await page.getByRole("button", { name: "재개" }).click();
-  // Use the persisted march as the source of truth, not a rendered list that
-  // may contain stale entries or another march belonging to the same faction.
-  const afterBattle = await exportCampaign();
-  const returningMarch = afterBattle.state.marches.find((march) =>
-    march.id === dispatchedMarch.id && march.status === "returning");
-  const returnWaitMs = returningMarch
-    ? Math.ceil(returningMarch.remainingSeconds / 20 * 1000) + 60000
-    : 0;
-  const returnDeadline = Date.now() + returnWaitMs;
-  let completed = afterBattle;
-  while (returningMarch && Date.now() < returnDeadline) {
-    const resume = page.getByRole("button", { name: "재개" });
-    if (await resume.isVisible().catch(() => false)) await resume.click();
-    await page.waitForTimeout(500);
-    completed = await exportCampaign();
-    if (!completed.state.marches.some((march) => march.id === dispatchedMarch.id)) break;
-  }
-  assert.ok(!completed.state.marches.some((march) => march.id === dispatchedMarch.id),
-    "the player's returning march did not complete before the browser E2E timeout; "
-      + JSON.stringify(completed.state.marches.find((march) => march.id === dispatchedMarch.id)));
-  const finalState = completed.state;
+  // Capture is atomic: the outbound march disappears and survivors become
+  // the captured settlement's local garrison, without a return leg.
+  const finalState = (await exportCampaign()).state;
+  assert.ok(!finalState.marches.some((march) => march.id === dispatchedMarch.id),
+    "a successful conquest must consume the outbound march immediately");
   const captured = finalState.territories.find((territory) => territory.id === target.id);
   assert.equal(captured?.ownerFactionId, player.id,
     "the browser-issued assault must change neutral-village ownership");
-  assert.equal(finalState.marches.filter((march) => march.factionId === player.id).length, 0,
-    "the player's assault must complete its automatic return leg");
-  const returnedCapital = finalState.territories.find((territory) => territory.id === capital.id);
+  const capitalAfterCapture = finalState.territories.find((territory) => territory.id === capital.id);
+  assert.equal(capitalAfterCapture.combatState.localGarrison.spearman ?? 0, 0,
+    "conquest survivors must not return to the original capital");
   const captureEvent = finalState.chronicle.find((event) =>
     event.type === "territory_captured" && event.territoryId === target.id);
   assert.ok(captureEvent, "capture must be recorded in the persisted world chronicle");
-  assert.equal(returnedCapital.combatState.localGarrison.spearman,
-    5 - (finalState.chronicle.find((event) =>
-      event.type === "battle_resolved" && event.territoryId === target.id)?.data.attackerLosses ?? 0),
-  "surviving spearmen must return to their original capital garrison");
+  const survivingSpearmen = 5 - (finalState.chronicle.find((event) =>
+    event.type === "battle_resolved" && event.territoryId === target.id)?.data.attackerLosses ?? 0);
+  assert.ok(survivingSpearmen > 0, "successful conquest must have surviving troops");
+  assert.equal(captured.combatState.localGarrison.spearman, survivingSpearmen,
+    "all surviving spearmen must enter the captured settlement's local garrison");
   assert.ok((finalState.combatReplays ?? []).length > 0,
     "the browser campaign must persist a Combat V2 replay");
 
@@ -245,8 +228,8 @@ try {
   const villageBeforeTraining = logisticsState.territories.find((territory) => territory.id === target.id);
   assert.equal(villageBeforeTraining?.combatState.localBuildings.barracks, 1,
     "the captured village must have its own completed barracks");
-  assert.equal(villageBeforeTraining?.combatState.localGarrison.spearman ?? 0, 0,
-    "captured-village recruitment must not be confused with the returning capital garrison");
+  assert.equal(villageBeforeTraining?.combatState.localGarrison.spearman ?? 0, survivingSpearmen,
+    "captured-village recruitment must preserve the stationed conquest survivors");
 
   await page.getByRole("button", { name: "군사" }).click();
   await page.getByLabel("훈련 정착지").selectOption(target.id);
@@ -256,12 +239,12 @@ try {
   await advanceGame(3);
   const recruitedState = (await exportCampaign()).state;
   const recruitedVillage = recruitedState.territories.find((territory) => territory.id === target.id);
-  assert.equal(recruitedVillage?.combatState.localGarrison.spearman, 1,
+  assert.equal(recruitedVillage?.combatState.localGarrison.spearman, survivingSpearmen + 1,
     "a spearman recruited in the captured village must enter that village's local garrison");
   assert.equal(recruitedVillage?.economyState.unitQueue.length, 0,
     "completed local recruitment must leave no stale training queue");
   const recruitmentCapital = recruitedState.territories.find((territory) => territory.id === capital.id);
-  assert.equal(recruitmentCapital?.combatState.localGarrison.spearman, returnedCapital.combatState.localGarrison.spearman,
+  assert.equal(recruitmentCapital?.combatState.localGarrison.spearman, capitalAfterCapture.combatState.localGarrison.spearman,
     "local village recruitment must not modify the capital garrison");
 
   await page.locator(".hud-utility-menu summary").click();
@@ -275,14 +258,14 @@ try {
   const restoredCampaign = (await exportCampaign()).state;
   const restoredVillage = restoredCampaign.territories.find((territory) => territory.id === target.id);
   const restoredCapital = restoredCampaign.territories.find((territory) => territory.id === capital.id);
-  assert.equal(restoredVillage?.combatState.localGarrison.spearman, 1,
+  assert.equal(restoredVillage?.combatState.localGarrison.spearman, survivingSpearmen + 1,
     "browser save/load must preserve the newly recruited captured-village garrison");
   assert.equal(restoredVillage?.combatState.localBuildings.barracks, 1,
     "browser save/load must preserve the captured village's barracks");
   assert.equal(restoredVillage?.economyState.unitQueue.length, 0,
     "browser save/load must preserve the completed, empty local training queue");
   assert.equal(restoredCapital?.combatState.localGarrison.spearman,
-    returnedCapital.combatState.localGarrison.spearman,
+    capitalAfterCapture.combatState.localGarrison.spearman,
     "save/load must keep the capital garrison separate from the captured village");
   assert.equal(pageErrors.length, 0, "browser must not emit uncaught runtime errors: " + pageErrors.join("; "));
 
@@ -295,7 +278,7 @@ try {
       "dispatch the player garrison through the military HUD",
       "Combat V2 resolves and captures the neutral village",
       "captured ownership and battle replay persist",
-      "surviving troops return to the original capital",
+      "conquest survivors station in the captured settlement",
       "capital market construction and four resource deliveries through the transport UI",
       "captured village builds its own barracks",
       "captured village recruits one spearman into its local garrison",
@@ -306,7 +289,7 @@ try {
     targetTerritoryId: target.id,
     targetPosition: target.position,
     battle: battleText,
-    returnedGarrison: returnedCapital.combatState.localGarrison,
+    capitalGarrison: capitalAfterCapture.combatState.localGarrison,
     capturedVillageGarrison: restoredVillage.combatState.localGarrison,
     capturedVillageBuildings: restoredVillage.combatState.localBuildings,
   }, null, 2));
