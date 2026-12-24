@@ -96,6 +96,7 @@ export function claimTerritoryLegacy(
   factionId: string,
   territoryId: string,
   imperialLegacies: readonly ImperialLegacyDefinition[] = [],
+  ownershipAlreadyApplied = false,
 ): LegacyClaimResult {
   const faction = findFaction(state, factionId);
   const territory = state.territories.find((item) => item.id === territoryId);
@@ -103,7 +104,7 @@ export function claimTerritoryLegacy(
   if (territory.kind !== "village" && territory.kind !== "ruin") {
     throw new Error(`Territory ${territoryId} does not carry a legacy.`);
   }
-  if (territory.ownerFactionId !== null) {
+  if (territory.ownerFactionId !== null && !(ownershipAlreadyApplied && territory.ownerFactionId === factionId)) {
     throw new Error(`Territory ${territoryId} is not neutral.`);
   }
 
@@ -164,5 +165,5 @@ export function claimTerritoryLegacy(
   }
 
   const nextState = { ...state, factions: state.factions.map((item) => item.id === factionId ? nextFaction : item) };
-  return { state: setTerritoryOwner(nextState, territoryId, factionId), claim };
+  return { state: ownershipAlreadyApplied ? nextState : setTerritoryOwner(nextState, territoryId, factionId), claim };
 }
