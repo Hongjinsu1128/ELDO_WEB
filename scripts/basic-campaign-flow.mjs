@@ -95,23 +95,22 @@ try {
   assert.equal(captured, true,
     "a dispatched assault must travel, resolve Combat V2 and capture an undefended neutral village");
 
-  // Capture is not the end of the military loop: surviving attackers must
-  // complete the automatic return leg and rejoin the original settlement.
-  for (let step = 0; step < 1000
-    && store.getSnapshot().marches.some((item) => item.id === "campaign-flow-first-capture");
-    step += 1) {
-    advance(60);
-  }
+  // Conquest stations survivors locally; no return leg follows.
   const finalState = store.getSnapshot();
   assert.equal(finalState.marches.some((item) => item.id === "campaign-flow-first-capture"), false,
-    "a surviving assault must finish its return journey and leave no stale active march");
+    "a capturing assault must leave no active march");
   const battleEvent = finalState.chronicle.find((event) =>
     event.type === "battle_resolved" && event.territoryId === target.id);
   assert.ok(battleEvent, "the captured village must have a persisted battle result");
-  const returnedCapital = finalState.territories.find((territory) => territory.id === capital.id);
-  assert.equal(returnedCapital.combatState.localGarrison.spearman,
-    10 - battleEvent.data.attackerLosses,
-    "the original settlement garrison must receive exactly the surviving assault spearmen");
+  const stationedVillage = finalState.territories.find((territory) => territory.id === target.id);
+  assert.equal(stationedVillage.ownerFactionId, player.id);
+  assert.equal(stationedVillage.combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
+    "captured village must receive exactly the surviving spearmen");
+  const dispatchedCapital = travellingState.territories.find((territory) => territory.id === capital.id);
+  const capitalAfterCapture = finalState.territories.find((territory) => territory.id === capital.id);
+  assert.equal(capitalAfterCapture.combatState.localGarrison.spearman,
+    dispatchedCapital.combatState.localGarrison.spearman,
+    "conquest must not return survivors to the capital");
   assert.ok((finalState.combatReplays ?? []).length > 0,
     "the first battle must produce a persisted Combat V2 replay");
   assert.ok(finalState.chronicle.some((event) =>
@@ -223,6 +222,7 @@ try {
   assert.equal(barracksVillage.combatState.localBuildings.barracks, 1,
     "the captured village must complete its own barracks construction");
 
+  const stationedBeforeRecruitment = barracksVillage.combatState.localGarrison.spearman ?? 0;
   const villageRecruitment = store.dispatch({
     type: "EnqueueUnitTraining",
     factionId: player.id,
@@ -235,10 +235,10 @@ try {
     villageRecruitment.detail ?? "captured-village local spearman recruitment rejected");
   advance(150);
   const recruitedVillage = store.getSnapshot().territories.find((territory) => territory.id === target.id);
-  assert.equal(recruitedVillage.combatState.localGarrison.spearman, 10,
+  assert.equal(recruitedVillage.combatState.localGarrison.spearman, stationedBeforeRecruitment + 10,
     "completed recruitment must add ten spearmen to the captured village's own garrison");
   assert.equal(store.getSnapshot().territories.find((territory) => territory.id === capital.id)
-    .combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
+    .combatState.localGarrison.spearman, dispatchedCapital.combatState.localGarrison.spearman,
   "recruitment in the captured village must not change the capital's independent garrison");
 
   const secondTarget = store.getSnapshot().territories
@@ -248,6 +248,7 @@ try {
       - Math.hypot(b.position.x - target.position.x, b.position.y - target.position.y)
       || a.id.localeCompare(b.id))[0];
   assert.ok(secondTarget, "generated world must contain another neutral village for the captured-village garrison");
+  const villageGarrisonBeforeDispatch = recruitedVillage.combatState.localGarrison.spearman ?? 0;
   const villageMarch = store.dispatch({
     type: "DispatchMarch",
     factionId: player.id,
@@ -260,10 +261,10 @@ try {
   assert.equal(villageMarch.ok, true,
     villageMarch.detail ?? "captured-village garrison dispatch rejected");
   assert.equal(store.getSnapshot().territories.find((territory) => territory.id === target.id)
-    .combatState.localGarrison.spearman, 1,
+    .combatState.localGarrison.spearman, villageGarrisonBeforeDispatch - 9,
   "dispatch must debit nine spearmen while leaving one local defender in the captured village");
   assert.equal(store.getSnapshot().territories.find((territory) => territory.id === capital.id)
-    .combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
+    .combatState.localGarrison.spearman, dispatchedCapital.combatState.localGarrison.spearman,
   "dispatch from a captured village must not debit the capital garrison");
 
   for (let step = 0; step < 1000
@@ -274,21 +275,27 @@ try {
   const villageMilitaryFinal = store.getSnapshot();
   assert.equal(villageMilitaryFinal.marches.some((item) =>
     item.id === "campaign-flow-captured-village-assault"), false,
-  "the captured-village assault must finish its return journey");
+  "the captured-village assault must leave no active march");
   const villageBattle = villageMilitaryFinal.chronicle.find((event) =>
     event.type === "battle_resolved" && event.territoryId === secondTarget.id);
   assert.ok(villageBattle, "the captured-village assault must resolve and persist a battle result");
   const finalVillage = villageMilitaryFinal.territories.find((territory) => territory.id === target.id);
+  const finalSecond = villageMilitaryFinal.territories.find((territory) => territory.id === secondTarget.id);
   const finalCapital = villageMilitaryFinal.territories.find((territory) => territory.id === capital.id);
   const survivingVillageMarch = 9 - villageBattle.data.attackerLosses;
-  if (finalVillage.ownerFactionId === player.id) {
-    assert.equal(finalVillage.combatState.localGarrison.spearman, 1 + survivingVillageMarch,
+  if (finalSecond.ownerFactionId === player.id) {
+    assert.equal(finalSecond.combatState.localGarrison.spearman, survivingVillageMarch,
+      "successful assault must station survivors at the new conquest");
+    assert.equal(finalCapital.combatState.localGarrison.spearman, dispatchedCapital.combatState.localGarrison.spearman,
+      "successful conquest must not alter the capital garrison");
+  } else if (finalVillage.ownerFactionId === player.id) {
+    assert.equal(finalVillage.combatState.localGarrison.spearman, villageGarrisonBeforeDispatch - 9 + survivingVillageMarch,
       "surviving spearmen must return to their still-owned captured-village origin");
-    assert.equal(finalCapital.combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
+    assert.equal(finalCapital.combatState.localGarrison.spearman, dispatchedCapital.combatState.localGarrison.spearman,
       "a return to the captured village must not alter the capital garrison");
   } else {
     assert.equal(finalCapital.combatState.localGarrison.spearman,
-      10 - battleEvent.data.attackerLosses + survivingVillageMarch,
+      dispatchedCapital.combatState.localGarrison.spearman + survivingVillageMarch,
       "when the origin changes hands during travel, surviving spearmen must return to the faction capital");
   }
   assert.equal(core.isValidGameState(villageMilitaryFinal), true,
@@ -297,7 +304,7 @@ try {
     "the post-capture supply and local construction flow must preserve canonical GameState validity");
 
   console.log("Basic campaign loop: PASS");
-  console.log("Checks: new world -> capital construction -> recruitment -> march -> portable save/load -> Combat V2 -> capture/return -> resource convoy -> captured-village local construction -> replay/chronicle.");
+  console.log("Checks: new world -> capital construction -> recruitment -> march -> portable save/load -> Combat V2 -> capture/stationed survivors -> resource convoy -> captured-village local construction -> replay/chronicle.");
 } finally {
   await server.close();
 }
