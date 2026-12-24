@@ -128,6 +128,9 @@ try {
   assert.ok(neutralPath && neutralPath.length > 1, "neutral village must have a deterministic route");
   const neutralFixture = {
     ...initial,
+    territories: initial.territories.map((territory) => territory.id === neutralTarget.id
+      ? { ...territory, combatState: { ...territory.combatState, loyalty: 0 } }
+      : territory),
     marches: [{
       id: "phase12-neutral-v2-march",
       factionId: attacker.id,
