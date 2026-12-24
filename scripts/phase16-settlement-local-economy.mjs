@@ -770,71 +770,16 @@ try {
   assert.equal(isGameState(aiExpansionAfterArrival), true,
     "AI expansion combat and capture must preserve canonical GameState validity");
 
-  const returningExpansionMarch = aiExpansionAfterArrival.marches
-    .find((item) => item.id === aiExpansionMarch.id);
-  assert.ok(returningExpansionMarch,
-    "surviving AI expansion troops must remain in a returning march after capture");
-  assert.equal(returningExpansionMarch.status, "returning",
-    "AI expansion survivors must begin their return journey after the capture battle");
-  const returningSpearmen = returningExpansionMarch.units.spearman ?? 0;
-  assert.ok(returningSpearmen > 0,
-    "the winning AI march must retain its surviving spearmen for the return journey");
-  const capitalGarrisonBeforeReturn = aiExpansionAfterArrival.territories
-    .find((item) => item.id === aiCapital.id).combatState.localGarrison.spearman ?? 0;
-  assert.equal(capitalGarrisonBeforeReturn, 5,
-    "the dispatched half of the AI capital garrison must remain at home during the march");
-  const aiExpansionReturn = aiExpansionStore.dispatch({
-    type: "AdvanceTick",
-    dtSeconds: returningExpansionMarch.remainingSeconds + 1,
-    speed: 1,
-  });
-  assert.equal(aiExpansionReturn.ok, true,
-    aiExpansionReturn.detail ?? "AI expansion return tick rejected");
-  const aiExpansionAfterReturn = aiExpansionStore.getSnapshot();
-  assert.equal(aiExpansionAfterReturn.marches.some((item) => item.id === aiExpansionMarch.id), false,
-    "the completed AI return march must be removed exactly once");
-  const capitalAfterReturn = aiExpansionAfterReturn.territories
-    .find((item) => item.id === aiCapital.id);
-  const capitalSpearmenAfterReturn = capitalAfterReturn.combatState.localGarrison.spearman ?? 0;
-  const capitalOutboundSpearmen = aiExpansionAfterReturn.marches
-    .filter((item) => item.factionId === aiFaction.id && item.status === "outbound"
-      && item.origin.x === aiCapital.position.x && item.origin.y === aiCapital.position.y)
-    .reduce((total, item) => total + (item.units.spearman ?? 0), 0);
-  assert.ok(capitalSpearmenAfterReturn + capitalOutboundSpearmen
-      >= capitalGarrisonBeforeReturn + returningSpearmen,
-  "surviving AI expansion troops must return to the capital and remain accounted for across its garrison and any immediate next expansion march");
-
-  // Complete the player's capture return through the same central simulation tick.
-  const playerReturningMarch = playerCaptureArrival.state.marches
-    .find((item) => item.id === "phase16-player-neutral-capture");
-  assert.ok(playerReturningMarch && playerReturningMarch.status === "returning",
-    "surviving player capture troops must enter the return journey after the same Combat V2 capture");
-  const playerReturningSpearmen = playerReturningMarch.units.spearman ?? 0;
-  assert.ok(playerReturningSpearmen > 0,
-    "the winning player capture march must retain its surviving spearmen");
-  const playerHomeBeforeReturn = playerCaptureArrival.state.territories
-    .find((item) => item.id === capital.id);
-  assert.equal(playerHomeBeforeReturn.combatState.localGarrison.spearman, 5,
-    "the undispatched half of the player capital garrison must remain at home during capture");
-  const playerCaptureReturn = tickSimulation(playerCaptureArrival.state, {
-    dtSeconds: playerReturningMarch.remainingSeconds + 1,
-  });
-  assert.ok(playerCaptureReturn.arrivals.some((event) =>
-    event.marchId === playerReturningMarch.id && event.kind === "returned_home"),
-  "the player capture return must emit the canonical home-arrival event");
-  assert.equal(playerCaptureReturn.state.marches.some((item) => item.id === playerReturningMarch.id), false,
-    "the completed player capture return march must be removed exactly once");
-  const playerHomeAfterReturn = playerCaptureReturn.state.territories
-    .find((item) => item.id === capital.id);
-  const playerHomeSpearmenAfterReturn = playerHomeAfterReturn.combatState.localGarrison.spearman ?? 0;
-  assert.equal(playerHomeSpearmenAfterReturn, 5 + playerReturningSpearmen,
-    "all surviving player capture troops must return to the original capital garrison");
-  assert.equal(playerHomeSpearmenAfterReturn, capitalSpearmenAfterReturn + capitalOutboundSpearmen,
-    "identical player and AI neutral-capture forces must restore the same surviving capital troop total");
-  assert.equal(isGameState(playerCaptureReturn.state), true,
-    "player capture return and garrison restoration must preserve canonical GameState validity");
-  assert.equal(isGameState(aiExpansionAfterReturn), true,
-    "AI expansion return and garrison restoration must preserve canonical GameState validity");
+  // Conquest consumes the outbound march and stations survivors locally for
+  // both factions; no home-return transition is expected after capture.
+  assert.equal(aiExpansionAfterArrival.marches.some((item) => item.id === aiExpansionMarch.id), false);
+  assert.equal(playerCaptureArrival.state.marches.some((item) => item.id === playerCaptureMarch.id), false);
+  assert.equal(capturedByAI.combatState.localGarrison.spearman ?? 0,
+    capturedByPlayer.combatState.localGarrison.spearman ?? 0,
+    "identical AI and player assaults must station identical surviving forces");
+  assert.equal(isGameState(playerCaptureArrival.state), true);
+  const aiExpansionAfterReturn = aiExpansionAfterArrival;
+  assert.equal(isGameState(aiExpansionAfterReturn), true);
 
   // A captured village is a valid autonomous military origin once it holds the
   // strongest local garrison; AI must not remain capital-only after expansion.
