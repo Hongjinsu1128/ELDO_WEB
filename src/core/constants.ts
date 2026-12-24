@@ -25,6 +25,8 @@ export const BUILDING_DEFINITIONS: Record<BuildingType, BuildingDefinition> = {
   iron_mine: { id: "iron_mine", name: "철광산", category: "resource", produces: "iron" },
   farm: { id: "farm", name: "농장", category: "resource", produces: "food" },
   trading_post: { id: "trading_post", name: "교역소", category: "resource", produces: "gold" },
+  warehouse: { id: "warehouse", name: "창고", category: "resource" },
+  granary: { id: "granary", name: "곡물 저장고", category: "resource" },
   barracks: { id: "barracks", name: "병영", category: "military" },
   stable: { id: "stable", name: "마구간", category: "military" },
   siege_workshop: { id: "siege_workshop", name: "공성공방", category: "military" },
