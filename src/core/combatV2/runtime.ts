@@ -243,7 +243,8 @@ export function resolveMarchCombatV2(
   const survivorUnits: Partial<Record<UnitType | string, number>> = {};
   for (const stackId of attackerStackIds) {
     const stack = applied.state.unitStacks[stackId];
-    if (stack.quantity > 0) { const sourceUnitId = stack.sourceUnitId ?? stack.unitId; survivorUnits[sourceUnitId] = (survivorUnits[sourceUnitId] ?? 0) + stack.quantity; }
+    const quantity = stack.quantity ?? 0;
+    if (quantity > 0) { const sourceUnitId = stack.sourceUnitId ?? stack.unitId; survivorUnits[sourceUnitId] = (survivorUnits[sourceUnitId] ?? 0) + quantity; }
   }
   const captured = resolvedTarget.ownerFactionId === march.factionId
     && target.ownerFactionId !== march.factionId;
