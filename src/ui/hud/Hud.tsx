@@ -40,12 +40,13 @@ function RealmNavigation({ activeTab, onSelect }: { activeTab: PanelTab; onSelec
 export function Hud() {
   const [activeTab, setActiveTab] = useState<PanelTab>("economy");
   const [selectedBuilding, setSelectedBuilding] = useState<BuildingType>("farm");
+  const [settlementId, setSettlementId] = useState("");
   return (
     <div className="hud-root">
       <TopBar />
       <RealmNavigation activeTab={activeTab} onSelect={setActiveTab} />
       <main className="hud-map" aria-label={activeTab === "economy" ? "마을 관리" : "엘도리아 월드맵"}>
-        {activeTab === "economy" ? <VillageView selectedBuilding={selectedBuilding} onSelectBuilding={setSelectedBuilding} /> : (
+        {activeTab === "economy" ? <VillageView selectedBuilding={selectedBuilding} onSelectBuilding={setSelectedBuilding} settlementId={settlementId} /> : (
           <div className="map-frame">
             <div className="map-frame-heading">
               <span>THE REALM OF ELDORIA</span>
@@ -56,7 +57,7 @@ export function Hud() {
           </div>
         )}
       </main>
-      <SidePanel activeTab={activeTab} selectedBuilding={selectedBuilding} />
+      <SidePanel activeTab={activeTab} selectedBuilding={selectedBuilding} settlementId={settlementId} onSettlementChange={setSettlementId} />
       <footer className="hud-bottom">
         <span>ELDORIA <i>·</i> 왕국 경영 시뮬레이션</span>
         <span>영토 확장 <i>·</i> 경제 성장 <i>·</i> 외교와 전쟁</span>
