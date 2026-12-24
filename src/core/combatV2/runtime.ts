@@ -250,7 +250,7 @@ export function resolveMarchCombatV2(
     && target.ownerFactionId !== march.factionId;
   if (captured) {
     for (const [unitId, quantity] of Object.entries(survivorUnits)) {
-      nextCombatState.localGarrison[unitId] = (nextCombatState.localGarrison[unitId] ?? 0) + quantity;
+      nextCombatState.localGarrison[unitId] = (nextCombatState.localGarrison[unitId] ?? 0) + (quantity ?? 0);
     }
   }
   const replayRecord = createCombatReplayRecord(input, result, { saveSchemaVersion: GAME_STATE_SCHEMA_VERSION });
