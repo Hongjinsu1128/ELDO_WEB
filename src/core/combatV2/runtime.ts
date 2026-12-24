@@ -245,6 +245,13 @@ export function resolveMarchCombatV2(
     const stack = applied.state.unitStacks[stackId];
     if (stack.quantity > 0) { const sourceUnitId = stack.sourceUnitId ?? stack.unitId; survivorUnits[sourceUnitId] = (survivorUnits[sourceUnitId] ?? 0) + stack.quantity; }
   }
+  const captured = resolvedTarget.ownerFactionId === march.factionId
+    && target.ownerFactionId !== march.factionId;
+  if (captured) {
+    for (const [unitId, quantity] of Object.entries(survivorUnits)) {
+      nextCombatState.localGarrison[unitId] = (nextCombatState.localGarrison[unitId] ?? 0) + quantity;
+    }
+  }
   const replayRecord = createCombatReplayRecord(input, result, { saveSchemaVersion: GAME_STATE_SCHEMA_VERSION });
   const serializedReplay = serializeCombatReplayRecord(replayRecord);
   const aiAssessments = state.factions.filter((faction) => faction.aiControlled).flatMap((faction) => {
@@ -298,7 +305,7 @@ export function resolveMarchCombatV2(
     combatReplays: [...(state.combatReplays ?? []), serializedReplay],
     aiCombatAssessments: [...(state.aiCombatAssessments ?? []), ...aiAssessments].slice(-500),
     territories: territoriesAfterLoot,
-    marches: state.marches.map((item) => item.id === march.id ? {
+    marches: captured ? state.marches.filter((item) => item.id !== march.id) : state.marches.map((item) => item.id === march.id ? {
       ...item,
       units: survivorUnits,
     } : item),
