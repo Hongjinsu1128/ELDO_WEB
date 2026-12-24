@@ -727,9 +727,12 @@ try {
     "player capture must update the matching world tile owner in the same transition");
   assert.equal(capturedByPlayer.combatState.occupation?.occupyingFactionId, player.id,
     "player capture occupation must identify the player faction");
-  assert.ok(Object.values(capturedByPlayer.combatState.localGarrison)
-    .every((quantity) => quantity === 0),
-  "player capture must not leave defeated neutral defenders in the captured garrison");
+  const playerCaptureSurvivors = 5 - playerCaptureArrival.resolvedBattles[0].attackerLosses;
+  assert.equal(capturedByPlayer.combatState.localGarrison.spearman ?? 0, playerCaptureSurvivors,
+    "player conquest must station exactly the surviving attackers, not defeated neutral defenders");
+  assert.ok(Object.entries(capturedByPlayer.combatState.localGarrison)
+    .every(([unit, quantity]) => unit === "spearman" || quantity === 0),
+    "player capture must not retain other neutral defender units");
   for (const resource of ["wood", "stone", "iron", "food"]) {
     assert.equal(capturedByPlayer.economyState.resources[resource],
       aiExpansionTarget.economyState.resources[resource],
