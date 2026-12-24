@@ -306,7 +306,7 @@ export function resolveMarchCombatV2(
     combatReplays: [...(state.combatReplays ?? []), serializedReplay],
     aiCombatAssessments: [...(state.aiCombatAssessments ?? []), ...aiAssessments].slice(-500),
     territories: territoriesAfterLoot,
-    marches: captured ? state.marches.filter((item) => item.id !== march.id) : state.marches.map((item) => item.id === march.id ? {
+    marches: (captured || Object.keys(survivorUnits).length === 0) ? state.marches.filter((item) => item.id !== march.id) : state.marches.map((item) => item.id === march.id ? {
       ...item,
       units: survivorUnits,
     } : item),
