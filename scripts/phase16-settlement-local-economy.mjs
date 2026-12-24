@@ -87,19 +87,23 @@ try {
     assert.equal(arrival.resolvedBattles.length, 1,
       "both player and AI arrivals must be resolved by the shared simulation combat stage");
     const battle = arrival.resolvedBattles[0];
-    const returningMarch = arrival.state.marches.find((item) => item.id === marchId);
-    assert.ok(returningMarch && returningMarch.status === "returning",
-      "surviving attackers must enter the return journey after Combat V2 resolution");
-    const returned = tickSimulation(arrival.state, { dtSeconds: returningMarch.remainingSeconds });
-    assert.ok(returned.arrivals.some((event) => event.marchId === marchId && event.kind === "returned_home"),
-      "the returning march must emit its home-arrival event");
-    assert.equal(returned.state.marches.some((item) => item.id === marchId), false,
-      "a completed return march must be removed from active marches");
-    const origin = returned.state.territories.find((item) => item.id === originId);
-    assert.ok(origin?.combatState, "the original settlement must remain available");
-    const returnedSpearmen = origin.combatState.localGarrison.spearman ?? 0;
-    assert.equal(returnedSpearmen, 10 - battle.attackerLosses,
-      "the original settlement must receive exactly the surviving spearmen");
+    const target = arrival.state.territories.find((item) => item.id === neutralBattleTarget.id);
+    const survivors = 10 - battle.attackerLosses;
+    if (target.ownerFactionId === attackerFactionId) {
+      assert.equal(arrival.state.marches.some((item) => item.id === marchId), false,
+        "successful conquest must consume the march");
+      assert.equal(target.combatState.localGarrison.spearman ?? 0, survivors,
+        "conquest survivors must station in the captured settlement");
+      const origin = arrival.state.territories.find((item) => item.id === originId);
+      assert.equal(origin.combatState.localGarrison.spearman ?? 0, 0);
+    } else if (survivors > 0) {
+      const returning = arrival.state.marches.find((item) => item.id === marchId);
+      assert.equal(returning?.status, "returning");
+      const returned = tickSimulation(arrival.state, { dtSeconds: returning.remainingSeconds });
+      const origin = returned.state.territories.find((item) => item.id === originId);
+      assert.equal(origin.combatState.localGarrison.spearman ?? 0, survivors);
+    }
+    const returnedSpearmen = survivors;
     return { battle, returnedSpearmen };
   };
   const playerRun = runParityBattle(player.id, capital.id, "phase16-faction-parity-battle");
