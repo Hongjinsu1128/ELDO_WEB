@@ -13,6 +13,8 @@ export type BuildingType =
   | "iron_mine"
   | "farm"
   | "trading_post"
+  | "warehouse"
+  | "granary"
   | "barracks"
   | "stable"
   | "siege_workshop"
