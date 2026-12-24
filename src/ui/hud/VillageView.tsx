@@ -24,7 +24,7 @@ function number(value: number): string {
   return new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 }).format(value);
 }
 
-export function VillageView({ selectedBuilding, onSelectBuilding }: {
+export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }: {
   selectedBuilding: BuildingType;
   onSelectBuilding: (building: BuildingType) => void;
   settlementId: string;
