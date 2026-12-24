@@ -872,3 +872,19 @@ button:disabled { filter: grayscale(.6); }
 .village-town-land::before { background: linear-gradient(180deg, #18271a18, #10180e20 60%, #10180e55); }
 .village-town-atmosphere { display: none; }
 .map-host, .map-host canvas { background: #26382f; }
+
+/* Settlement districts and persistent construction queue */
+.village-district-tabs { display:flex; gap:8px; }
+.village-district-tabs button { flex:1; border:1px solid #806a45; background:#272218; color:#c7b58d; padding:9px; }
+.village-district-tabs button.is-active { background:#51432a; border-color:#dfbd75; color:#f3dfac; }
+.village-layout-fields,.village-layout-town { grid-template-columns:minmax(0,1fr); }
+.village-layout [hidden] { display:none !important; }
+.village-site-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.village-site { min-height:72px; }
+.village-construction-queue { display:flex; align-items:center; gap:12px; min-height:48px; padding:8px 12px; border:1px solid #806a45; background:#211b14; color:#d9c49a; font-size:12px; }
+.village-construction-queue strong { color:#f2dfad; }
+.village-town-land { background:#334b35; }
+.village-town-land::before { background:radial-gradient(ellipse at center,#536348 0%,#293729 75%); }
+.army-unit-art { display:grid; place-items:center; width:64px; height:64px; overflow:hidden; border:1px solid #806a45; background:#171d19; }
+.army-unit-art img { width:100%; height:100%; object-fit:cover; }
+@media(max-width:700px){.village-site-list{grid-template-columns:1fr;}.village-construction-queue{flex-wrap:wrap;}}
