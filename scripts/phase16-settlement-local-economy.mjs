@@ -665,8 +665,8 @@ try {
   assert.equal(capturedByAI.combatState.occupation?.occupyingFactionId, aiFaction.id,
     "the captured settlement occupation record must identify the new owner");
   assert.ok(Object.values(capturedByAI.combatState.localGarrison)
-    .every((quantity) => quantity === 0),
-  "a successful assault must not leave defeated local defenders in the captured garrison");
+    .some((quantity) => quantity > 0),
+  "a successful assault must station surviving attackers in the captured garrison");
   const neutralStockpileBeforeCapture = aiExpansionFixture.territories
     .find((item) => item.id === aiExpansionTarget.id).economyState.resources;
   for (const resource of ["wood", "stone", "iron", "food"]) {
