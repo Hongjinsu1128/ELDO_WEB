@@ -211,7 +211,10 @@ export function resolveMarchCombatV2(
   if (applied.idempotent) throw new Error("Unexpected duplicate combat settlement for a newly arriving march.");
 
   const resolvedTarget = applied.state.territories[target.id];
-  const defenderGarrison = quantityByUnit(resolvedTarget.localGarrison);
+  const captured = resolvedTarget.ownerFactionId === march.factionId
+    && target.ownerFactionId !== march.factionId;
+  // Conquest replaces the defeated garrison; attacker survivors are stationed below.
+  const defenderGarrison = captured ? {} : quantityByUnit(resolvedTarget.localGarrison);
   const persistedGarrison: Record<string, number> = {
     spearman: defenderGarrison.spearman ?? 0,
     archer: defenderGarrison.archer ?? 0,
@@ -246,8 +249,6 @@ export function resolveMarchCombatV2(
     const quantity = stack.quantity ?? 0;
     if (quantity > 0) { const sourceUnitId = stack.sourceUnitId ?? stack.unitId; survivorUnits[sourceUnitId] = (survivorUnits[sourceUnitId] ?? 0) + quantity; }
   }
-  const captured = resolvedTarget.ownerFactionId === march.factionId
-    && target.ownerFactionId !== march.factionId;
   if (captured) {
     for (const [unitId, quantity] of Object.entries(survivorUnits)) {
       nextCombatState.localGarrison[unitId] = (nextCombatState.localGarrison[unitId] ?? 0) + (quantity ?? 0);
