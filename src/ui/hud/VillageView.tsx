@@ -66,7 +66,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding }: {
           <div className="village-site-list">
             {(["warehouse", "granary"] as const).map((building) => {
               const level = localBuildings[building] ?? 0;
-              const capacity = building === "granary" ? settlement?.economyState?.storageCapacity.food : settlement?.economyState?.storageCapacity.wood;
+              const capacity = building === "granary" ? activeSettlement.economyState.storageCapacity.food : activeSettlement.economyState.storageCapacity.wood;
               return <button type="button" key={building}
                 className={`village-site${selectedBuilding === building ? " is-selected" : ""}${level > 0 ? " is-developed" : ""}`}
                 onClick={() => onSelectBuilding(building)} aria-pressed={selectedBuilding === building}>
