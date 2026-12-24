@@ -353,6 +353,7 @@ button:disabled { filter: grayscale(.6); }
   border-radius: 3px;
   background: #38221c;
   color: #f4d4b9;
+  pointer-events: none;
   box-shadow: 0 8px 24px #000b;
 }
 .realm-navigation {
