@@ -246,7 +246,7 @@ function isBuildingQueue(value: unknown): value is BuildingQueueEntry[] {
     isRecord(entry)
     && typeof entry.id === "string"
     && typeof entry.buildingType === "string"
-    && ["lumber_mill", "quarry", "iron_mine", "farm", "trading_post", "barracks", "stable", "siege_workshop", "wall", "legacy_hall"].includes(entry.buildingType)
+    && ["lumber_mill", "quarry", "iron_mine", "farm", "trading_post", "warehouse", "granary", "barracks", "stable", "siege_workshop", "wall", "legacy_hall"].includes(entry.buildingType)
     && Number.isSafeInteger(entry.targetLevel)
     && (entry.targetLevel as number) > 0
     && isFiniteNonNegative(entry.remainingSeconds),
@@ -367,7 +367,7 @@ function isTerritory(value: unknown): value is TerritoryState {
       && isFiniteNonNegative(count))
     && isRecord(combat.localBuildings)
     && Object.entries(combat.localBuildings).every(([building, level]) =>
-      ["lumber_mill", "quarry", "iron_mine", "farm", "trading_post", "barracks", "stable", "siege_workshop", "wall", "legacy_hall"].includes(building)
+      ["lumber_mill", "quarry", "iron_mine", "farm", "trading_post", "warehouse", "granary", "barracks", "stable", "siege_workshop", "wall", "legacy_hall"].includes(building)
       && Number.isSafeInteger(level) && (level as number) >= 0)
     && Number.isSafeInteger(combat.wallLevel) && (combat.wallLevel as number) >= 0
     && isRecord(combat.captureProtection)
