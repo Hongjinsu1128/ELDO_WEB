@@ -311,7 +311,7 @@ export function resolveMarchCombatV2(
       units: survivorUnits,
     } : item),
   };
-  if (target.ownerFactionId !== null && resolvedTarget.ownerFactionId !== target.ownerFactionId) {
+  if (resolvedTarget.ownerFactionId !== target.ownerFactionId) {
     nextState = setTerritoryOwner(nextState, target.id, resolvedTarget.ownerFactionId);
   }
   const attackerLosses = stackLosses(result, march.factionId);
