@@ -133,24 +133,26 @@ try {
 
   await page.getByRole("button", { name: "20x", exact: true }).click();
   await page.getByRole("button", { name: "재개" }).click();
-  const marchHeading = page.locator(".hud-panel-content h4")
-    .filter({ hasText: "진행 중인 행군" });
-  const marchList = marchHeading.locator("xpath=following-sibling::*[1]");
-  const returnDeadline = Date.now() + 180000;
-  let playerMarchActive = true;
-  while (Date.now() < returnDeadline) {
-    playerMarchActive = (await marchList.innerText()).includes(player.name);
-    if (!playerMarchActive) break;
-    // AI battles can also pause the shared 20x clock during the return leg.
-    // Resume those pauses so the player's returning march can finish.
+  // Use the persisted march as the source of truth, not a rendered list that
+  // may contain stale entries or another march belonging to the same faction.
+  const afterBattle = await exportCampaign();
+  const returningMarch = afterBattle.state.marches.find((march) =>
+    march.id === dispatchedMarch.id && march.status === "returning");
+  const returnWaitMs = returningMarch
+    ? Math.ceil(returningMarch.remainingSeconds / 20 * 1000) + 60000
+    : 0;
+  const returnDeadline = Date.now() + returnWaitMs;
+  let completed = afterBattle;
+  while (returningMarch && Date.now() < returnDeadline) {
     const resume = page.getByRole("button", { name: "재개" });
     if (await resume.isVisible().catch(() => false)) await resume.click();
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(500);
+    completed = await exportCampaign();
+    if (!completed.state.marches.some((march) => march.id === dispatchedMarch.id)) break;
   }
-  assert.equal(playerMarchActive, false,
-    "the player's returning march did not complete before the browser E2E timeout");
-
-  const completed = await exportCampaign();
+  assert.ok(!completed.state.marches.some((march) => march.id === dispatchedMarch.id),
+    "the player's returning march did not complete before the browser E2E timeout; "
+      + JSON.stringify(completed.state.marches.find((march) => march.id === dispatchedMarch.id)));
   const finalState = completed.state;
   const captured = finalState.territories.find((territory) => territory.id === target.id);
   assert.equal(captured?.ownerFactionId, player.id,
