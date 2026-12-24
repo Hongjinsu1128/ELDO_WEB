@@ -15,16 +15,12 @@ jobs:
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-
       - name: Regenerate package-lock.json
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
       - name: Commit updated lockfile
         run: |
           if git diff --quiet -- package-lock.json; then
