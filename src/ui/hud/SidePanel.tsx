@@ -15,7 +15,7 @@ import { CombatReplayPanel } from "./CombatReplayPanel";
 export type PanelTab = "economy" | "world" | "army" | "legacy" | "realm" | "chronicle";
 const UNIT_KEYS: UnitType[] = ["spearman", "archer", "cavalry", "ram", "catapult"];
 const UNIT_ART: Partial<Record<UnitType, string>> = {
-  spearman: "/assets/eldoria/units/portraits/spearman.webp",
+  spearman: `${import.meta.env.BASE_URL}assets/eldoria/units/portraits/spearman.webp`,
   archer: "/assets/eldoria/units/portraits/archer.webp",
   cavalry: "/assets/eldoria/units/portraits/heavy_cavalry.webp",
 };
@@ -59,7 +59,7 @@ function formatDuration(seconds: number): string {
   return minutes > 0 ? `${minutes}분` : `${seconds}초`;
 }
 
-export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab; selectedBuilding: BuildingType }) {
+export function SidePanel({ activeTab, selectedBuilding, settlementId, onSettlementChange }: { activeTab: PanelTab; selectedBuilding: BuildingType; settlementId: string; onSettlementChange: (id: string) => void }) {
   const runtime = useRuntime();
   const runtimeSnapshot = runtime.state.getSnapshot();
   const { selectedId } = useUiState();
@@ -94,7 +94,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
       territory.position.x === selectedCoordinates[0] && territory.position.y === selectedCoordinates[1])
     : undefined;
   const selectedOwnedSettlement = selectedTerritory?.ownerFactionId === playerId ? selectedTerritory : undefined;
-  const activeSettlement = ownedSettlements.find((territory) => territory.id === activeSettlementId)
+  const activeSettlement = ownedSettlements.find((territory) => territory.id === settlementId) ?? ownedSettlements.find((territory) => territory.id === activeSettlementId)
     ?? selectedOwnedSettlement ?? capitalTerritory ?? ownedSettlements[0];
   const localBuildingLevel = activeSettlement?.combatState?.localBuildings[buildingType] ?? 0;
   const localBuildingQueue = activeSettlement?.economyState?.buildingQueue ?? [];
@@ -206,7 +206,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
           <section>
             <h3>건물 건설</h3>
             <label className="hud-field">관리 정착지
-              <select value={activeSettlement?.id ?? ""} onChange={(event) => setActiveSettlementId(event.target.value)}>
+              <select value={activeSettlement?.id ?? ""} onChange={(event) => onSettlementChange(event.target.value)}>
                 {ownedSettlements.map((territory) => <option key={territory.id} value={territory.id}>
                   {territory.id} · {territory.kind === "capital" ? "수도" : territory.kind === "city" ? "도시" : "마을"}
                 </option>)}
@@ -283,7 +283,7 @@ export function SidePanel({ activeTab, selectedBuilding }: { activeTab: PanelTab
                 <button type="button" key={id} className={`army-unit-card ${unitType === id ? "is-selected" : ""}`}
                   aria-pressed={unitType === id} onClick={() => setUnitType(id)}>
                   <span className="army-unit-art">
-                    {UNIT_ART[id] ? <img src={UNIT_ART[id]} alt="" loading="lazy" /> : <span className="army-unit-placeholder" aria-hidden="true">⚒</span>}
+                    {UNIT_ART[id] ? <img src={UNIT_ART[id]} alt="" loading="lazy" /> : <span className="army-unit-placeholder" aria-hidden="true">{id === "ram" ? "🪵" : "☄"}</span>}
                   </span>
                   <span className="army-unit-card-copy">
                     <strong>{UNIT_DEFINITIONS[id].name}</strong>
