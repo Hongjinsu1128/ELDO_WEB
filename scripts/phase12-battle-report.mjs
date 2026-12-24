@@ -186,9 +186,9 @@ try {
   const specialBattle = tickSimulation(specialArrived, { dtSeconds: 1 });
   assert.equal(specialBattle.resolvedBattles.find((battle) => battle.marchId === "phase12-special-unit-march")?.winner,
     "attacker", "legacy special units must resolve through the shared Combat V2 battle engine");
-  assert.ok((specialBattle.state.marches.find((march) => march.id === "phase12-special-unit-march")?.units.house_special_01 ?? 0) > 0,
-    "Combat V2 survivors must retain the original special unit ID");
   const specialCapturedVillage = specialBattle.state.territories.find((territory) => territory.id === neutralTarget.id);
+  assert.ok((specialCapturedVillage.combatState.localGarrison.house_special_01 ?? 0) > 0,
+    "Combat V2 survivors must retain the original special unit ID in the captured garrison");
   assert.equal(specialCapturedVillage.ownerFactionId, attacker.id);
   assert.equal(Object.hasOwn(specialCapturedVillage.combatState.localGarrison, "imperial_guard"), false,
     "neutral guardian profile must not leak into a captured village garrison");
