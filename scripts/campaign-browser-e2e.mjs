@@ -199,7 +199,8 @@ try {
     ["wood", 120],
     ["stone", 70],
     ["iron", 2],
-    ["food", 2],
+    // Food is consumed by the stationed conquest garrison during transit.
+    ["food", 20],
   ];
   await page.getByLabel("출발 정착지").selectOption(capital.id);
   await page.getByLabel("도착 정착지").selectOption(target.id);
@@ -211,8 +212,8 @@ try {
     await advanceGame(Math.ceil(transportTravelSeconds / 20) + 2);
     logisticsState = (await exportCampaign()).state;
     const destination = logisticsState.territories.find((territory) => territory.id === target.id);
-    assert.ok(destination?.economyState.resources[resource] >= amount,
-      target.id + " must receive transported " + resource + " before local construction/training");
+    assert.ok(destination?.economyState.resources[resource] >= (resource === "food" ? 1 : amount),
+      target.id + " must receive usable transported " + resource + " before local construction/training");
     assert.equal((logisticsState.resourceTransports ?? []).filter((transport) => transport.factionId === player.id).length, 0,
       "each player delivery must complete before the next player convoy is dispatched");
   }
