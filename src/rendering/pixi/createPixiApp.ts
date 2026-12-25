@@ -60,7 +60,7 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     const castleLeft = Math.floor(buildingAtlas.width * 2 / 4);
     const castleTop = Math.floor(buildingAtlas.height * 2 / 3);
     const castleTexture = new Texture({ source: buildingAtlas.source, frame: new Rectangle(castleLeft, castleTop, Math.floor(buildingAtlas.width * 3 / 4) - castleLeft, buildingAtlas.height - castleTop) });
-    const { base: terrainFrames, rivers: riverFrames } = await createTerrainPngTextures();
+    const { base: terrainFrames, ground: terrainGround, detailed } = await loadTerrainPngTextures();
     app.canvas.dataset.mapArtwork = "terrain-png";
     app.canvas.dataset.mapProjection = "isometric";
     app.canvas.dataset.mapAngleDegrees = "45";
