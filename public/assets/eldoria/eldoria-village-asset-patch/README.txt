@@ -1,0 +1,1 @@
+Extract into your ELDO_WEB repository root, then run apply-village.ps1 in PowerShell. The script changes only the village resource overview. The image is a static backdrop; buttons retain existing game actions. Verify with npm run build and browser playtest.
