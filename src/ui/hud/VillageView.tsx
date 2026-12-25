@@ -67,7 +67,14 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
       <div className={`village-layout village-layout-${district}`}>
         <section className="village-production" aria-label="생산지" hidden={district !== "fields"}>
           <header><span>RESOURCE FIELDS</span><h2>생산지</h2><p>영지의 다섯 가지 기반 자원</p></header>
-          <div className="village-site-list">
+          <div className="village-resource-land" aria-label="자원 생산지 지도">
+            <div className="village-resource-landscape" aria-hidden="true"><span className="village-resource-ridge" /><span className="village-resource-river" /><span className="village-resource-center"><span className="village-asset-sprite asset-castle" style={{ backgroundImage: `url(${ASSET_ATLAS})` }} /></span></div>
+            {RESOURCE_SITES.map(({ building, asset, note }) => {
+              const level = localBuildings[building] ?? 0;
+              return <button type="button" key={building} className={`village-field-node field-${building}${selectedBuilding === building ? " is-selected" : ""}`} onClick={() => onSelectBuilding(building)} aria-label={`${BUILDING_DEFINITIONS[building].name} 레벨 ${level}, ${note}`} aria-pressed={selectedBuilding === building}><span className={`village-asset-sprite asset-${asset}`} style={{ backgroundImage: `url(${ASSET_ATLAS})` }} aria-hidden="true" /><span className="village-field-level">{level}</span><span className="village-field-label">{BUILDING_DEFINITIONS[building].name}</span></button>;
+            })}
+          </div>
+          <div className="village-site-list village-storage-list">
             {(["warehouse", "granary"] as const).map((building) => {
               const level = localBuildings[building] ?? 0;
               const capacity = building === "granary" ? activeSettlement.economyState.storageCapacity.food : activeSettlement.economyState.storageCapacity.wood;
@@ -79,20 +86,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
                 <span className="village-site-rate"><strong>{number(capacity ?? 0)}</strong><small>저장 한도</small></span>
               </button>;
             })}
-            {RESOURCE_SITES.map(({ building, asset, note }) => {
-              const level = localBuildings[building] ?? 0;
-              const resource = BUILDING_DEFINITIONS[building].produces ?? "gold";
-              const rate = building === "trading_post" ? 0 : level * (RESOURCE_PRODUCTION_PER_LEVEL[building] ?? 0) * productionMultiplier;
-              return (
-                <button type="button" key={building}
-                  className={`village-site${selectedBuilding === building ? " is-selected" : ""}${level > 0 ? " is-developed" : ""}`}
-                  onClick={() => onSelectBuilding(building)}>
-                  <span className="village-site-art"><span className={`village-asset-sprite asset-${asset}`} style={{ backgroundImage: `url(${ASSET_ATLAS})` }} aria-hidden="true" /></span>
-                  <span className="village-site-copy"><strong>{BUILDING_DEFINITIONS[building].name}</strong><small>{note} · Lv. {level}</small></span>
-                  <span className="village-site-rate"><strong>+{number(rate)}</strong><small>{building === "trading_post" ? "교환 전용" : `${RESOURCE_DEFINITIONS[resource].name}/h`}</small></span>
-                </button>
-              );
-            })}
+
           </div>
           <div className="village-production-total">
             <span>시간당 순증감 · 유지비 반영</span>
