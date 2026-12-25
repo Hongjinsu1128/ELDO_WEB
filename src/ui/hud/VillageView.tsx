@@ -71,7 +71,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
         <section className="village-production" aria-label="생산지" hidden={district !== "fields"}>
           <header><span>RESOURCE FIELDS</span><h2>생산지</h2><p>영지의 다섯 가지 기반 자원</p></header>
           <div className="village-resource-land" aria-label="자원 생산지 지도">
-            <div className="village-resource-landscape" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}assets/eldoria/village/village-resource-background.png`} alt="" /></div>
+            <div className="village-resource-landscape" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}assets/eldoria/village/village.png`} alt="" /></div>
             {RESOURCE_SITES.map(({ building, note }) => {
               const level = localBuildings[building] ?? 0;
               return <button type="button" key={building} className={`village-field-node field-${building}${selectedBuilding === building ? " is-selected" : ""}`} onClick={() => onSelectBuilding(building)} aria-label={`${BUILDING_DEFINITIONS[building].name} 레벨 ${level}, ${note}`} aria-pressed={selectedBuilding === building}><span className="village-field-level">{level}</span><span className="village-field-label">{BUILDING_DEFINITIONS[building].name}</span></button>;
