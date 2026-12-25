@@ -27,7 +27,12 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Rasterize village artwork\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y librsvg2-bin\n          rsvg-convert -w 1600 -h 900 public/assets/eldoria/village/village-resource-background.svg -o public/assets/eldoria/village/village-resource-background.png\n      - name: Build and validate
+      - name: Rasterize village artwork
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 1600 -h 900 public/assets/eldoria/village/village-resource-background.svg -o public/assets/eldoria/village/village-resource-background.png
+      - name: Build and validate
         run: npm run build
       - name: Configure Pages
         uses: actions/configure-pages@v5
