@@ -86,13 +86,12 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     await Promise.all(Object.entries(pngTerrain).map(async ([terrain, name]) => {
       terrainFrames[terrain as TerrainType] = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/terrain/terrain-${name}.png`);
     }));
-    app.canvas.dataset.mapArtwork = "terrain-png";
+    app.canvas.dataset.mapArtwork = "mixed-png-svg";
     app.canvas.dataset.mapProjection = "isometric";
     app.canvas.dataset.mapAngleDegrees = "45";
     app.canvas.dataset.mapArtworkProjection = "climate-tile-painter";
     host.appendChild(app.canvas);
     if (disposed) { app.destroy(true, { children: true }); return; }
-    app.canvas.dataset.mapArtwork = "climate-terrain-paint";
     app.canvas.tabIndex = 0;
     app.canvas.setAttribute("role", "application");
     app.canvas.setAttribute("aria-label", "엘도리아 대륙 지도. 방향키로 타일 선택, 드래그로 지도 이동, 휠로 확대·축소할 수 있습니다.");
@@ -203,9 +202,11 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
           const center = tileCenter(tile.x, tile.y);
           const sprite = new Sprite(terrainFrames[tile.terrain]);
           sprite.anchor.set(0.5);
-          sprite.position.set(center.x, center.y + 4);
-          sprite.width = 36;
-          sprite.height = 27;
+          // Adjacent diamond tiles meet at the projected half-steps.
+          // A small overlap prevents subpixel seams when the camera is zoomed.
+          sprite.position.set(center.x, center.y);
+          sprite.width = 2 * STEP_X + 2;
+          sprite.height = 2 * STEP_Y + 2;
           tileLayer.addChild(sprite);
         }
         lastTerrainTiles = state.worldTiles;
