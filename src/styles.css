@@ -930,3 +930,18 @@ button:disabled { filter: grayscale(.6); }
 .field-trading_post { left:50%; top:78%; }
 .village-storage-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 @media(max-width:600px){.village-resource-land{min-height:280px;aspect-ratio:1.25}.village-field-node{width:26%}.village-field-level{width:21px;height:21px;font-size:11px}.village-field-label{font-size:9px}}
+
+
+/* Selection and construction feedback stays close to the landscape. */
+.village-field-detail { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; padding:9px 12px; border:1px solid #8c7549; border-radius:5px; background:#29291c; color:#e8d8a9; }
+.village-field-detail > div { display:flex; flex-direction:column; gap:3px; margin-right:auto; }
+.village-field-detail strong { font-size:14px; }
+.village-field-detail small { color:#bcb18d; font-size:11px; }
+.village-field-detail > span { color:#dbe4a0; font-size:12px; font-weight:600; }
+.village-field-node { border-radius:50%; transition:filter .15s ease, background .15s ease; }
+.village-field-node:focus-visible { outline:2px solid #fff1a2; outline-offset:3px; }
+.village-field-node.is-selected { background:radial-gradient(ellipse,#f6d46a40,transparent 70%); }
+.village-field-node.is-selected .village-field-label { background:#eee0a6; color:#382e19; font-weight:700; }
+.village-field-node:hover .village-field-label { background:#e8d79b; color:#332b18; }
+.village-construction-queue { border-radius:5px; box-shadow:inset 0 1px #e8cf8230; }
+.village-construction-queue > span:not(:only-child) { padding:4px 8px; border-left:2px solid #a48a4f; }
