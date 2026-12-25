@@ -2,6 +2,7 @@ import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Text
 import type { TerrainType } from "../../core/worldGen";
 import type { GameStore } from "../../core";
 import type { UiStore } from "../../ui-state/uiState";
+import { createTerrainPngTextures } from "./terrainPng";
 
 export interface PixiHandle {
   destroy(): void;
@@ -55,38 +56,12 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
       app.destroy(true, { children: true });
       return;
     }
-    const terrainAtlas = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/terrain/terrain-atlas-painterly.svg`);
-    const wastelandAtlas = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/terrain/terrain-wasteland.png`);
     const buildingAtlas = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/ui/atlases/building-resource-atlas.webp`);
     const castleLeft = Math.floor(buildingAtlas.width * 2 / 4);
     const castleTop = Math.floor(buildingAtlas.height * 2 / 3);
     const castleTexture = new Texture({ source: buildingAtlas.source, frame: new Rectangle(castleLeft, castleTop, Math.floor(buildingAtlas.width * 3 / 4) - castleLeft, buildingAtlas.height - castleTop) });
-    const terrainFrames: Record<TerrainType, Texture> = {
-      grassland: new Texture({ source: terrainAtlas.source, frame: new Rectangle(0, 0, 128, 96) }),
-      forest: new Texture({ source: terrainAtlas.source, frame: new Rectangle(128, 0, 128, 96) }),
-      highland: new Texture({ source: terrainAtlas.source, frame: new Rectangle(256, 0, 128, 96) }),
-      mountain: new Texture({ source: terrainAtlas.source, frame: new Rectangle(384, 0, 128, 96) }),
-      snowfield: new Texture({ source: terrainAtlas.source, frame: new Rectangle(0, 96, 128, 96) }),
-      tundra: new Texture({ source: terrainAtlas.source, frame: new Rectangle(128, 96, 128, 96) }),
-      snow_mountain: new Texture({ source: terrainAtlas.source, frame: new Rectangle(256, 96, 128, 96) }),
-      desert: new Texture({ source: terrainAtlas.source, frame: new Rectangle(384, 96, 128, 96) }),
-      desert_mountain: new Texture({ source: terrainAtlas.source, frame: new Rectangle(0, 192, 128, 96) }),
-      volcanic: new Texture({ source: terrainAtlas.source, frame: new Rectangle(128, 192, 128, 96) }),
-      jungle: new Texture({ source: terrainAtlas.source, frame: new Rectangle(256, 192, 128, 96) }),
-      coast: new Texture({ source: terrainAtlas.source, frame: new Rectangle(384, 192, 128, 96) }),
-      ocean: new Texture({ source: terrainAtlas.source, frame: new Rectangle(0, 288, 128, 96) }),
-      shallow_water: new Texture({ source: terrainAtlas.source, frame: new Rectangle(128, 288, 128, 96) }),
-      rocky_shore: new Texture({ source: terrainAtlas.source, frame: new Rectangle(256, 288, 128, 96) }),
-      river: new Texture({ source: terrainAtlas.source, frame: new Rectangle(384, 288, 128, 96) }),
-      wasteland: new Texture({ source: wastelandAtlas.source, frame: new Rectangle(0, 0, 128, 96) }),
-    };
-    const pngTerrain: Partial<Record<TerrainType, string>> = {
-      grassland: "grassland", forest: "forest", volcanic: "volcano", river: "river", wasteland: "wasteland",
-    };
-    await Promise.all(Object.entries(pngTerrain).map(async ([terrain, name]) => {
-      terrainFrames[terrain as TerrainType] = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/terrain/terrain-${name}.png`);
-    }));
-    app.canvas.dataset.mapArtwork = "mixed-png-svg";
+    const { base: terrainFrames, rivers: riverFrames } = await createTerrainPngTextures();
+    app.canvas.dataset.mapArtwork = "procedural-png";
     app.canvas.dataset.mapProjection = "isometric";
     app.canvas.dataset.mapAngleDegrees = "45";
     app.canvas.dataset.mapArtworkProjection = "climate-tile-painter";
@@ -200,7 +175,10 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
         const orderedTiles = [...state.worldTiles].sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.x - b.x);
         for (const tile of orderedTiles) {
           const center = tileCenter(tile.x, tile.y);
-          const sprite = new Sprite(terrainFrames[tile.terrain]);
+          const riverDirections = [[0,-1],[1,0],[0,1],[-1,0]] as const;
+          const riverMask = tile.terrain === "river" ? riverDirections.reduce((mask, [dx,dy], i) =>
+            tileStateByPosition.get(tileKey(tile.x + dx, tile.y + dy))?.terrain === "river" ? mask | (1 << i) : mask, 0) : 0;
+          const sprite = new Sprite(tile.terrain === "river" ? riverFrames[riverMask] : terrainFrames[tile.terrain]);
           sprite.anchor.set(0.5);
           // Adjacent diamond tiles meet at the projected half-steps.
           // A small overlap prevents subpixel seams when the camera is zoomed.
