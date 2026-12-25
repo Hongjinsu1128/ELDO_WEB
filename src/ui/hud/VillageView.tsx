@@ -71,10 +71,10 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
         <section className="village-production" aria-label="생산지" hidden={district !== "fields"}>
           <header><span>RESOURCE FIELDS</span><h2>생산지</h2><p>영지의 다섯 가지 기반 자원</p></header>
           <div className="village-resource-land" aria-label="자원 생산지 지도">
-            <div className="village-resource-landscape" aria-hidden="true"><span className="village-resource-ridge" /><span className="village-resource-river" /><span className="village-resource-center"><span className="village-asset-sprite asset-castle" style={{ backgroundImage: `url(${ASSET_ATLAS})` }} /></span></div>
-            {RESOURCE_SITES.map(({ building, asset, note }) => {
+            <div className="village-resource-landscape" aria-hidden="true" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}assets/eldoria/village/village-resource-background.png)` }} />
+            {RESOURCE_SITES.map(({ building, note }) => {
               const level = localBuildings[building] ?? 0;
-              return <button type="button" key={building} className={`village-field-node field-${building}${selectedBuilding === building ? " is-selected" : ""}`} onClick={() => onSelectBuilding(building)} aria-label={`${BUILDING_DEFINITIONS[building].name} 레벨 ${level}, ${note}`} aria-pressed={selectedBuilding === building}><span className={`village-asset-sprite asset-${asset}`} style={{ backgroundImage: `url(${ASSET_ATLAS})` }} aria-hidden="true" /><span className="village-field-level">{level}</span><span className="village-field-label">{BUILDING_DEFINITIONS[building].name}</span></button>;
+              return <button type="button" key={building} className={`village-field-node field-${building}${selectedBuilding === building ? " is-selected" : ""}`} onClick={() => onSelectBuilding(building)} aria-label={`${BUILDING_DEFINITIONS[building].name} 레벨 ${level}, ${note}`} aria-pressed={selectedBuilding === building}><span className="village-field-level">{level}</span><span className="village-field-label">{BUILDING_DEFINITIONS[building].name}</span></button>;
             })}
           </div>
           {selectedResourceSite && <section className="village-field-detail" aria-label="선택한 생산지 정보">
@@ -133,7 +133,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
                 <button type="button" key={building}
                   className={`village-building village-building-${slot}${selectedBuilding === building ? " is-selected" : ""}${level > 0 ? " is-built" : ""}`}
                   onClick={() => onSelectBuilding(building)} aria-pressed={selectedBuilding === building}>
-                  <span className="village-building-art"><span className={`village-asset-sprite asset-${asset}`} style={{ backgroundImage: `url(${ASSET_ATLAS})` }} aria-hidden="true" /></span>
+                  <span className="village-building-art"></span>
                   <strong>{BUILDING_DEFINITIONS[building].name}</strong>
                   <small>Lv. {level === 0 ? "미건설" : level}</small>
                 </button>
