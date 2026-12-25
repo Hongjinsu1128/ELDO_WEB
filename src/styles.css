@@ -969,3 +969,16 @@ button:disabled { filter: grayscale(.6); }
 .village-field-node{width:24%;height:23%}
 .village-field-label{background:#e7d5a4;border-color:#9b8052;box-shadow:0 2px 3px #392b1c55}
 .village-field-level{background:#f5e9c5;border:2px solid #a58a58;color:#4a3820;box-shadow:0 2px 3px #392b1c66}
+
+/* Shared readable upgrade markers on illustrated village landmarks. */
+.village-resource-land,.village-town-land{position:relative;aspect-ratio:2/1;min-height:0;overflow:hidden;isolation:isolate}
+.village-resource-landscape,.village-town-landscape{position:absolute;inset:0;pointer-events:none}
+.village-resource-landscape img,.village-town-landscape img{display:block;width:100%;height:100%;object-fit:cover}
+.village-resource-land::after,.village-town-land::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px #5b472d88}
+.village-field-node{width:18%;height:22%;aspect-ratio:auto;z-index:1}
+.village-field-level{right:12%;top:10%;width:32px;height:32px;font-size:15px;border:2px solid #76592e;background:#fff1c4;color:#3d2b13;box-shadow:0 2px 5px #30220c99}
+.village-field-label{top:auto;bottom:8%;padding:4px 10px;border:1px solid #8b6a36;border-radius:5px;background:#f0d9a1;color:#33230e;font-size:13px;font-weight:700;text-shadow:none;box-shadow:0 2px 5px #30220c99}
+.village-field-node:hover .village-field-label,.village-field-node:focus-visible .village-field-label,.village-field-node.is-selected .village-field-label{background:#ffe6a1;outline:2px solid #fff0a0}
+.village-field-node:focus-visible{outline:2px solid #fff0a0;outline-offset:-2px}
+.town-field-barracks{left:17%;top:40%}.town-field-stable{left:83%;top:52%}.town-field-workshop{left:20%;top:73%}.town-field-wall{left:50%;top:31%}.town-field-legacy{left:80%;top:22%}
+@media(max-width:600px){.village-resource-land,.village-town-land{aspect-ratio:1.65}.village-field-label{font-size:10px;padding:2px 4px}.village-field-level{width:24px;height:24px;font-size:12px}}
