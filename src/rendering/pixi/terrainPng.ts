@@ -1,4 +1,4 @@
-import { Assets, Rectangle, Texture } from "pixi.js";
+import { Assets, Texture } from "pixi.js";
 import type { TerrainType } from "../../core/worldGen";
 
 const originalFiles = {
