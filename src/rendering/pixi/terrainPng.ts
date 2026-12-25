@@ -9,7 +9,6 @@ const colors: Record<TerrainType, string> = {
   rocky_shore:"#8b9280", river:"#879b55", wasteland:"#887e64",
 };
 const W=144,H=84;
-const points=[[72,0],[144,42],[72,84],[0,42]] as const;
 function random(seed:number){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 function diamond(c:CanvasRenderingContext2D){c.beginPath();c.moveTo(72,0);c.lineTo(144,42);c.lineTo(72,84);c.lineTo(0,42);c.closePath();}
 function shade(hex:string,n:number){const v=parseInt(hex.slice(1),16);return `rgb(${Math.max(0,Math.min(255,(v>>16)+n))},${Math.max(0,Math.min(255,((v>>8)&255)+n))},${Math.max(0,Math.min(255,(v&255)+n))})`;}
