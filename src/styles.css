@@ -908,3 +908,25 @@ button:disabled { filter: grayscale(.6); }
 .village-town-land .village-building-wall { grid-area:4 / 3; }
 .village-town-land .village-district-caption { grid-area:5 / 2; }
 @media (max-width:640px) { .village-town-land { grid-template-columns:minmax(0,1fr) minmax(90px,1.1fr) minmax(0,1fr); gap:8px 6px; padding:12px 6px; } .village-town-land .village-building { width:min(100%,100px); } .village-town-land .village-castle { width:min(100%,120px); } }
+
+
+/* Resource overview: a navigable landscape rather than a building-card menu. */
+.village-resource-land { position:relative; isolation:isolate; min-height:390px; aspect-ratio:1.75; overflow:hidden; border:2px solid #80683e; border-radius:12px; background:radial-gradient(ellipse at 48% 47%,#8b9b50 0 22%,#63783b 50%,#394f2b 78%,#273c27 100%); box-shadow:inset 0 0 45px #152314; }
+.village-resource-landscape { position:absolute; inset:0; pointer-events:none; }
+.village-resource-ridge { position:absolute; inset:0 0 45% 0; background:linear-gradient(160deg,#33482f,#78814a); clip-path:polygon(0 65%,15% 30%,24% 50%,39% 8%,53% 48%,67% 20%,82% 55%,100% 18%,100% 0,0 0); opacity:.75; }
+.village-resource-river { position:absolute; inset:0; background:#6d9e9b; clip-path:polygon(0 82%,20% 76%,36% 82%,50% 72%,68% 76%,82% 62%,100% 65%,100% 69%,82% 67%,68% 81%,50% 77%,36% 87%,20% 81%,0 87%); opacity:.7; }
+.village-resource-center { position:absolute; left:50%; top:48%; transform:translate(-50%,-50%); width:18%; aspect-ratio:1; display:grid; place-items:center; border:2px solid #c3b274; border-radius:50%; background:#56633b; }
+.village-resource-center .village-asset-sprite { width:85%; height:85%; }
+.village-field-node { position:absolute; transform:translate(-50%,-50%); width:22%; aspect-ratio:1.35; display:flex; align-items:center; justify-content:center; border:0; background:transparent; cursor:pointer; }
+.village-field-node > .village-asset-sprite { width:80%; height:85%; filter:drop-shadow(0 5px 3px #1b2116); }
+.village-field-node:hover > .village-asset-sprite,.village-field-node:focus-visible > .village-asset-sprite { filter:drop-shadow(0 0 8px #fff1a2); }
+.village-field-level { position:absolute; right:12%; top:8%; display:grid; place-items:center; width:25px; height:25px; border:2px solid #b6a46d; border-radius:50%; background:#fff5cf; color:#554522; font-weight:700; box-shadow:0 2px 5px #0008; }
+.village-field-node.is-selected .village-field-level { outline:2px solid #ffe08a; }
+.village-field-label { position:absolute; top:90%; left:50%; transform:translateX(-50%); white-space:nowrap; padding:2px 5px; border-radius:3px; background:#27331dcc; color:#fff0c8; font-size:10px; }
+.field-lumber_mill { left:19%; top:23%; }
+.field-quarry { left:76%; top:25%; }
+.field-iron_mine { left:24%; top:70%; }
+.field-farm { left:72%; top:72%; }
+.field-trading_post { left:50%; top:78%; }
+.village-storage-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+@media(max-width:600px){.village-resource-land{min-height:280px;aspect-ratio:1.25}.village-field-node{width:26%}.village-field-level{width:21px;height:21px;font-size:11px}.village-field-label{font-size:9px}}
