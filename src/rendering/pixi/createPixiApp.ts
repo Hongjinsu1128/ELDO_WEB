@@ -57,6 +57,10 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     }
     const terrainAtlas = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/terrain/terrain-atlas-painterly.svg`);
     const wastelandAtlas = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/terrain/terrain-wasteland.png`);
+    const buildingAtlas = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/ui/atlases/building-resource-atlas.webp`);
+    const castleLeft = Math.floor(buildingAtlas.width * 2 / 4);
+    const castleTop = Math.floor(buildingAtlas.height * 2 / 3);
+    const castleTexture = new Texture({ source: buildingAtlas.source, frame: new Rectangle(castleLeft, castleTop, Math.floor(buildingAtlas.width * 3 / 4) - castleLeft, buildingAtlas.height - castleTop) });
     const terrainFrames: Record<TerrainType, Texture> = {
       grassland: new Texture({ source: terrainAtlas.source, frame: new Rectangle(0, 0, 128, 96) }),
       forest: new Texture({ source: terrainAtlas.source, frame: new Rectangle(128, 0, 128, 96) }),
@@ -156,7 +160,18 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
       const marker = new Graphics();
       const { x: centerX, y: centerY } = tileCenter(x, y);
       if (symbol === "capital") {
-        marker.circle(centerX, centerY, 7).fill({ color }).stroke({ color: 0x20252a, width: 2 });
+        // Reuse the original castle artwork; faction identity is carried by the banner.
+        const castle = new Sprite(castleTexture);
+        castle.anchor.set(0.5, 0.82);
+        castle.position.set(centerX, centerY);
+        castle.width = 32;
+        castle.height = 27;
+        markerLayer.addChild(castle);
+        marker.moveTo(centerX + 7, centerY - 17).lineTo(centerX + 7, centerY - 4)
+          .stroke({ color: 0x30281f, width: 1.5 });
+        marker.moveTo(centerX + 7, centerY - 17).lineTo(centerX + 17, centerY - 14)
+          .lineTo(centerX + 7, centerY - 10).closePath()
+          .fill({ color }).stroke({ color: 0x30281f, width: 0.8 });
       } else if (symbol === "village") {
         marker.rect(centerX - 5, centerY - 5, 10, 10).fill({ color: 0xe8d5a5 }).stroke({ color: 0x4c4230, width: 1.5 });
       } else {
