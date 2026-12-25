@@ -957,3 +957,5 @@ button:disabled { filter: grayscale(.6); }
 .village-field-level { position:absolute; right:8%; bottom:0; display:grid; place-items:center; width:24px; height:24px; border:1px solid #8b754d; border-radius:50%; background:#f4e7b9; color:#3b2c19; font-weight:700; }
 .field-lumber_mill { left:20%; top:29%; } .field-quarry { left:82%; top:30%; } .field-iron_mine { left:19%; top:64%; } .field-farm { left:82%; top:73%; } .field-trading_post { left:54%; top:77%; }
 @media(max-width:600px){.village-resource-land{aspect-ratio:16/9}.village-field-label{font-size:9px;padding:2px 4px}.village-field-level{width:19px;height:19px;font-size:10px}}
+
+.village-resource-landscape img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;}
