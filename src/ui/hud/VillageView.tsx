@@ -52,6 +52,9 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
   const productionMultiplier = player.relicEffects.filter((effect) => effect.type === "resource_production")
     .reduce((value, effect) => value * (1 + Math.max(0, effect.value)), 1);
   const localBuildings = activeSettlement.combatState.localBuildings;
+  const selectedResourceSite = RESOURCE_SITES.find(site => site.building === selectedBuilding);
+  const selectedResourceLevel = localBuildings[selectedBuilding] ?? 0;
+  const selectedResourceQueue = activeSettlement.economyState.buildingQueue.find(entry => entry.buildingType === selectedBuilding);
   const lumberLevel = localBuildings.lumber_mill ?? 0;
   const farmLevel = localBuildings.farm ?? 0;
   const trainedUnits = Object.values(activeSettlement.combatState.localGarrison).reduce<number>((sum, count) => sum + (count ?? 0), 0);
@@ -74,6 +77,11 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
               return <button type="button" key={building} className={`village-field-node field-${building}${selectedBuilding === building ? " is-selected" : ""}`} onClick={() => onSelectBuilding(building)} aria-label={`${BUILDING_DEFINITIONS[building].name} 레벨 ${level}, ${note}`} aria-pressed={selectedBuilding === building}><span className={`village-asset-sprite asset-${asset}`} style={{ backgroundImage: `url(${ASSET_ATLAS})` }} aria-hidden="true" /><span className="village-field-level">{level}</span><span className="village-field-label">{BUILDING_DEFINITIONS[building].name}</span></button>;
             })}
           </div>
+          {selectedResourceSite && <section className="village-field-detail" aria-label="선택한 생산지 정보">
+            <div><strong>{BUILDING_DEFINITIONS[selectedResourceSite.building].name}</strong><small>{selectedResourceSite.note} · 현재 레벨 {selectedResourceLevel}</small></div>
+            <span>{selectedResourceSite.building === "trading_post" ? "교환·수송 전용" : `생산 +${number(selectedResourceLevel * (RESOURCE_PRODUCTION_PER_LEVEL[selectedResourceSite.building] ?? 0) * productionMultiplier)}/시간`}</span>
+            {selectedResourceQueue && <small>건설 중 · {Math.floor(selectedResourceQueue.remainingSeconds / 60)}분 {Math.ceil(selectedResourceQueue.remainingSeconds % 60)}초 남음</small>}
+          </section>}
           <div className="village-site-list village-storage-list">
             {(["warehouse", "granary"] as const).map((building) => {
               const level = localBuildings[building] ?? 0;
