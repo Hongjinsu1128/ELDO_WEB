@@ -179,16 +179,14 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
             const sprite = new Sprite(texture);
             sprite.anchor.set(0.5);
             sprite.position.set(center.x, center.y);
-            // Original artwork has transparent margins around its diamond.
-            // Atlas cells contain a wider diamond with less vertical padding.
-            sprite.width = 2 * STEP_X * (atlasTile ? 1.04 : 1.22);
-            sprite.height = 2 * STEP_Y * (atlasTile ? 1.42 : 1.68);
+            // Scale the actual diamond footprint, not the square source canvas.
+            sprite.width = 2 * STEP_X * (atlasTile ? 256 / 240 : 128 / 108);
+            sprite.height = 2 * STEP_Y * (atlasTile ? 204 / 160 : 128 / 78);
             tileLayer.addChild(sprite);
           };
-          addTerrainSprite(terrainGround, false);
+          addTerrainSprite(terrainGround, detailed);
           if (tile.terrain !== "grassland") {
-            const original = ["forest", "volcanic", "river", "wasteland"].includes(tile.terrain);
-            addTerrainSprite(terrainFrames[tile.terrain], detailed && !original);
+            addTerrainSprite(terrainFrames[tile.terrain], detailed && tile.terrain !== "river");
           }
         }
         lastTerrainTiles = state.worldTiles;
