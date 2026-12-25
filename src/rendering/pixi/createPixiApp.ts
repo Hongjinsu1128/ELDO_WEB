@@ -2,7 +2,7 @@ import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Text
 import type { TerrainType } from "../../core/worldGen";
 import type { GameStore } from "../../core";
 import type { UiStore } from "../../ui-state/uiState";
-import { createTerrainPngTextures } from "./terrainPng";
+import { loadTerrainPngTextures } from "./terrainPng";
 
 export interface PixiHandle {
   destroy(): void;
@@ -61,10 +61,10 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     const castleTop = Math.floor(buildingAtlas.height * 2 / 3);
     const castleTexture = new Texture({ source: buildingAtlas.source, frame: new Rectangle(castleLeft, castleTop, Math.floor(buildingAtlas.width * 3 / 4) - castleLeft, buildingAtlas.height - castleTop) });
     const { base: terrainFrames, rivers: riverFrames } = await createTerrainPngTextures();
-    app.canvas.dataset.mapArtwork = "procedural-png";
+    app.canvas.dataset.mapArtwork = "terrain-png";
     app.canvas.dataset.mapProjection = "isometric";
     app.canvas.dataset.mapAngleDegrees = "45";
-    app.canvas.dataset.mapArtworkProjection = "climate-tile-painter";
+    app.canvas.dataset.mapArtworkProjection = detailed ? "continent-atlas" : "original-png";
     host.appendChild(app.canvas);
     if (disposed) { app.destroy(true, { children: true }); return; }
     app.canvas.tabIndex = 0;
@@ -175,17 +175,21 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
         const orderedTiles = [...state.worldTiles].sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.x - b.x);
         for (const tile of orderedTiles) {
           const center = tileCenter(tile.x, tile.y);
-          const riverDirections = [[0,-1],[1,0],[0,1],[-1,0]] as const;
-          const riverMask = tile.terrain === "river" ? riverDirections.reduce((mask, [dx,dy], i) =>
-            tileStateByPosition.get(tileKey(tile.x + dx, tile.y + dy))?.terrain === "river" ? mask | (1 << i) : mask, 0) : 0;
-          const sprite = new Sprite(tile.terrain === "river" ? riverFrames[riverMask] : terrainFrames[tile.terrain]);
-          sprite.anchor.set(0.5);
-          // Adjacent diamond tiles meet at the projected half-steps.
-          // A small overlap prevents subpixel seams when the camera is zoomed.
-          sprite.position.set(center.x, center.y);
-          sprite.width = 2 * STEP_X + 2;
-          sprite.height = 2 * STEP_Y + 2;
-          tileLayer.addChild(sprite);
+          const addTerrainSprite = (texture: Texture, atlasTile: boolean) => {
+            const sprite = new Sprite(texture);
+            sprite.anchor.set(0.5);
+            sprite.position.set(center.x, center.y);
+            // Original artwork has transparent margins around its diamond.
+            // Atlas cells contain a wider diamond with less vertical padding.
+            sprite.width = 2 * STEP_X * (atlasTile ? 1.04 : 1.22);
+            sprite.height = 2 * STEP_Y * (atlasTile ? 1.42 : 1.68);
+            tileLayer.addChild(sprite);
+          };
+          addTerrainSprite(terrainGround, false);
+          if (tile.terrain !== "grassland") {
+            const original = ["forest", "volcanic", "river", "wasteland"].includes(tile.terrain);
+            addTerrainSprite(terrainFrames[tile.terrain], detailed && !original);
+          }
         }
         lastTerrainTiles = state.worldTiles;
       }
