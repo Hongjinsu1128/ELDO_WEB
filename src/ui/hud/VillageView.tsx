@@ -127,7 +127,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
               <span className="village-castle-art village-asset-sprite asset-castle" style={{ backgroundImage: `url(${ASSET_ATLAS})` }} aria-hidden="true" />
               <strong>{isCapital ? "영주의 성" : "마을 중심 건물"}</strong><small>{isCapital ? "왕국의 심장" : "정착지 중심"}</small>
             </div>
-            {TOWN_BUILDINGS.map(({ building, asset, slot }) => {
+            {TOWN_BUILDINGS.map(({ building, slot }) => {
               const level = localBuildings[building] ?? 0;
               return (
                 <button type="button" key={building}
