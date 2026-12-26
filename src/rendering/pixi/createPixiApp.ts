@@ -8,11 +8,11 @@ export interface PixiHandle {
   destroy(): void;
 }
 
-const TILE_SIZE = 24;
+const TILE_SIZE = 32;
 const STEP_X = TILE_SIZE / Math.SQRT2;
 const STEP_Y = TILE_SIZE / Math.SQRT2 * 0.58;
-const TILE_ART_WIDTH = 36;
-const TILE_ART_HEIGHT = 30;
+const TILE_ART_WIDTH = 48;
+const TILE_ART_HEIGHT = 40;
 const MIN_ZOOM = 0.12;
 
 const ZONE_LABELS = { north: "북부 설원·빙원", south: "남부 열대림·해안", west: "서부 초원·삼림·암산", east: "동부 사막·화산" } as const;
@@ -184,7 +184,7 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
         const sprite = new Sprite(texture);
         sprite.anchor.set(0.5, 0.78);
         sprite.position.set(centerX, centerY);
-        const width = symbol === "capital" ? 62 : 46;
+        const width = symbol === "capital" ? 58 : 42;
         sprite.width = width;
         sprite.height = width * texture.height / texture.width;
         markerLayer.addChild(sprite);
