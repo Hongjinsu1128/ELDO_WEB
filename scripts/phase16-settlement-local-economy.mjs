@@ -759,7 +759,7 @@ try {
     "player capture must update the matching world tile owner in the same transition");
   assert.equal(capturedByPlayer.combatState.occupation?.occupyingFactionId, player.id,
     "player capture occupation must identify the player faction");
-  const playerCaptureSurvivors = 20 - playerCaptureArrival.resolvedBattles[0].attackerLosses;
+  const playerCaptureSurvivors = playerCaptureMarch.units.spearman - playerCaptureArrival.resolvedBattles[0].attackerLosses;
   assert.equal(capturedByPlayer.combatState.localGarrison.spearman ?? 0, playerCaptureSurvivors,
     "player conquest must station exactly the surviving attackers, not defeated neutral defenders");
   assert.ok(Object.entries(capturedByPlayer.combatState.localGarrison)
