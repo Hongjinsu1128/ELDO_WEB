@@ -427,8 +427,8 @@ try {
     aiArrivalTick.detail ?? "the public simulation tick must accept AI convoy arrival");
   const deliveredAIDestination = aiLogisticsStore.getSnapshot().territories
     .find((item) => item.id === aiDestination.id);
-  assert.ok(deliveredAIDestination.economyState.resources.wood >= 300,
-    "AI convoy cargo must arrive in the destination's local wood stockpile through the public simulation path");
+  assert.ok(deliveredAIDestination.economyState.resources.wood >= integratedAIConvoy.cargo.wood,
+    "AI convoy cargo must arrive in the destination local wood stockpile through the public simulation path");
   assert.equal(aiLogisticsStore.getSnapshot().resourceTransports
     .some((item) => item.id === integratedAIConvoy.id), false,
   "a delivered AI convoy must be removed exactly once");
