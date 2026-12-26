@@ -8,6 +8,10 @@ try {
   const { tickEconomy, calculateEconomyRates, calculateSettlementEconomyRates, exchangeMarketResources } = await load("/src/core/economy.ts");
   const { enqueueBuilding, enqueueUnitTraining, tickQueues, getBuildingConstructionCost } = await load("/src/core/queues.ts");
   const { findMarchPath } = await load("/src/core/pathfinding.ts");
+  const { CAMPAIGN_BALANCE } = await load("/src/core/balance/campaignBalance.ts");
+  const { BASE_UNIT_ARCHETYPES } = await load("/src/core/balance/unitArchetypes.ts");
+  assert.equal(BASE_UNIT_ARCHETYPES.spearman.cost.wood, 20);
+  assert.equal(BASE_UNIT_ARCHETYPES.catapult.cost.food, 40);
   const { isGameState } = await load("/src/core/storage.ts");
   const { createGameStore } = await load("/src/core/store.ts");
   const { executeFactionCommand } = await load("/src/core/factionCommand.ts");
@@ -28,6 +32,17 @@ try {
     assert.deepEqual(findMarchPath(initial, land, destination), expected,
       "cached routes must not be mutated by callers");
   }
+  const neutralVillages = initial.territories.filter(t => t.kind === "village" && t.ownerFactionId === null);
+  const cycle = CAMPAIGN_BALANCE.neutralVillages.flatMap(t => Array(t.weight).fill(t));
+  neutralVillages.forEach((village, i) => {
+    const tier = cycle[(i * 7) % cycle.length];
+    assert.equal(village.economyState.population, tier.population);
+    assert.equal(village.combatState.loyalty, tier.loyalty);
+    assert.equal(village.combatState.localGarrison.spearman, tier.spearman);
+    assert.equal(village.combatState.localGarrison.archer, tier.archer);
+    assert.equal(village.combatState.localGarrison.cavalry, tier.cavalry);
+    assert.equal(village.combatState.wallLevel, tier.wall);
+  });
   const player = initial.factions.find((faction) => !faction.aiControlled);
   assert.ok(player);
   const capital = initial.territories.find((territory) =>
