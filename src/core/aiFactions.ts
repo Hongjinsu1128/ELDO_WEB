@@ -555,6 +555,9 @@ function queueAutonomousDecision(
   // A new capital must establish its first barracks before recruitment can succeed.
   // Once that prerequisite exists, alternate economy development and recruitment.
   const needsBasicBarracks = (capital.combatState?.localBuildings.barracks ?? 0) < 1;
+  // A zero-wood economy cannot fund a second batch after the first recruitment.
+  const needsWoodProduction = (capital.combatState?.localBuildings.lumber_mill ?? 0) < 1
+    && !capital.economyState!.buildingQueue.some(entry => entry.buildingType === "lumber_mill");
   // Reserve the next affordable recruitment batch until at least ten local troops
   // exist. Spending the remaining wood on buildings can otherwise stall every
   // faction at five troops for hours.
@@ -594,7 +597,7 @@ function queueAutonomousDecision(
   }
   // A single-capital faction reserves recruitment resources; newly expanded
   // factions must still be able to establish local recruitment and logistics.
-  const prioritizeRecruitment = !needsBasicBarracks
+  const prioritizeRecruitment = !needsBasicBarracks && !needsWoodProduction
     && !needsVillageBarracks && !deferRecruitmentForMarket && (needsExpansionForce || decisionSlot % 2 === 0);
   if (!prioritizeRecruitment) {
     // Keep the capital first, then let captured settlements develop from their own
@@ -616,7 +619,9 @@ function queueAutonomousDecision(
         (owned.combatState!.localBuildings.trading_post ?? 0) > 0
         || owned.economyState!.buildingQueue.some((entry) => entry.buildingType === "trading_post"));
       const needsLogisticsMarket = ownedSettlements.length > 1 && !hasMarket;
-      const buildingType: BuildingType = (localBuildings.barracks ?? 0) < 1
+      const buildingType: BuildingType = settlement.id === capital.id && needsWoodProduction
+        ? "lumber_mill"
+        : (localBuildings.barracks ?? 0) < 1
         ? "barracks"
         : unlockedSpecialUnits.length > 0 && (localBuildings.legacy_hall ?? 0) < 1
           ? "legacy_hall"
