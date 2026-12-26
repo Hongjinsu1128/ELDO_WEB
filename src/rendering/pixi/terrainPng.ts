@@ -25,6 +25,28 @@ const fallback: Record<TerrainType, keyof typeof originalFiles> = {
   rocky_shore: "wasteland", river: "river", wasteland: "wasteland",
 };
 
+// Terrain-only grading: keep markers and interface artwork crisp and unchanged.
+function gradeTerrainPixels(pixels: Uint8ClampedArray, water: boolean) {
+  const saturation = water ? 0.82 : 0.88;
+  const contrast = water ? 0.88 : 0.94;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] === 0) continue;
+    const red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2];
+    const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    for (let channel = 0; channel < 3; channel++) {
+      const muted = luminance + (pixels[i + channel] - luminance) * saturation;
+      pixels[i + channel] = Math.max(0, Math.min(255, 128 + (muted - 128) * contrast));
+    }
+  }
+}
+
+function softenTerrainTexture(texture: Texture) {
+  texture.source.style.scaleMode = "linear";
+  texture.source.autoGenerateMipmaps = true;
+  texture.source.updateMipmaps();
+  return texture;
+}
+
 export async function loadTerrainPngTextures(): Promise<{
   base: Record<TerrainType, Texture>;
   ground: Texture;
@@ -76,15 +98,15 @@ export async function loadTerrainPngTextures(): Promise<{
         if (xx > 0) visit(i - 1); if (xx + 1 < cellW) visit(i + 1);
         if (yy > 0) visit(i - cellW); if (yy + 1 < cellH) visit(i + cellW);
       }
-      const canvas = document.createElement("canvas");
+      // Water and shoreline cells get stronger contrast reduction than land.\n      gradeTerrainPixels(pixels, [3, 4].includes(index));\n      const canvas = document.createElement("canvas");
       canvas.width = cellW; canvas.height = cellH;
       canvas.getContext("2d")!.putImageData(cell, 0, 0);
-      atlasTiles.push(Texture.from(canvas));
+      atlasTiles.push(softenTerrainTexture(Texture.from(canvas)));
     }
   }
   const base = {} as Record<TerrainType, Texture>;
   for (const type of Object.keys(atlasIndex) as TerrainType[]) {
     base[type] = atlasTiles.length && type !== "river" ? atlasTiles[atlasIndex[type]] : original[fallback[type]];
   }
-  return { base, ground: atlasTiles[0] ?? original.grassland, detailed: atlas !== null };
+  // The legacy river is still used when present; filter it too, without changing markers.\n  for (const texture of Object.values(original)) softenTerrainTexture(texture);\n  return { base, ground: atlasTiles[0] ?? original.grassland, detailed: atlas !== null };
 }
