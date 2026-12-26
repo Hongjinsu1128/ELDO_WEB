@@ -249,6 +249,13 @@ try {
   const capturedVillageMarchFixture = {
     ...capturedVillageOwnedState,
     territories: capturedVillageOwnedState.territories.map((territory) => {
+      // Isolate local recruitment and dispatch from neutral-defense strength.
+      // Defended targets are covered by the separate force-threshold regression.
+      if (territory.ownerFactionId === null && territory.kind === "village") return {
+        ...territory,
+        combatState: { ...territory.combatState,
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 } },
+      };
       if (territory.id === queueAiCapital.id) return {
         ...territory,
         combatState: { ...territory.combatState,
