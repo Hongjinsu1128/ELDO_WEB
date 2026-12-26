@@ -72,7 +72,8 @@ try {
 
   const target = store.getSnapshot().territories
      .filter((territory) => territory.ownerFactionId === null && territory.kind === "village"
-      && territory.combatState.loyalty === 30)
+      && territory.combatState.loyalty === 30
+      && core.findMarchPath(store.getSnapshot(), capital.position, territory.position))
     .sort((a, b) => Math.hypot(a.position.x - capital.position.x, a.position.y - capital.position.y)
       - Math.hypot(b.position.x - capital.position.x, b.position.y - capital.position.y)
       || a.id.localeCompare(b.id))[0];
@@ -259,7 +260,8 @@ try {
 
   const secondTarget = store.getSnapshot().territories
     .filter((territory) => territory.ownerFactionId === null && territory.kind === "village")
-    .filter((territory) => territory.id !== target.id)
+    .filter((territory) => territory.id !== target.id
+      && core.findMarchPath(store.getSnapshot(), target.position, territory.position))
     .sort((a, b) => Math.hypot(a.position.x - target.position.x, a.position.y - target.position.y)
       - Math.hypot(b.position.x - target.position.x, b.position.y - target.position.y)
       || a.id.localeCompare(b.id))[0];
