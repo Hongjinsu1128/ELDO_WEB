@@ -17,6 +17,8 @@ const TOWN_BUILDINGS: { building: BuildingType; asset: string; slot: string }[] 
   { building: "siege_workshop", asset: "siege_workshop", slot: "workshop" },
   { building: "wall", asset: "wall", slot: "wall" },
   { building: "legacy_hall", asset: "legacy_hall", slot: "legacy" },
+  { building: "warehouse", asset: "warehouse", slot: "warehouse" },
+  { building: "granary", asset: "granary", slot: "granary" },
 ];
 
 function number(value: number): string {
@@ -80,20 +82,6 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
             <span>{selectedResourceSite.building === "trading_post" ? "교환·수송 전용" : `생산 +${number(selectedResourceLevel * (RESOURCE_PRODUCTION_PER_LEVEL[selectedResourceSite.building] ?? 0) * productionMultiplier)}/시간`}</span>
             {selectedResourceQueue && <small>건설 중 · {Math.floor(selectedResourceQueue.remainingSeconds / 60)}분 {Math.ceil(selectedResourceQueue.remainingSeconds % 60)}초 남음</small>}
           </section>}
-          <div className="village-site-list village-storage-list">
-            {(["warehouse", "granary"] as const).map((building) => {
-              const level = localBuildings[building] ?? 0;
-              const capacity = building === "granary" ? activeSettlement.economyState.storageCapacity.food : activeSettlement.economyState.storageCapacity.wood;
-              return <button type="button" key={building}
-                className={`village-site${selectedBuilding === building ? " is-selected" : ""}${level > 0 ? " is-developed" : ""}`}
-                onClick={() => onSelectBuilding(building)} aria-pressed={selectedBuilding === building}>
-                <span className="village-site-art" aria-hidden="true">{building === "warehouse" ? "▣" : "▤"}</span>
-                <span className="village-site-copy"><strong>{BUILDING_DEFINITIONS[building].name}</strong><small>{building === "warehouse" ? "목재·석재·철" : "식량"} 저장 · Lv. {level}</small></span>
-                <span className="village-site-rate"><strong>{number(capacity ?? 0)}</strong><small>저장 한도</small></span>
-              </button>;
-            })}
-
-          </div>
           <section className="village-first-steps" aria-label="첫 영지 개척 목표" hidden>
             <div className="village-steps-heading"><span>YOUR FIRST SEASON</span><strong>첫 영지 개척</strong></div>
             <button type="button" onClick={() => onSelectBuilding("lumber_mill")} className={lumberLevel > 0 ? "is-complete" : ""}>
@@ -111,9 +99,9 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
         <section className="village-town" aria-label="마을 건물" hidden={district !== "town"}>
           <div className="village-town-land">
             <div className="village-town-landscape" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}assets/eldoria/village/town.png`} alt="" onError={(event) => { event.currentTarget.src = `${import.meta.env.BASE_URL}assets/eldoria/village/village.png`; }} /></div>
-            {TOWN_BUILDINGS.map(({ building, slot }) => {
+            {TOWN_BUILDINGS.map(({ building, slot, asset }) => {
               const level = localBuildings[building] ?? 0;
-              return <button type="button" key={building} className={`village-field-node town-field-${slot}${selectedBuilding === building ? " is-selected" : ""}`} onClick={() => onSelectBuilding(building)} aria-label={`${BUILDING_DEFINITIONS[building].name} 레벨 ${level}`} aria-pressed={selectedBuilding === building}><span className="village-field-level">{level}</span><span className="village-field-label">{BUILDING_DEFINITIONS[building].name}</span></button>;
+              return <button type="button" key={building} className={`village-field-node town-field-${slot}${selectedBuilding === building ? " is-selected" : ""}`} onClick={() => onSelectBuilding(building)} aria-label={`${BUILDING_DEFINITIONS[building].name} 레벨 ${level}`} aria-pressed={selectedBuilding === building}>{(building === "warehouse" || building === "granary") && <img className="village-town-building-art" src={`${import.meta.env.BASE_URL}assets/eldoria/buildings/${asset}.png`} alt="" />}<span className="village-field-level">{level}</span><span className="village-field-label">{BUILDING_DEFINITIONS[building].name}</span></button>;
             })}
           </div>
           <footer className="village-town-legend"><span>시설을 선택해 건설 정보를 확인하세요.</span></footer>

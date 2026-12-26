@@ -1085,3 +1085,7 @@ button:disabled { filter: grayscale(.6); }
 .landing-screen .landing-actions { display:flex; justify-content:center; gap:12px; margin:0; }
 .landing-screen .landing-start { min-width:150px; justify-content:center; }
 @media(max-width:600px){.landing-screen .landing-copy h1{font-size:clamp(40px,10vw,64px);letter-spacing:.1em}.landing-screen .landing-actions{flex-direction:column}}
+
+/* Storage buildings are constructed in the village center. */
+.town-field-warehouse{left:34%;top:72%}.town-field-granary{left:65%;top:72%}
+.village-town-building-art{display:block;width:96px;height:72px;object-fit:contain;pointer-events:none;position:absolute;left:50%;bottom:100%;transform:translateX(-50%)}
