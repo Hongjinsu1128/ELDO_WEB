@@ -60,6 +60,9 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     const castleLeft = Math.floor(buildingAtlas.width * 2 / 4);
     const castleTop = Math.floor(buildingAtlas.height * 2 / 3);
     const castleTexture = new Texture({ source: buildingAtlas.source, frame: new Rectangle(castleLeft, castleTop, Math.floor(buildingAtlas.width * 3 / 4) - castleLeft, buildingAtlas.height - castleTop) });
+    const markerRoot = `${import.meta.env.BASE_URL}assets/eldoria/world/`;
+    const loadMarker = (name: string) => Assets.load<Texture>(`${markerRoot}world-${name}.png`).catch(() => null);
+    const [newCastle, villageTexture, ruinTexture] = await Promise.all([loadMarker("castle"), loadMarker("village"), loadMarker("ruin")]);
     const { base: terrainFrames, ground: terrainGround, detailed } = await loadTerrainPngTextures();
     app.canvas.dataset.mapArtwork = "terrain-png";
     app.canvas.dataset.mapProjection = "isometric";
@@ -133,30 +136,29 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     const addMarker = (x: number, y: number, color: number, symbol: string, label: string) => {
       const marker = new Graphics();
       const { x: centerX, y: centerY } = tileCenter(x, y);
+      const texture = symbol === "capital" ? (newCastle ?? castleTexture) : symbol === "village" ? villageTexture : ruinTexture;
+      if (texture) {
+        const sprite = new Sprite(texture);
+        sprite.anchor.set(0.5, 0.78);
+        sprite.position.set(centerX, centerY);
+        const width = symbol === "capital" ? 54 : 42;
+        sprite.width = width;
+        sprite.height = width * texture.height / texture.width;
+        markerLayer.addChild(sprite);
+      }
       if (symbol === "capital") {
-        // Reuse the original castle artwork; faction identity is carried by the banner.
-        const castle = new Sprite(castleTexture);
-        castle.anchor.set(0.5, 0.82);
-        castle.position.set(centerX, centerY);
-        castle.width = 32;
-        castle.height = 27;
-        markerLayer.addChild(castle);
-        marker.moveTo(centerX + 7, centerY - 17).lineTo(centerX + 7, centerY - 4)
-          .stroke({ color: 0x30281f, width: 1.5 });
-        marker.moveTo(centerX + 7, centerY - 17).lineTo(centerX + 17, centerY - 14)
-          .lineTo(centerX + 7, centerY - 10).closePath()
+        // Faction color remains independent of the shared castle artwork.
+        marker.moveTo(centerX + 15, centerY - 25).lineTo(centerX + 15, centerY - 9)
+          .stroke({ color: 0x30281f, width: 1.2 });
+        marker.moveTo(centerX + 15, centerY - 25).lineTo(centerX + 26, centerY - 21)
+          .lineTo(centerX + 15, centerY - 17).closePath()
           .fill({ color }).stroke({ color: 0x30281f, width: 0.8 });
-      } else if (symbol === "village") {
-        marker.rect(centerX - 5, centerY - 5, 10, 10).fill({ color: 0xe8d5a5 }).stroke({ color: 0x4c4230, width: 1.5 });
-      } else {
-        marker.moveTo(centerX, centerY - 8).lineTo(centerX + 7, centerY + 6).lineTo(centerX - 7, centerY + 6).closePath()
-          .fill({ color: 0x9f83c5 }).stroke({ color: 0x30243d, width: 1.5 });
       }
       markerLayer.addChild(marker);
       if (label) {
         const text = new Text({ text: label, style: { fill: "#fff4d8", fontSize: 9, stroke: { color: "#26312d", width: 2 } } });
         text.anchor.set(0.5, 0);
-        text.position.set(centerX, centerY + 12);
+        text.position.set(centerX, centerY + 15);
         markerLayer.addChild(text);
       }
     };
