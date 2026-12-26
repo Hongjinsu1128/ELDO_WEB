@@ -1057,3 +1057,11 @@ button:disabled { filter: grayscale(.6); }
 
 /* Dedicated transparent resource artwork, not building atlas crops. */
 .hud-resource-icon { object-fit: contain; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+
+/* Compact global stockpile: capacity and net hourly change share each resource card. */
+.hud-resource { gap: 2px; padding: 4px 8px; }
+.hud-resource > strong { white-space: nowrap; line-height: 1.15; }
+.hud-resource > strong > small { font-size: 10px; font-weight: 400; color: #a99573; }
+.hud-resource .hud-resource-rate { display: block; color: #a9c68c; font-size: 10px; line-height: 1.1; }
+.hud-resource .hud-resource-rate.is-negative { color: #e69b83; }
+@media (max-width: 700px) { .hud-resource { padding: 3px 4px; } .hud-resource > strong { font-size: 11px; } .hud-resource > strong > small, .hud-resource .hud-resource-rate { font-size: 9px; } }
