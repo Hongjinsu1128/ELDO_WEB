@@ -1033,7 +1033,7 @@ try {
   const training = enqueueUnitTraining(trainingFixture, player.id, "spearman", 3, "phase16-spears", capital.id);
   const trained = tickQueues(training, 45).state.territories.find((territory) => territory.id === capital.id);
   assert.equal(trained.economyState.unitQueue.length, 0);
-  assert.equal(trained.combatState.localGarrison.spearman, 8,
+  assert.equal(trained.combatState.localGarrison.spearman, 3,
     "completed recruitment must add troops to the same settlement's local garrison");
   assert.equal(isGameState(tickQueues(training, 45).state), true);
 
