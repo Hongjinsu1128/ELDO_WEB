@@ -98,7 +98,9 @@ export async function loadTerrainPngTextures(): Promise<{
         if (xx > 0) visit(i - 1); if (xx + 1 < cellW) visit(i + 1);
         if (yy > 0) visit(i - cellW); if (yy + 1 < cellH) visit(i + cellW);
       }
-      // Water and shoreline cells get stronger contrast reduction than land.\n      gradeTerrainPixels(pixels, [3, 4].includes(index));\n      const canvas = document.createElement("canvas");
+      // Water and shoreline cells get stronger contrast reduction than land.
+      gradeTerrainPixels(pixels, [3, 4].includes(index));
+      const canvas = document.createElement("canvas");
       canvas.width = cellW; canvas.height = cellH;
       canvas.getContext("2d")!.putImageData(cell, 0, 0);
       atlasTiles.push(softenTerrainTexture(Texture.from(canvas)));
@@ -108,5 +110,7 @@ export async function loadTerrainPngTextures(): Promise<{
   for (const type of Object.keys(atlasIndex) as TerrainType[]) {
     base[type] = atlasTiles.length && type !== "river" ? atlasTiles[atlasIndex[type]] : original[fallback[type]];
   }
-  // The legacy river is still used when present; filter it too, without changing markers.\n  for (const texture of Object.values(original)) softenTerrainTexture(texture);\n  return { base, ground: atlasTiles[0] ?? original.grassland, detailed: atlas !== null };
+  // The legacy river is still used when present; filter it too, without changing markers.
+  for (const texture of Object.values(original)) softenTerrainTexture(texture);
+  return { base, ground: atlasTiles[0] ?? original.grassland, detailed: atlas !== null };
 }
