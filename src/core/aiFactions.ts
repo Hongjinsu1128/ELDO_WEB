@@ -572,8 +572,8 @@ function queueAutonomousDecision(
       || settlement.economyState!.buildingQueue.some((entry) => entry.buildingType === "trading_post"));
   // A single-capital faction reserves recruitment resources; newly expanded
   // factions must still be able to establish local recruitment and logistics.
-  const prioritizeRecruitment = !needsBasicBarracks && !needsVillageBarracks && !needsFirstMarket
-    && (needsExpansionForce || decisionSlot % 2 === 0);
+  const prioritizeRecruitment = !needsBasicBarracks
+    && (needsExpansionForce || (!needsVillageBarracks && !needsFirstMarket && decisionSlot % 2 === 0));
   if (!prioritizeRecruitment) {
     // Keep the capital first, then let captured settlements develop from their own
     // stockpiles and construction slots through the same validated queue reducer.
@@ -612,9 +612,12 @@ function queueAutonomousDecision(
   }
   const recruitmentSettlements = ownedLocalSettlements(next, factionId)
     .filter((settlement) => settlement.economyState!.unitQueue.length === 0)
-    .sort((a, b) =>
-      Number(b.kind === "capital") - Number(a.kind === "capital")
-      || a.id.localeCompare(b.id));
+    .sort((a, b) => {
+      const count = (settlement: typeof a) => Object.values(settlement.combatState!.localGarrison)
+        .reduce((sum, value) => sum + (value ?? 0), 0);
+      return count(a) - count(b) || Number(b.kind === "capital") - Number(a.kind === "capital")
+        || a.id.localeCompare(b.id);
+    });
   const unlockedSpecialUnits = getUnlockedUnitTypes(factionById(next, factionId))
     .filter((unitId) => !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unitId))
     .sort();
