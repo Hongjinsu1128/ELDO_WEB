@@ -562,7 +562,17 @@ function queueAutonomousDecision(
     (settlement.combatState?.localBuildings.barracks ?? 0) > 0
     && Object.entries(settlement.combatState?.localGarrison ?? {})
       .reduce((sum, [unit, count]) => unit === "imperial_guard" ? sum : sum + (count ?? 0), 0) < 10);
-  const prioritizeRecruitment = !needsBasicBarracks
+  const ownedSettlementsForPriority = ownedLocalSettlements(next, factionId);
+  const needsVillageBarracks = ownedSettlementsForPriority.some((settlement) =>
+    settlement.kind !== "capital"
+    && (settlement.combatState?.localBuildings.barracks ?? 0) < 1);
+  const needsFirstMarket = ownedSettlementsForPriority.length > 1
+    && !ownedSettlementsForPriority.some((settlement) =>
+      (settlement.combatState?.localBuildings.trading_post ?? 0) > 0
+      || settlement.economyState!.buildingQueue.some((entry) => entry.buildingType === "trading_post"));
+  // A single-capital faction reserves recruitment resources; newly expanded
+  // factions must still be able to establish local recruitment and logistics.
+  const prioritizeRecruitment = !needsBasicBarracks && !needsVillageBarracks && !needsFirstMarket
     && (needsExpansionForce || decisionSlot % 2 === 0);
   if (!prioritizeRecruitment) {
     // Keep the capital first, then let captured settlements develop from their own
