@@ -555,7 +555,15 @@ function queueAutonomousDecision(
   // A new capital must establish its first barracks before recruitment can succeed.
   // Once that prerequisite exists, alternate economy development and recruitment.
   const needsBasicBarracks = (capital.combatState?.localBuildings.barracks ?? 0) < 1;
-  const prioritizeRecruitment = decisionSlot % 2 === 0 && !needsBasicBarracks;
+  // Reserve the next affordable recruitment batch until at least ten local troops
+  // exist. Spending the remaining wood on buildings can otherwise stall every
+  // faction at five troops for hours.
+  const needsExpansionForce = ownedLocalSettlements(next, factionId).some((settlement) =>
+    (settlement.combatState?.localBuildings.barracks ?? 0) > 0
+    && Object.entries(settlement.combatState?.localGarrison ?? {})
+      .reduce((sum, [unit, count]) => unit === "imperial_guard" ? sum : sum + (count ?? 0), 0) < 10);
+  const prioritizeRecruitment = !needsBasicBarracks
+    && (needsExpansionForce || decisionSlot % 2 === 0);
   if (!prioritizeRecruitment) {
     // Keep the capital first, then let captured settlements develop from their own
     // stockpiles and construction slots through the same validated queue reducer.
