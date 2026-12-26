@@ -794,7 +794,7 @@ try {
   assert.equal(outpostDispatch.territories.find((territory) => territory.id === ownedOutpost.id)
     .combatState.localGarrison.spearman, 5,
   "dispatch must debit the selected settlement's local garrison");
-  assert.equal(calculateEconomyRates(outpostDispatch)[pathPlayer.id].food, -12,
+  assert.equal(calculateEconomyRates(outpostDispatch)[pathPlayer.id].food, -7,
     "marching troops must remain included in upkeep without double-counting the capital mirror");
   const outboundTick = tickMarches(outpostDispatch, outpostDispatch.marches[0].remainingSeconds);
   const returnTick = tickMarches(outboundTick.state, outboundTick.state.marches[0].remainingSeconds);
