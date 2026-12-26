@@ -573,7 +573,8 @@ function queueAutonomousDecision(
   // Establish the first logistics market before spending a captured village's
   // stockpile. Otherwise give every understrength settlement (including the capital)
   // the first affordable recruitment opportunity through its own validated queue.
-  const localRecruitment = needsFirstMarket ? [] : ownedSettlementsForPriority
+  const deferRecruitmentForMarket = needsFirstMarket && decisionSlot % 2 !== 0;
+  const localRecruitment = deferRecruitmentForMarket ? [] : ownedSettlementsForPriority
     .filter((settlement) => (settlement.combatState!.localBuildings.barracks ?? 0) > 0
       && settlement.economyState!.unitQueue.length === 0
       && Object.values(settlement.combatState!.localGarrison)
@@ -594,7 +595,7 @@ function queueAutonomousDecision(
   // A single-capital faction reserves recruitment resources; newly expanded
   // factions must still be able to establish local recruitment and logistics.
   const prioritizeRecruitment = !needsBasicBarracks
-    && !needsVillageBarracks && !needsFirstMarket && (needsExpansionForce || decisionSlot % 2 === 0);
+    && !needsVillageBarracks && !deferRecruitmentForMarket && (needsExpansionForce || decisionSlot % 2 === 0);
   if (!prioritizeRecruitment) {
     // Keep the capital first, then let captured settlements develop from their own
     // stockpiles and construction slots through the same validated queue reducer.
