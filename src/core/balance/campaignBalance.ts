@@ -6,7 +6,7 @@ export const CAMPAIGN_BALANCE = {
     storage: { wood: 1000, stone: 1000, iron: 1000, food: 1200, gold: 1000 },
     spearmen: 0,
   },
-  production: { lumber_mill: 12, quarry: 10, iron_mine: 8, farm: 16 },
+  production: { lumber_mill: 30, quarry: 25, iron_mine: 20, farm: 40 },
   gold: { populationPerGoldPerHour: 100, lordCastleGoldPerLevelPerHour: 5 },
   construction: { workHours: [1, 2, 5, 10, 20], secondsPerWorkHour: 60, costGrowth: 1.45 },
   neutralVillages: [
