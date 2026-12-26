@@ -19,6 +19,8 @@ class MinQueue {
     return first;
   }
 }
+const marchPathCache = new WeakMap<object, Map<string, readonly string[] | null>>();
+const MAX_CACHED_PATHS_PER_WORLD = 256;
 const marchTileIndexCache = new WeakMap<object, ReadonlyMap<string, GameState["worldTiles"][number]>>();
 function getMarchTileIndex(state: GameState): ReadonlyMap<string, GameState["worldTiles"][number]> {
   let index = marchTileIndexCache.get(state.worldTiles);
@@ -32,7 +34,17 @@ function getMarchTileIndex(state: GameState): ReadonlyMap<string, GameState["wor
 export function findMarchPath(state: GameState, origin: {x:number;y:number}, destination: {x:number;y:number}, terrainCosts: TerrainMovementCosts = {}): string[] | null {
   for(const [terrain,cost] of Object.entries(terrainCosts)){if(!Number.isFinite(cost)||cost<=0)throw new Error("Invalid movement cost for "+terrain+".");}
   const tiles=getMarchTileIndex(state);
-  const start=tiles.get(keyOf(origin)),goal=tiles.get(keyOf(destination));if(!start||!goal||start.terrain === "ocean" || start.terrain === "shallow_water" || goal.terrain === "ocean" || goal.terrain === "shallow_water")return null;
+  const cacheKey = JSON.stringify([origin.x,origin.y,destination.x,destination.y,
+    Object.entries(terrainCosts).filter(([,cost])=>cost!==1).sort(([a],[b])=>a.localeCompare(b))]);
+  let cache=marchPathCache.get(state.worldTiles);
+  if(!cache){cache=new Map();marchPathCache.set(state.worldTiles,cache);}
+  const remember=(path:string[]|null):string[]|null=>{
+    if(cache!.size>=MAX_CACHED_PATHS_PER_WORLD)cache!.delete(cache!.keys().next().value!);
+    cache!.set(cacheKey,path?[...path]:null);
+    return path;
+  };
+  if(cache.has(cacheKey)){const path=cache.get(cacheKey);return path?[...path]:null;}
+  const start=tiles.get(keyOf(origin)),goal=tiles.get(keyOf(destination));if(!start||!goal||start.terrain === "ocean" || start.terrain === "shallow_water" || goal.terrain === "ocean" || goal.terrain === "shallow_water")return remember(null);
   const startKey=keyOf(origin),goalKey=keyOf(destination);
   const distances=new Map<string,number>([[startKey,0]]),steps=new Map<string,number>([[startKey,0]]),previous=new Map<string,string|null>([[startKey,null]]);
   const queue=new MinQueue();queue.push({key:startKey,x:start.x,y:start.y,cost:0,steps:0});
@@ -46,7 +58,7 @@ export function findMarchPath(state: GameState, origin: {x:number;y:number}, des
       distances.set(nextKey,nextCost);steps.set(nextKey,nextSteps);previous.set(nextKey,current.key);queue.push({key:nextKey,x,y,cost:nextCost,steps:nextSteps});
     }
   }
-  if(!distances.has(goalKey))return null;const path:string[]=[];let current:string|null=goalKey;while(current!==null){path.push(current);current=previous.get(current)??null;}return path.reverse();
+  if(!distances.has(goalKey))return remember(null);const path:string[]=[];let current:string|null=goalKey;while(current!==null){path.push(current);current=previous.get(current)??null;}return remember(path.reverse());
 }
 // World terrain is immutable during a campaign. Cache connected components by
 // the worldTiles array so every AI query reuses one map-wide connectivity pass.
@@ -57,7 +69,7 @@ function getMarchConnectivity(state: GameState): ReadonlyMap<string, number> {
   const cached = marchConnectivityCache.get(worldTiles);
   if (cached) return cached;
 
-  const tiles = new Map(worldTiles.map((tile) => [keyOf(tile), tile]));
+  const tiles = getMarchTileIndex(state);
   const componentByTile = new Map<string, number>();
   const offsets = [{x:0,y:-1},{x:-1,y:0},{x:1,y:0},{x:0,y:1}];
   let nextComponent = 0;
