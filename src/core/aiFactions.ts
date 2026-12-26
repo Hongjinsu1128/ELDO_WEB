@@ -570,15 +570,16 @@ function queueAutonomousDecision(
     && !ownedSettlementsForPriority.some((settlement) =>
       (settlement.combatState?.localBuildings.trading_post ?? 0) > 0
       || settlement.economyState!.buildingQueue.some((entry) => entry.buildingType === "trading_post"));
-  // Understrength captured villages get the first opportunity to recruit locally.
-  // If their own stockpile cannot pay, fall through to construction and logistics.
-  const localRecruitment = ownedSettlementsForPriority
-    .filter((settlement) => settlement.kind !== "capital"
-      && (settlement.combatState!.localBuildings.barracks ?? 0) > 0
+  // Establish the first logistics market before spending a captured village's
+  // stockpile. Otherwise give every understrength settlement (including the capital)
+  // the first affordable recruitment opportunity through its own validated queue.
+  const localRecruitment = needsFirstMarket ? [] : ownedSettlementsForPriority
+    .filter((settlement) => (settlement.combatState!.localBuildings.barracks ?? 0) > 0
       && settlement.economyState!.unitQueue.length === 0
       && Object.values(settlement.combatState!.localGarrison)
         .reduce((sum, count) => sum + (count ?? 0), 0) < 10)
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .sort((a, b) => Number(a.kind === "capital") - Number(b.kind === "capital")
+      || a.id.localeCompare(b.id));
   for (const settlement of localRecruitment) {
     const result = executeFactionCommand(next, {
       type: "EnqueueUnitTraining", factionId, unitType: "spearman",
