@@ -182,19 +182,22 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
       const texture = symbol === "capital" ? newCastle : symbol === "village" ? villageTexture : ruinTexture;
       if (texture) {
         const sprite = new Sprite(texture);
-        sprite.anchor.set(0.5, 0.78);
+        sprite.anchor.set(0.5, 0.72);
         sprite.position.set(centerX, centerY);
-        const width = symbol === "capital" ? 58 : 42;
-        sprite.width = width;
-        sprite.height = width * texture.height / texture.width;
+        // Fit marker artwork inside one projected tile; never let source aspect ratio expand its footprint.
+        const maxWidth = 2 * STEP_X * (symbol === "capital" ? 0.78 : 0.58);
+        const maxHeight = 2 * STEP_Y * 1.05;
+        const scale = Math.min(maxWidth / texture.width, maxHeight / texture.height);
+        sprite.width = texture.width * scale;
+        sprite.height = texture.height * scale;
         markerLayer.addChild(sprite);
       }
       if (symbol === "capital") {
         // Faction color remains independent of the shared castle artwork.
-        marker.moveTo(centerX + 15, centerY - 25).lineTo(centerX + 15, centerY - 9)
+        marker.moveTo(centerX + 8, centerY - 17).lineTo(centerX + 15, centerY - 6)
           .stroke({ color: 0x30281f, width: 1.2 });
-        marker.moveTo(centerX + 15, centerY - 25).lineTo(centerX + 26, centerY - 21)
-          .lineTo(centerX + 15, centerY - 17).closePath()
+        marker.moveTo(centerX + 15, centerY - 25).lineTo(centerX + 15, centerY - 14)
+          .lineTo(centerX + 15, centerY - 11).closePath()
           .fill({ color }).stroke({ color: 0x30281f, width: 0.8 });
       }
       markerLayer.addChild(marker);
