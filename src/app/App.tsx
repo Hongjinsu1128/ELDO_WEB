@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MAP_SIZE_PRESETS, type MapSize } from "../core/newGame";
 import { useRuntime } from "./runtime/RuntimeContext";
 import { useStoreSnapshot } from "../ui/hooks/useStoreSnapshot";
 import { Hud } from "../ui/hud/Hud";
@@ -17,14 +18,19 @@ function BootScreen({ title, detail, action }: { title: string; detail: string; 
   );
 }
 
-function NewGameScreen({ onStart, onContinue }: { onStart: () => void; onContinue?: () => void }) {
+function NewGameScreen({ onStart, onContinue }: { onStart: (options: { mapSize: MapSize; factionCount: number }) => void; onContinue?: () => void }) {
+  const [mapSize, setMapSize] = useState<MapSize>("small");
+  const [factionCount, setFactionCount] = useState<number>(MAP_SIZE_PRESETS.small.defaultFactions);
+  const preset = MAP_SIZE_PRESETS[mapSize];
   return (
     <main className="landing-screen">
       <section className="landing-copy">
         <h1>ELDORIA</h1>
+        <label>지도 크기 <select value={mapSize} onChange={(event) => { const size = event.target.value as MapSize; setMapSize(size); setFactionCount(MAP_SIZE_PRESETS[size].defaultFactions); }}><option value="small">소형 (64×64)</option><option value="medium">중형 (96×96)</option><option value="large">대형 (128×128)</option></select></label>
+        <label>세력 수 <input type="number" min={preset.minFactions} max={preset.maxFactions} value={factionCount} onChange={(event) => setFactionCount(Math.max(preset.minFactions, Math.min(preset.maxFactions, Number(event.target.value) || preset.minFactions)))} /></label>
         <div className="landing-actions">
-          <button type="button" className="landing-start" onClick={onContinue ?? onStart}>{onContinue ? "이어하기" : "게임 시작"}</button>
-          {onContinue && <button type="button" className="landing-new-game" onClick={onStart}>새 게임</button>}
+          <button type="button" className="landing-start" onClick={onContinue ?? (() => onStart({ mapSize, factionCount }))}>{onContinue ? "이어하기" : "게임 시작"}</button>
+          {onContinue && <button type="button" className="landing-new-game" onClick={() => onStart({ mapSize, factionCount })}>새 게임</button>}
         </div>
       </section>
     </main>
@@ -40,14 +46,14 @@ export function App() {
     return <BootScreen title="저장 데이터 확인 중" detail="브라우저 저장소를 확인하고 있습니다." />;
   }
   if (state.screen === "new-game") {
-    return <NewGameScreen onStart={() => { runtime.startNewGame(); setEntered(true); }} />;
+    return <NewGameScreen onStart={(options) => { runtime.startNewGame(options); setEntered(true); }} />;
   }
   if (state.screen === "ready" && !entered) {
     return <NewGameScreen
       onContinue={() => setEntered(true)}
-      onStart={() => {
+      onStart={(options) => {
         if (!window.confirm("현재 왕국을 새 왕국으로 교체할까요? 저장하지 않은 진행 상황은 사라집니다.")) return;
-        runtime.startNewGame();
+        runtime.startNewGame(options);
         setEntered(true);
       }}
     />;
