@@ -34,7 +34,7 @@ try {
       ? { ...territory,
         economyState: { ...territory.economyState, resources: { wood: 100000, stone: 100000, iron: 100000, food: 100000, gold: 100000 }, storageCapacity: { wood: 100000, stone: 100000, iron: 100000, food: 100000, gold: 100000 }, buildingQueue: [{ id: "ai-special-fixture-build", buildingType: "farm", targetLevel: 2, remainingSeconds: 1000 }], unitQueue: [] },
         combatState: { ...territory.combatState, localBuildings: { barracks: 1, legacy_hall: 1 },
-          localGarrison: { ...territory.combatState.localGarrison, house_special_01: 10 } },
+          localGarrison: { ...territory.combatState.localGarrison, house_special_01: 40 } },
       }
       : territory),
   };
@@ -43,7 +43,7 @@ try {
     && event.factionId === specialFaction.id && event.unitType === "house_special_02"),
   "AI must prioritize an unlocked special unit whose combat role is missing from its garrison");
   const specialMarch = specialAiTick.state.marches.find((march) => march.factionId === specialFaction.id);
-  assert.ok(specialMarch && specialMarch.units.house_special_01 === 5,
+  assert.ok(specialMarch && specialMarch.units.house_special_01 === 20,
     "AI expansion must dispatch unlocked special units from the local garrison");
 
 

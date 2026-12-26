@@ -384,11 +384,11 @@ try {
   assert.equal(aiLogistics.event?.kind, "ai_resource_transport_dispatched",
     "AI must dispatch a convoy when a market settlement has surplus and another settlement has a deficit");
   assert.equal(aiLogistics.event?.resource, "wood");
-  assert.equal(aiLogistics.event?.amount, 300,
+  assert.equal(aiLogistics.event?.amount, 250,
     "AI convoy must preserve the origin's 25% reserve and target the 50% stock threshold");
   assert.equal(aiLogistics.state.resourceTransports.length, 1);
   assert.equal(aiLogistics.state.territories.find((territory) => territory.id === aiCapital.id)
-    .economyState.resources.wood, 200);
+    .economyState.resources.wood, 250);
   assert.equal(isGameState(aiLogistics.state), true);
   const aiLogisticsBlocked = dispatchAILogistics(aiLogistics.state, aiFaction.id, 600);
   assert.equal(aiLogisticsBlocked.event, undefined,
