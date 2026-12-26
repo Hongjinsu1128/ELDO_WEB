@@ -35,20 +35,36 @@ export function getBuildingConstructionDurationSeconds(targetLevel: number): num
   return hours * CAMPAIGN_WORK_HOUR_GAME_SECONDS;
 }
 
-export const BUILDING_QUEUE_RULES: Record<BuildingType, (targetLevel: number) => QueueItemDefinition> = {
-  lumber_mill: (level) => ({ cost: { wood: 40 * level, stone: 10 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  quarry: (level) => ({ cost: { wood: 35 * level, stone: 15 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  iron_mine: (level) => ({ cost: { wood: 50 * level, stone: 20 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  farm: (level) => ({ cost: { wood: 30 * level, stone: 10 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  trading_post: (level) => ({ cost: { wood: 60 * level, stone: 25 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  warehouse: (level) => ({ cost: { wood: 80 * level, stone: 60 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  granary: (level) => ({ cost: { wood: 60 * level, stone: 40 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  barracks: (level) => ({ cost: { wood: 100 * level, stone: 60 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  stable: (level) => ({ cost: { wood: 120 * level, stone: 50 * level, gold: 20 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  siege_workshop: (level) => ({ cost: { wood: 140 * level, stone: 100 * level, iron: 30 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  wall: (level) => ({ cost: { stone: 80 * level, iron: 10 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
-  legacy_hall: (level) => ({ cost: { wood: 100 * level, stone: 100 * level, gold: 50 * level }, durationSeconds: getBuildingConstructionDurationSeconds(level) }),
+const BASE_BUILDING_COSTS: Record<BuildingType, QueueResourceCost> = {
+  lumber_mill: { wood: 40 , stone: 10  },
+  quarry: { wood: 35 , stone: 15  },
+  iron_mine: { wood: 50 , stone: 20  },
+  farm: { wood: 30 , stone: 10  },
+  trading_post: { wood: 60 , stone: 25  },
+  warehouse: { wood: 80 , stone: 60  },
+  granary: { wood: 60 , stone: 40  },
+  barracks: { wood: 100 , stone: 60  },
+  stable: { wood: 120 , stone: 50 , gold: 20  },
+  siege_workshop: { wood: 140 , stone: 100 , iron: 30  },
+  wall: { stone: 80 , iron: 10  },
+  legacy_hall: { wood: 100 , stone: 100 , gold: 50  },
 };
+
+/** Shared geometric building cost curve. */
+export function getBuildingConstructionCost(buildingType: BuildingType, targetLevel: number): QueueResourceCost {
+  assertPositiveInteger(targetLevel, "Building target level");
+  const multiplier = CAMPAIGN_BALANCE.construction.costGrowth ** (targetLevel - 1);
+  return Object.fromEntries(Object.entries(BASE_BUILDING_COSTS[buildingType]).map(
+    ([resource, amount]) => [resource, Math.ceil(amount * multiplier)],
+  )) as QueueResourceCost;
+}
+
+export const BUILDING_QUEUE_RULES = Object.fromEntries(
+  Object.keys(BASE_BUILDING_COSTS).map((buildingType) => [buildingType, (targetLevel: number) => ({
+    cost: getBuildingConstructionCost(buildingType as BuildingType, targetLevel),
+    durationSeconds: getBuildingConstructionDurationSeconds(targetLevel),
+  })]),
+) as Record<BuildingType, (targetLevel: number) => QueueItemDefinition>;
 
 export const UNIT_QUEUE_RULES: Record<UnitType, QueueItemDefinition> = Object.fromEntries(
   Object.entries(BASE_UNIT_ARCHETYPES).map(([unitId, unit]) => [unitId, {
