@@ -110,7 +110,7 @@ try {
   const beforeMarketRates = calculateEconomyRates(marketState)[overlord.id];
   assert.equal(beforeMarketRates.gold, baseGoldRate,
     "market levels must not add passive gold beyond population and lord-castle income");
-  assert.equal(beforeMarketRates.food, -5, "new-game player starts with five spearmen and pays their food upkeep");
+  assert.equal(beforeMarketRates.food, 0, "new-game factions start without troops or food upkeep");
   const exchanged = exchangeMarketResources(marketState, overlord.id, "wood", 3);
   const afterExchange = exchanged.territories.find((territory) => territory.id === marketCapital.id);
   assert.equal(afterExchange.economyState.resources.gold, 70);

@@ -733,7 +733,9 @@ function dispatchAutonomousExpansion(
     const reachable = (territory: GameState["territories"][number]): boolean =>
       canMarchReach(state, candidateOrigin.position, territory.position);
     const neutralVillages = targetPool.filter((territory) =>
-      territory.ownerFactionId === null && territory.kind === "village" && reachable(territory));
+      territory.ownerFactionId === null && territory.kind === "village" && reachable(territory)
+      && dispatchableCount >= Math.max(5, 2 * Object.values(territory.combatState?.localGarrison ?? {})
+        .reduce<number>((sum, count) => sum + (count ?? 0), 0)));
     const neutralRuins = targetPool.filter((territory) =>
       territory.ownerFactionId === null && territory.kind === "ruin" && reachable(territory));
     const hostileTargets = targetPool.filter((territory) =>
@@ -755,6 +757,8 @@ function dispatchAutonomousExpansion(
   };
   const target = [...candidates].sort((a, b) =>
     retryPenalty(a.id) - retryPenalty(b.id)
+    || Object.values(a.combatState?.localGarrison ?? {}).reduce<number>((sum, count) => sum + (count ?? 0), 0)
+      - Object.values(b.combatState?.localGarrison ?? {}).reduce<number>((sum, count) => sum + (count ?? 0), 0)
     || distance(a) - distance(b)
     || a.id.localeCompare(b.id))[0];
   if (!target) return state;
