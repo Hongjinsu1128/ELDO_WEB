@@ -1,3 +1,4 @@
+import { CAMPAIGN_BALANCE } from "./balance/campaignBalance";
 import { initializeAIFactions } from "./aiFactions";
 import type { FactionGameState, GameState, TerritoryState } from "./storage";
 import { GAME_STATE_SCHEMA_VERSION } from "./storage";
@@ -25,13 +26,7 @@ export interface NewGameOptions {
  * ⚠ PROVISIONAL / OPEN: the setting doc does not define starting resources.
  * These values only let a new game start and queue its first buildings; replace after balance design.
  */
-export const PROVISIONAL_START_RESOURCES = {
-  wood: 500,
-  stone: 300,
-  iron: 200,
-  food: 300,
-  gold: 100,
-} as const;
+export const PROVISIONAL_START_RESOURCES = CAMPAIGN_BALANCE.start.resources;
 
 const FANTASY_HOUSES = ["아르켄", "벨로르", "세르딘", "칼드라", "루메인", "드라벤", "에르실", "바르칸", "네르시아", "라비엔", "크로반", "실베른", "모르가르", "테르온", "이르델", "브라스틴", "오르벨", "페르카스", "미르덴", "카르시온"] as const;
 
@@ -118,8 +113,8 @@ export function createInitialState(options: NewGameOptions): GameState {
       ...territory,
       economyState: {
         resources: isCapital ? { ...PROVISIONAL_START_RESOURCES } : { ...{"wood":0,"stone":0,"iron":0,"food":0,"gold":0} },
-        storageCapacity: { ...{"wood":800,"stone":800,"iron":800,"food":800,"gold":800} },
-        population: isCapital ? 1000 : territory.kind === "village" ? 250 : 0,
+        storageCapacity: { ...CAMPAIGN_BALANCE.start.storage },
+        population: isCapital ? CAMPAIGN_BALANCE.start.capitalPopulation : territory.kind === "village" ? 250 : 0,
         lordCastleLevel: isCapital ? 1 : 0,
         buildingQueue: [],
         unitQueue: [],
@@ -128,7 +123,7 @@ export function createInitialState(options: NewGameOptions): GameState {
         loyalty: isCapital || territory.kind !== "village" ? 100 : 0,
         loyaltyRecoveryProgressSeconds: 0,
         localGarrison: {
-          spearman: 0,
+          spearman: isCapital ? CAMPAIGN_BALANCE.start.spearmen : 0,
           archer: 0,
           cavalry: 0,
           ram: 0,

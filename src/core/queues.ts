@@ -1,6 +1,7 @@
 import { BUILDING_DEFINITIONS, HOUSE_LEGACY_DEFINITIONS } from "./constants";
 import { getImperialSpecialUnitForLegacyId } from "./balance/familyUnits";
 import { getSpecialUnitTrainingRule } from "./specialUnits";
+import { CAMPAIGN_BALANCE } from "./balance/campaignBalance";
 import { BASE_UNIT_ARCHETYPES } from "./balance/unitArchetypes";
 import type { BuildingType, ResourceAmounts, UnitType } from "./types";
 import type {
@@ -25,8 +26,8 @@ export const BUILDING_QUEUE_SLOTS_PER_SETTLEMENT = 1;
  * Keep every value centralized here for later balancing.
  */
 /** Unity campaign work-hours mapped to the web clock: one work hour = 60 game seconds at 1x. */
-export const CAMPAIGN_WORK_HOUR_GAME_SECONDS = 60;
-export const BUILDING_WORK_HOURS_BY_LEVEL = [1, 2, 5, 10, 20] as const;
+export const CAMPAIGN_WORK_HOUR_GAME_SECONDS = CAMPAIGN_BALANCE.construction.secondsPerWorkHour;
+export const BUILDING_WORK_HOURS_BY_LEVEL = CAMPAIGN_BALANCE.construction.workHours;
 
 export function getBuildingConstructionDurationSeconds(targetLevel: number): number {
   assertPositiveInteger(targetLevel, "Building target level");
@@ -228,6 +229,7 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
     const localBuildings = { ...combat.localBuildings };
     const localGarrison = { ...combat.localGarrison };
     const storageCapacity = { ...local.storageCapacity };
+    let population = local.population;
     const completedBuildings: BuildingQueueEntry[] = [];
     const completedUnits: UnitQueueEntry[] = [];
     const buildingQueue = local.buildingQueue.flatMap((entry) => {
@@ -236,6 +238,7 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
         const previousLevel = localBuildings[entry.buildingType] ?? 0;
         const nextLevel = Math.max(previousLevel, entry.targetLevel);
         localBuildings[entry.buildingType] = nextLevel;
+        population += (nextLevel - previousLevel) * CAMPAIGN_BALANCE.populationPerBuildingLevel[entry.buildingType];
         const storageIncrease = (nextLevel - previousLevel) * 1000;
         if (entry.buildingType === "warehouse") {
           storageCapacity.wood += storageIncrease;
@@ -269,7 +272,7 @@ export function tickQueues(state: GameState, dtSeconds: number): QueueTickResult
     }
     return {
       ...territory,
-      economyState: { ...local, storageCapacity, buildingQueue, unitQueue },
+      economyState: { ...local, population, storageCapacity, buildingQueue, unitQueue },
       combatState: { ...combat, localBuildings, localGarrison, wallLevel: localBuildings.wall ?? 0 },
     };
   });

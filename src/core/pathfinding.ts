@@ -19,10 +19,19 @@ class MinQueue {
     return first;
   }
 }
+const marchTileIndexCache = new WeakMap<object, ReadonlyMap<string, GameState["worldTiles"][number]>>();
+function getMarchTileIndex(state: GameState): ReadonlyMap<string, GameState["worldTiles"][number]> {
+  let index = marchTileIndexCache.get(state.worldTiles);
+  if (!index) {
+    index = new Map(state.worldTiles.map(tile => [keyOf(tile), tile]));
+    marchTileIndexCache.set(state.worldTiles, index);
+  }
+  return index;
+}
 /** Deterministic four-direction Dijkstra. Unspecified terrain costs default to 1. */
 export function findMarchPath(state: GameState, origin: {x:number;y:number}, destination: {x:number;y:number}, terrainCosts: TerrainMovementCosts = {}): string[] | null {
   for(const [terrain,cost] of Object.entries(terrainCosts)){if(!Number.isFinite(cost)||cost<=0)throw new Error("Invalid movement cost for "+terrain+".");}
-  const tiles=new Map(state.worldTiles.map(tile=>[keyOf(tile),tile]));
+  const tiles=getMarchTileIndex(state);
   const start=tiles.get(keyOf(origin)),goal=tiles.get(keyOf(destination));if(!start||!goal||start.terrain === "ocean" || start.terrain === "shallow_water" || goal.terrain === "ocean" || goal.terrain === "shallow_water")return null;
   const startKey=keyOf(origin),goalKey=keyOf(destination);
   const distances=new Map<string,number>([[startKey,0]]),steps=new Map<string,number>([[startKey,0]]),previous=new Map<string,string|null>([[startKey,null]]);

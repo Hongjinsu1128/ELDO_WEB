@@ -1,3 +1,4 @@
+import { CAMPAIGN_BALANCE } from "./balance/campaignBalance";
 import { BUILDING_DEFINITIONS } from "./constants";
 import type { BuildingType, ResourceAmounts, ResourceType, UnitType } from "./types";
 import type { GameState } from "./storage";
@@ -19,12 +20,7 @@ export interface EconomyTickResult {
  * These are deliberately centralized provisional values until the setting
  * document defines final economy balance.
  */
-export const RESOURCE_PRODUCTION_PER_LEVEL: Readonly<Partial<Record<BuildingType, number>>> = {
-  lumber_mill: 10,
-  quarry: 8,
-  iron_mine: 5,
-  farm: 12,
-};
+export const RESOURCE_PRODUCTION_PER_LEVEL: Readonly<Partial<Record<BuildingType, number>>> = CAMPAIGN_BALANCE.production;
 
 /** C1 v0.4 food upkeep values; troop upkeep consumes food, not a second gold tax. */
 export const UNIT_UPKEEP_PER_HOUR: Readonly<Record<UnitType, { food: number; gold: number }>> = {
@@ -100,10 +96,7 @@ export function exchangeMarketResources(
 }
 
 
-const GOLD_INCOME_RULES = {
-  populationPerGoldPerHour: 100,
-  lordCastleGoldPerLevelPerHour: 5,
-} as const;
+const GOLD_INCOME_RULES = CAMPAIGN_BALANCE.gold;
 
 /** Local rates are derived independently for every owned settlement. */
 function getSettlementRates(state: GameState, territoryId: string): ResourceRates {
