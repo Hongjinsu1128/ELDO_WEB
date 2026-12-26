@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { BUILDING_DEFINITIONS, RESOURCE_DEFINITIONS, type BuildingType } from "../../core";
-import { calculateSettlementEconomyRates, RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
+import { BUILDING_DEFINITIONS, type BuildingType } from "../../core";
+import { RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
 import { useGameSnapshot, useUiState } from "../hooks/useGame";
 
 const RESOURCE_SITES: { building: BuildingType; asset: string; note: string }[] = [
@@ -47,7 +47,6 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
   }
   const isCapital = activeSettlement.kind === "capital";
   const settlementLabel = isCapital ? "수도" : activeSettlement.kind === "city" ? "도시" : "마을";
-  const rates = calculateSettlementEconomyRates(snapshot, activeSettlement.id);
   const productionMultiplier = player.relicEffects.filter((effect) => effect.type === "resource_production")
     .reduce((value, effect) => value * (1 + Math.max(0, effect.value)), 1);
   const localBuildings = activeSettlement.combatState.localBuildings;
@@ -94,16 +93,6 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
               </button>;
             })}
 
-          </div>
-          <div className="village-production-total">
-            <span>시간당 순증감 · 유지비 반영</span>
-            <div>
-              {(["wood", "stone", "iron", "food", "gold"] as const).map((key) => (
-                <span key={key} className={rates[key] < 0 ? "is-negative" : ""}>
-                  <small>{RESOURCE_DEFINITIONS[key].name}</small><strong>{rates[key] >= 0 ? "+" : ""}{number(rates[key])}</strong>
-                </span>
-              ))}
-            </div>
           </div>
           <section className="village-first-steps" aria-label="첫 영지 개척 목표" hidden>
             <div className="village-steps-heading"><span>YOUR FIRST SEASON</span><strong>첫 영지 개척</strong></div>
