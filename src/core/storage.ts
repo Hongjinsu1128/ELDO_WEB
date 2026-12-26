@@ -125,6 +125,8 @@ export interface FactionGameState {
   prestige?: number;
   /** Marks a non-player faction for deterministic autonomous decisions. */
   aiControlled?: boolean;
+  /** Uses the stronger decision profile; absent on legacy saves. */
+  strongAi?: boolean;
   nextAiDecisionAt?: number;
   /** @deprecated Schema-v3-only fields. Schema v4 snapshots must omit these. */
   resources?: import("./types").FactionResources;
