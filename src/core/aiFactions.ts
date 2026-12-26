@@ -202,8 +202,9 @@ export function chooseAICombatOrder(
   const previous = latestVerifiedAICombatAssessment(state, factionId, targetTerritoryId);
   // A verified previous defeat with worse own losses makes the AI switch to a low-commitment raid.
   if (previous && !previous.won && previous.ownLosses > previous.opposingLosses) return "raid";
-  if (ratio < 0.65) return "raid";
-  if (ratio < 1.15) return "skirmish";
+  const strong = state.factions.find(f => f.id === factionId)?.strongAi;
+  if (ratio < (strong ? 0.85 : 0.65)) return "raid";
+  if (ratio < (strong ? 1.35 : 1.15)) return "skirmish";
   return "assault";
 }
 
