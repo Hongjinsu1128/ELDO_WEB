@@ -38,7 +38,7 @@ export interface Runtime {
   readonly state: ExternalStore<RuntimeState>;
   readonly ui: UiStore;
   boot(): Promise<void>;
-  startNewGame(): void;
+  startNewGame(options?: { mapSize: import("../../core/newGame").MapSize; factionCount: number }): void;
   save(): Promise<SaveResult | null>;
   exportSave(): string | null;
   importSave(contents: string): Promise<boolean>;
@@ -219,14 +219,14 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     }
   };
 
-  const startNewGame = (): void => {
+  const startNewGame = (options?: { mapSize: import("../../core/newGame").MapSize; factionCount: number }): void => {
     const current = state.getSnapshot();
     // A confirmed restart from the title screen is valid even when a save is already loaded.
     if (current.screen !== "new-game" && current.screen !== "ready") return;
     stopTimeLoop();
     state.set({
       screen: "ready",
-      core: createGameStore(createInitialState({ seed: createWorldSeed() })),
+      core: createGameStore(createInitialState({ seed: createWorldSeed(), ...options })),
       loadResult: { kind: "not_found" },
       saveStatus: "idle",
       saveResult: null,
