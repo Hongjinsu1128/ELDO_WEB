@@ -3,12 +3,12 @@ import { GameCanvas } from "../../rendering/pixi/GameCanvas";
 import { SidePanel, type PanelTab } from "./SidePanel";
 import { TopBar } from "./TopBar";
 import { VillageView } from "./VillageView";
+import { WorldTroops } from "./WorldTroops";
 import type { BuildingType } from "../../core";
 
 const NAV_ITEMS: { id: PanelTab; icon: string; label: string; detail: string }[] = [
   { id: "economy", icon: "⌂", label: "마을 관리", detail: "건설과 생산" },
-  { id: "world", icon: "🌐", label: "세계 지도", detail: "영토와 행군" },
-  { id: "army", icon: "⚔", label: "군사", detail: "훈련과 출정" },
+  { id: "world", icon: "🌐", label: "세계 지도", detail: "영토와 군사" },
   { id: "realm", icon: "♜", label: "통치", detail: "작위와 봉신" },
   { id: "legacy", icon: "✦", label: "가문 유산", detail: "계승과 유물" },
   { id: "chronicle", icon: "▤", label: "연대기", detail: "전투와 세계사" },
@@ -54,6 +54,7 @@ export function Hud() {
               <span className="map-frame-hint">드래그 이동 · 휠 확대 · 타일 선택</span>
             </div>
             <GameCanvas />
+            <WorldTroops settlementId={settlementId} />
           </div>
         )}
       </main>
