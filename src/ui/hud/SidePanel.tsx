@@ -264,10 +264,7 @@ export function SidePanel({ activeTab, selectedBuilding, settlementId, onSettlem
             )}
           </section>
         )}
-        {activeTab === "world" && (
-          <section><h3>세계 지도</h3><p className="hud-muted">중앙 지도에서 영토를 선택하면 소유 세력과 출정 정보를 확인할 수 있습니다.</p></section>
-        )}
-        {activeTab === "army" && (
+        {(activeTab === "world" || activeTab === "army") && (
           <section>
             <h3>병력 훈련</h3>
             <label className="hud-field">훈련 정착지
@@ -311,17 +308,6 @@ export function SidePanel({ activeTab, selectedBuilding, settlementId, onSettlem
             <p className="hud-cost">{formatCost(Object.fromEntries(Object.entries(trainingRule?.cost ?? {}).map(([key, value]) => [key, (value ?? 0) * trainingQuantity])) as Record<string, number>)}</p>
             <p className="hud-muted">예상 훈련 시간 {formatDuration((trainingRule?.durationSeconds ?? 0) * trainingQuantity)} · 병종별 건물 및 유산 해금 조건 적용</p>
             <button type="button" className="hud-primary" onClick={submitTraining} disabled={maxTrainable === 0 || !activeSettlement || !trainingRule}>훈련 시작</button>
-            <h3>보유 병력</h3>
-            <ul className="hud-stat-list army-owned-list">{UNIT_KEYS.map((id) => <li key={id}>
-              <span className="army-owned-unit">
-                {UNIT_ART[id] ? <img src={UNIT_ART[id]} alt="" loading="lazy" /> : <span className="army-owned-placeholder" aria-hidden="true">⚒</span>}
-                <span>{UNIT_DEFINITIONS[id].name}</span>
-              </span>
-              <strong>{localGarrison[id] ?? 0}</strong>
-            </li>)}{unlockedSpecialUnits.filter((unit) => (localGarrison[unit.unitId] ?? 0) > 0).map((unit) => <li key={unit.unitId}>
-              <span className="army-owned-unit"><span className="army-owned-placeholder" aria-hidden="true">✦</span><span>{unit.unitName}</span></span>
-              <strong>{localGarrison[unit.unitId] ?? 0}</strong>
-            </li>)}</ul>
             <h3>훈련 대기열</h3>
             {localUnitQueue.length === 0 ? <p className="hud-muted">이 정착지에 진행 중인 훈련이 없습니다.</p> : (
               <ul className="hud-queue">{localUnitQueue.map((entry) => <li key={entry.id}>
