@@ -1076,3 +1076,12 @@ button:disabled { filter: grayscale(.6); }
 .world-troops li img { width:20px; height:20px; object-fit:contain; }
 .world-troops p { margin:5px 0 0; }
 @media(max-width:700px){.world-troops{top:36px;right:5px;width:135px;padding:5px;max-height:45%;font-size:10px}.world-troops li{grid-template-columns:18px 25px 1fr}.world-troops li img{width:16px;height:16px}}
+
+/* Minimal title screen */
+.landing-screen { display:grid; place-items:center; padding:24px; min-height:100dvh; }
+.landing-screen::after { display:none; }
+.landing-screen .landing-copy { width:auto; margin:0; padding:0; display:flex; flex-direction:column; align-items:center; gap:32px; text-align:center; }
+.landing-screen .landing-copy h1 { margin:0; color:#f3dfb4; font:500 clamp(48px,8vw,100px)/1 Georgia,serif; letter-spacing:.18em; text-shadow:0 4px 20px #0008; }
+.landing-screen .landing-actions { display:flex; justify-content:center; gap:12px; margin:0; }
+.landing-screen .landing-start { min-width:150px; justify-content:center; }
+@media(max-width:600px){.landing-screen .landing-copy h1{font-size:clamp(40px,10vw,64px);letter-spacing:.1em}.landing-screen .landing-actions{flex-direction:column}}
