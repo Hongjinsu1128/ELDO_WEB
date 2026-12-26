@@ -6,7 +6,8 @@ try {
   const load = (path) => server.ssrLoadModule(path);
   const { createInitialState, PROVISIONAL_START_RESOURCES } = await load("/src/core/newGame.ts");
   const { tickEconomy, calculateEconomyRates, calculateSettlementEconomyRates, exchangeMarketResources } = await load("/src/core/economy.ts");
-  const { enqueueBuilding, enqueueUnitTraining, tickQueues } = await load("/src/core/queues.ts");
+  const { enqueueBuilding, enqueueUnitTraining, tickQueues, getBuildingConstructionCost } = await load("/src/core/queues.ts");
+  const { findMarchPath } = await load("/src/core/pathfinding.ts");
   const { isGameState } = await load("/src/core/storage.ts");
   const { createGameStore } = await load("/src/core/store.ts");
   const { executeFactionCommand } = await load("/src/core/factionCommand.ts");
@@ -14,6 +15,19 @@ try {
   const { dispatchAILogistics } = await load("/src/core/aiFactions.ts");
 
   const initial = createInitialState({ seed: "phase16-settlement-local-economy" });
+  assert.deepEqual(getBuildingConstructionCost("farm", 1), { wood: 30, stone: 10 });
+  assert.deepEqual(getBuildingConstructionCost("farm", 2), { wood: 44, stone: 15 });
+  assert.throws(() => getBuildingConstructionCost("farm", 0));
+  const land = initial.worldTiles.find((tile) => !["ocean", "shallow_water"].includes(tile.terrain));
+  const destination = initial.worldTiles.find((tile) => tile.x === land.x + 1 && tile.y === land.y);
+  if (destination && !["ocean", "shallow_water"].includes(destination.terrain)) {
+    const route = findMarchPath(initial, land, destination);
+    assert.ok(route);
+    const expected = [...route];
+    route.reverse();
+    assert.deepEqual(findMarchPath(initial, land, destination), expected,
+      "cached routes must not be mutated by callers");
+  }
   const player = initial.factions.find((faction) => !faction.aiControlled);
   assert.ok(player);
   const capital = initial.territories.find((territory) =>
