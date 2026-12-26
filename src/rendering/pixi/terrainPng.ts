@@ -27,8 +27,8 @@ const fallback: Record<TerrainType, keyof typeof originalFiles> = {
 
 // Terrain-only grading: keep markers and interface artwork crisp and unchanged.
 function gradeTerrainPixels(pixels: Uint8ClampedArray, water: boolean) {
-  const saturation = water ? 0.82 : 0.88;
-  const contrast = water ? 0.88 : 0.94;
+  const saturation = water ? 0.88 : 0.92;
+  const contrast = water ? 0.92 : 0.96;
   for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i + 3] === 0) continue;
     const red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2];
