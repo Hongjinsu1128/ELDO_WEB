@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { RESOURCE_DEFINITIONS } from "../../core";
+import { calculateSettlementEconomyRates, RESOURCE_DEFINITIONS } from "../../core";
 import { useRuntime } from "../../app/runtime/RuntimeContext";
 import { useStoreSnapshot } from "../hooks/useStoreSnapshot";
 import { useGameSnapshot, useUiState } from "../hooks/useGame";
@@ -21,7 +21,7 @@ const RESOURCE_ORDER = [
   { key: "gold", asset: "gold", short: "금화" },
 ] as const;
 
-export function TopBar() {
+export function TopBar({ settlementId }: { settlementId: string }) {
   const runtime = useRuntime();
   const runtimeState = useStoreSnapshot(runtime.state);
   const snapshot = useGameSnapshot();
@@ -37,8 +37,12 @@ export function TopBar() {
     ? snapshot.territories.find((territory) =>
       territory.position.x === selectedCoordinates[0] && territory.position.y === selectedCoordinates[1])
     : undefined;
-  const activeSettlement = selectedTerritory?.ownerFactionId === player?.id ? selectedTerritory : capital;
+  const activeSettlement = snapshot.territories.find(territory => territory.id === settlementId && territory.ownerFactionId === player?.id)
+    ?? (selectedTerritory?.ownerFactionId === player?.id ? selectedTerritory : capital);
   const activeResources = activeSettlement?.economyState?.resources;
+  const capacities = activeSettlement?.economyState?.storageCapacity;
+  const rates = activeSettlement ? calculateSettlementEconomyRates(snapshot, activeSettlement.id) : undefined;
+  const format = (value: number) => new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 }).format(value);
   const saveLabel = runtimeState.saveStatus === "saving" ? "저장 중…"
     : runtimeState.saveStatus === "saved" ? "저장 완료"
       : runtimeState.saveStatus === "failed" ? "저장 실패" : "";
@@ -66,7 +70,8 @@ export function TopBar() {
         {RESOURCE_ORDER.map(({ key, asset, short }) => (
           <div className="hud-resource" key={key} title={RESOURCE_DEFINITIONS[key].description}>
             <span><img className="hud-resource-icon" src={`${RESOURCE_ICON_ROOT}resource-${asset}.png`} alt="" aria-hidden="true" />{short}</span>
-            <strong>{Math.floor(activeResources?.[key] ?? 0).toLocaleString("ko-KR")}</strong>
+            <strong>{format(Math.floor(activeResources?.[key] ?? 0))}{key !== "gold" && capacities && <small> / {format(capacities[key])}</small>}</strong>
+            {rates && <small className={`hud-resource-rate${rates[key] < 0 ? " is-negative" : ""}`} aria-label={`시간당 순증감 ${format(rates[key])}`}>{rates[key] >= 0 ? "+" : ""}{format(rates[key])}/h</small>}
           </div>
         ))}
       </div>
