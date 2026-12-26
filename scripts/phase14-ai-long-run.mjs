@@ -214,6 +214,13 @@ try {
           localBuildings: { ...territory.combatState.localBuildings, barracks: 1 },
           localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 } },
       };
+      // This scenario isolates the local recruitment-to-dispatch pipeline.
+      // A separate defended-village test covers the 2x force requirement.
+      if (territory.ownerFactionId === null && territory.kind === "village") return {
+        ...territory,
+        combatState: { ...territory.combatState,
+          localGarrison: { spearman: 0, archer: 0, cavalry: 0, ram: 0, catapult: 0 } },
+      };
       return territory;
     }),
   };
