@@ -896,6 +896,7 @@ try {
         combatState: {
           ...item.combatState,
           localBuildings: { ...item.combatState.localBuildings, barracks: 0 },
+          localGarrison: {},
         },
       };
     }),
