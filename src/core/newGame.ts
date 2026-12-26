@@ -38,7 +38,7 @@ export function getFactionDisplayName(id: string, name: string): string {
   return FANTASY_HOUSES[index % FANTASY_HOUSES.length] + (index >= FANTASY_HOUSES.length ? " " + (Math.floor(index / FANTASY_HOUSES.length) + 1) + "가문" : "");
 }
 
-/** Builds a complete GameState from a seeded world: capitals, neutral villages and ruins. The player starts with five spearmen; AI factions start without troops or buildings. */
+/** Builds a complete GameState from a seeded world: capitals, neutral villages and ruins. All factions start without troops or buildings. */
 export function createInitialState(options: NewGameOptions): GameState {
   const preset = options.mapSize ? MAP_SIZE_PRESETS[options.mapSize] : undefined;
   const factionCount = options.factionCount ?? preset?.defaultFactions;
@@ -92,6 +92,8 @@ export function createInitialState(options: NewGameOptions): GameState {
 
   // Every generated settlement now receives an explicit local Combat V2 state.
   // All economic and military state is born directly on each settlement in schema v4.
+  let villageIndex = 0;
+  const tierCycle = CAMPAIGN_BALANCE.neutralVillages.flatMap(tier => Array.from({length:tier.weight},()=>tier));
   const territoriesWithCombatState: TerritoryState[] = territories.map((territory): TerritoryState => {
     const isCapital = territory.kind === "capital" && territory.ownerFactionId !== null;
     const spawn = isCapital
@@ -108,24 +110,26 @@ export function createInitialState(options: NewGameOptions): GameState {
         : tile.terrain === "snowfield" || tile.terrain === "tundra"
           ? "snow"
           : "plains";
-    const localBuildings: Partial<Record<import("./types").BuildingType, number>> = {};
+    const neutralTier = territory.kind === "village" && territory.ownerFactionId === null
+      ? tierCycle[(villageIndex++ * 7) % tierCycle.length] : undefined;
+    const localBuildings: Partial<Record<import("./types").BuildingType, number>> = neutralTier?.wall ? { wall: neutralTier.wall } : {};
     return {
       ...territory,
       economyState: {
         resources: isCapital ? { ...PROVISIONAL_START_RESOURCES } : { ...{"wood":0,"stone":0,"iron":0,"food":0,"gold":0} },
         storageCapacity: { ...CAMPAIGN_BALANCE.start.storage },
-        population: isCapital ? CAMPAIGN_BALANCE.start.capitalPopulation : territory.kind === "village" ? 250 : 0,
+        population: isCapital ? CAMPAIGN_BALANCE.start.capitalPopulation : neutralTier?.population ?? 0,
         lordCastleLevel: isCapital ? 1 : 0,
         buildingQueue: [],
         unitQueue: [],
       },
       combatState: {
-        loyalty: isCapital || territory.kind !== "village" ? 100 : 0,
+        loyalty: neutralTier?.loyalty ?? 100,
         loyaltyRecoveryProgressSeconds: 0,
         localGarrison: {
-          spearman: isCapital ? CAMPAIGN_BALANCE.start.spearmen : 0,
-          archer: 0,
-          cavalry: 0,
+          spearman: isCapital ? CAMPAIGN_BALANCE.start.spearmen : neutralTier?.spearman ?? 0,
+          archer: neutralTier?.archer ?? 0,
+          cavalry: neutralTier?.cavalry ?? 0,
           ram: 0,
           catapult: 0,
         },
