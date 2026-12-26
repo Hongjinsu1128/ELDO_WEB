@@ -288,7 +288,7 @@ try {
     ...economyFixture,
     territories: economyFixture.territories.map((territory) => territory.id !== capital.id ? territory : ({
       ...territory,
-      economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, wood: 799 } },
+      economyState: { ...territory.economyState, resources: { ...territory.economyState.resources, wood: territory.economyState.storageCapacity.wood - 1 } },
     })),
   };
   const capped = tickEconomy(cappedFixture, 3600).state.territories.find((territory) => territory.id === capital.id);
@@ -336,11 +336,11 @@ try {
   assert.equal(convoy.status, "outbound");
   assert.equal(isGameState(dispatched), true, "active convoys must be serializable and valid");
   const duringTransit = tickEconomy(dispatched, 3600).state;
-  assert.equal(duringTransit.territories.find((territory) => territory.id === transportTarget.id).economyState.resources.wood, 760,
+  assert.equal(duringTransit.territories.find((territory) => territory.id === transportTarget.id).economyState.resources.wood, 762,
     "incoming cargo must reserve destination capacity against local production");
   const arrived = tickResourceTransports(duringTransit, convoy.travelSeconds + 1);
   assert.equal(arrived.resourceTransports.length, 0, "arrived convoy must be removed exactly once");
-  assert.equal(arrived.territories.find((territory) => territory.id === transportTarget.id).economyState.resources.wood, 800,
+  assert.equal(arrived.territories.find((territory) => territory.id === transportTarget.id).economyState.resources.wood, 802,
     "arrival must deliver the full reserved cargo without exceeding storage capacity");
   assert.equal(isGameState(arrived), true);
 
@@ -628,11 +628,14 @@ try {
     "AI recruitment completion must preserve canonical GameState validity");
 
   // End-to-end: autonomous expansion must dispatch from the AI's actual local garrison.
-  // Ten spearmen produce a five-unit march under the existing 50% dispatch share.
+  // Forty spearmen produce a viable twenty-unit march against the weakest reachable village.
   const aiExpansionTarget = initial.territories
-    .filter((item) => item.ownerFactionId === null && item.kind === "village")
+    .filter((item) => item.ownerFactionId === null && item.kind === "village"
+      && findMarchPath(initial, aiCapital.position, item.position))
     .sort((a, b) =>
-      Math.hypot(a.position.x - aiCapital.position.x, a.position.y - aiCapital.position.y)
+      Object.values(a.combatState.localGarrison).reduce((sum, count) => sum + count, 0)
+        - Object.values(b.combatState.localGarrison).reduce((sum, count) => sum + count, 0)
+      || Math.hypot(a.position.x - aiCapital.position.x, a.position.y - aiCapital.position.y)
         - Math.hypot(b.position.x - aiCapital.position.x, b.position.y - aiCapital.position.y)
       || a.id.localeCompare(b.id))[0];
   assert.ok(aiExpansionTarget);
@@ -649,7 +652,7 @@ try {
       combatState: {
         ...item.combatState,
         localBuildings: { ...item.combatState.localBuildings, barracks: 1 },
-        localGarrison: { ...item.combatState.localGarrison, spearman: 10 },
+        localGarrison: { ...item.combatState.localGarrison, spearman: 40 },
       },
     })),
   };
@@ -665,12 +668,12 @@ try {
     "AI must dispatch a march when its local garrison meets the existing expansion threshold");
   assert.deepEqual(aiExpansionMarch.origin, aiCapital.position,
     "AI expansion must depart from the position of the settlement that owns the garrison");
-  assert.equal(aiExpansionMarch.units.spearman, 5,
-    "AI expansion must dispatch the existing 50% share of its ten-spearman garrison");
+  assert.equal(aiExpansionMarch.units.spearman, 20,
+    "AI expansion must dispatch the existing 50% share of its forty-spearman garrison");
   assert.equal(aiExpansionMarch.destination.x, aiExpansionTarget.position.x);
   assert.equal(aiExpansionMarch.destination.y, aiExpansionTarget.position.y);
   assert.equal(aiExpansionState.territories.find((item) => item.id === aiCapital.id)
-    .combatState.localGarrison.spearman, 5,
+    .combatState.localGarrison.spearman, 20,
   "dispatch must debit the committed troops from the AI capital's local garrison");
   assert.equal(isGameState(aiExpansionState), true,
     "AI expansion dispatch must preserve canonical GameState validity");
@@ -726,7 +729,7 @@ try {
       combatState: {
         ...item.combatState,
         localBuildings: { ...item.combatState.localBuildings, barracks: 1 },
-        localGarrison: { ...item.combatState.localGarrison, spearman: 10 },
+        localGarrison: { ...item.combatState.localGarrison, spearman: 40 },
       },
     })),
   };
@@ -735,7 +738,7 @@ try {
     factionId: player.id,
     targetTerritoryId: aiExpansionTarget.id,
     originTerritoryId: capital.id,
-    units: { spearman: 5 },
+    units: { spearman: 20 },
     combatOrder: "assault",
   });
   const playerCaptureMarch = playerCaptureDispatch.marches
