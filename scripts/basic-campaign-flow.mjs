@@ -13,15 +13,30 @@ try {
   const capital = initial.territories.find((territory) =>
     territory.ownerFactionId === player.id && territory.kind === "capital");
   assert.ok(capital?.economyState && capital.combatState);
-  assert.equal(capital.combatState.localGarrison.spearman, 5,
-    "the player must start with exactly five spearmen in the capital");
+  assert.ok(initial.factions.every((faction) =>
+    initial.territories.filter((territory) => territory.ownerFactionId === faction.id)
+      .every((territory) => Object.values(territory.combatState.localGarrison)
+        .every((count) => count === 0))),
+  "all factions must start without troops");
   assert.ok(initial.factions.filter((faction) => faction.aiControlled).every((faction) =>
     initial.territories.filter((territory) => territory.ownerFactionId === faction.id)
       .every((territory) => Object.values(territory.combatState.localGarrison)
         .every((count) => count === 0))),
   "AI factions must start without troops");
 
-  let store = core.createGameStore(initial);
+  // Explicit integration fixture: enough local resources to exercise conquest and
+  // subsequent settlement development without changing production campaign balance.
+  const fixture = {
+    ...initial,
+    territories: initial.territories.map((territory) => territory.id !== capital.id ? territory : {
+      ...territory,
+      economyState: { ...territory.economyState,
+        resources: { wood: 2000, stone: 2000, iron: 2000, food: 2000, gold: 2000 },
+        storageCapacity: { wood: 3000, stone: 3000, iron: 3000, food: 3000, gold: 3000 },
+      },
+    }),
+  };
+  let store = core.createGameStore(fixture);
   const advance = (seconds) => {
     const result = store.dispatch({ type: "AdvanceTick", dtSeconds: seconds, speed: 1 });
     assert.equal(result.ok, true, result.detail ?? "simulation tick rejected");
@@ -45,18 +60,19 @@ try {
     type: "EnqueueUnitTraining",
     factionId: player.id,
     unitType: "spearman",
-    quantity: 5,
+    quantity: 30,
     queueId: "campaign-flow-spearmen",
     settlementId: capital.id,
   });
   assert.equal(recruitment.ok, true, recruitment.detail ?? "spearman recruitment rejected");
-  advance(75);
+  advance(300);
   const recruitedCapital = store.getSnapshot().territories.find((territory) => territory.id === capital.id);
-  assert.equal(recruitedCapital.combatState.localGarrison.spearman, 10,
-    "completed recruitment must add five new spearmen to the local garrison");
+  assert.equal(recruitedCapital.combatState.localGarrison.spearman, 30,
+    "completed recruitment must add thirty new spearmen to the local garrison");
 
   const target = store.getSnapshot().territories
-    .filter((territory) => territory.ownerFactionId === null && territory.kind === "village")
+     .filter((territory) => territory.ownerFactionId === null && territory.kind === "village"
+      && territory.combatState.loyalty === 30)
     .sort((a, b) => Math.hypot(a.position.x - capital.position.x, a.position.y - capital.position.y)
       - Math.hypot(b.position.x - capital.position.x, b.position.y - capital.position.y)
       || a.id.localeCompare(b.id))[0];
@@ -68,7 +84,7 @@ try {
     originTerritoryId: capital.id,
     combatOrder: "assault",
     marchId: "campaign-flow-first-capture",
-    units: { spearman: 10 },
+    units: { spearman: 30 },
   });
   assert.equal(march.ok, true, march.detail ?? "validated march dispatch rejected");
 
@@ -93,7 +109,7 @@ try {
     advance(60);
   }
   assert.equal(captured, true,
-    "a dispatched assault must travel, resolve Combat V2 and capture an undefended neutral village");
+    "a dispatched assault must travel, resolve Combat V2 and capture a defended pioneer village");
 
   // Conquest stations survivors locally; no return leg follows.
   const finalState = store.getSnapshot();
@@ -104,7 +120,7 @@ try {
   assert.ok(battleEvent, "the captured village must have a persisted battle result");
   const stationedVillage = finalState.territories.find((territory) => territory.id === target.id);
   assert.equal(stationedVillage.ownerFactionId, player.id);
-  assert.equal(stationedVillage.combatState.localGarrison.spearman, 10 - battleEvent.data.attackerLosses,
+  assert.equal(stationedVillage.combatState.localGarrison.spearman, 30 - battleEvent.data.attackerLosses,
     "captured village must receive exactly the surviving spearmen");
   const dispatchedCapital = travellingState.territories.find((territory) => territory.id === capital.id);
   const capitalAfterCapture = finalState.territories.find((territory) => territory.id === capital.id);
@@ -189,7 +205,7 @@ try {
     factionId: player.id,
     originSettlementId: capital.id,
     destinationSettlementId: target.id,
-    cargo: { wood: 130, stone: 60, iron: 20, food: 20 },
+    cargo: { wood: 300, stone: 100, iron: 150, food: 150 },
     transportId: "campaign-flow-captured-village-military-supply",
   });
   assert.equal(militarySupply.ok, true,
@@ -199,11 +215,11 @@ try {
   assert.ok(militaryConvoy, "the military supply convoy must enter transit");
   advance(militaryConvoy.remainingSeconds);
   const suppliedMilitaryVillage = store.getSnapshot().territories.find((territory) => territory.id === target.id);
-  assert.equal(suppliedMilitaryVillage.economyState.resources.wood, 200,
+  assert.equal(suppliedMilitaryVillage.economyState.resources.wood, 370,
     "the captured village must receive its additional local wood supply");
-  assert.equal(suppliedMilitaryVillage.economyState.resources.stone, 90,
+  assert.equal(suppliedMilitaryVillage.economyState.resources.stone, 100,
     "the captured village must receive its additional local stone supply");
-  assert.equal(suppliedMilitaryVillage.economyState.resources.iron, 20,
+  assert.equal(suppliedMilitaryVillage.economyState.resources.iron, 150,
     "the captured village must receive its own iron for recruitment");
   assert.ok(suppliedMilitaryVillage.economyState.resources.food >= 20,
     "the captured village must receive enough local food for recruitment, including any production during transit");
@@ -238,7 +254,7 @@ try {
   assert.equal(recruitedVillage.combatState.localGarrison.spearman, stationedBeforeRecruitment + 10,
     "completed recruitment must add ten spearmen to the captured village's own garrison");
   assert.equal(store.getSnapshot().territories.find((territory) => territory.id === capital.id)
-    .combatState.localGarrison.spearman, dispatchedCapital.combatState.localGarrison.spearman,
+    .combatState.localGarrison.spearman, capitalAfterCapture.combatState.localGarrison.spearman,
   "recruitment in the captured village must not change the capital's independent garrison");
 
   const secondTarget = store.getSnapshot().territories
