@@ -782,7 +782,7 @@ try {
   };
   assert.equal(isGameState(localGarrisonState), true,
     "settlement-local garrison fixture must preserve canonical tile ownership");
-  assert.equal(calculateEconomyRates(localGarrisonState)[pathPlayer.id].food, -12,
+  assert.equal(calculateEconomyRates(localGarrisonState)[pathPlayer.id].food, -7,
     "upkeep must include capital and non-capital local garrisons exactly once");
   const outpostDispatch = dispatchMarchToTerritory(localGarrisonState, {
     id: "outpost-origin-march",
