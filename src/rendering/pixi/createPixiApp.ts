@@ -56,10 +56,6 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
       app.destroy(true, { children: true });
       return;
     }
-    const buildingAtlas = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/eldoria/ui/atlases/building-resource-atlas.webp`);
-    const castleLeft = Math.floor(buildingAtlas.width * 2 / 4);
-    const castleTop = Math.floor(buildingAtlas.height * 2 / 3);
-    const castleTexture = new Texture({ source: buildingAtlas.source, frame: new Rectangle(castleLeft, castleTop, Math.floor(buildingAtlas.width * 3 / 4) - castleLeft, buildingAtlas.height - castleTop) });
     const markerRoot = `${import.meta.env.BASE_URL}assets/eldoria/world/`;
     const loadMarker = async (name: string): Promise<Texture | null> => {
       try {
