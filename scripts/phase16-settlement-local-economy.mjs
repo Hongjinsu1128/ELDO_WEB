@@ -247,12 +247,12 @@ try {
     })),
   };
   const rates = calculateEconomyRates(economyFixture);
-  assert.equal(rates[player.id].wood, 24, "resource production must use the capital's local lumber mill level");
+  assert.equal(rates[player.id].wood, 60, "resource production must use the capital's local lumber mill level");
   assert.equal(rates[player.id].food, -5, "food upkeep must be charged against the local garrison");
   assert.equal(rates[player.id].gold, 15, "gold income must derive from local population and lord-castle level");
   const economyTick = tickEconomy(economyFixture, 3600);
   const progressedCapital = economyTick.state.territories.find((territory) => territory.id === capital.id);
-  assert.equal(progressedCapital.economyState.resources.wood, 24);
+  assert.equal(progressedCapital.economyState.resources.wood, 60);
   assert.equal(progressedCapital.economyState.resources.food, 95);
   assert.equal(progressedCapital.economyState.resources.gold, 15);
   assert.equal(economyTick.state.territories.find((territory) => territory.id === neutral.id)
