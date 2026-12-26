@@ -64,7 +64,7 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     const loadMarker = async (name: string): Promise<Texture | null> => {
       try {
         const image = new Image();
-        image.src = `${markerRoot}world-${name}.png`;
+        image.src = `${markerRoot}world-${name}.png?v=82aa17d`;
         await image.decode();
         const canvas = document.createElement("canvas");
         canvas.width = image.naturalWidth;
@@ -103,11 +103,13 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
         const texture = Texture.from(canvas);
         texture.source.style.scaleMode = "linear";
         return texture;
-      } catch {
+      } catch (error) {
+        console.error(`Failed to load world marker: ${name}`, error);
         return null;
       }
     };
     const [newCastle, villageTexture, ruinTexture] = await Promise.all([loadMarker("castle"), loadMarker("village"), loadMarker("ruin")]);
+    app.canvas.dataset.worldMarkers = [newCastle, villageTexture, ruinTexture].map(Boolean).join(",");
     const { base: terrainFrames, ground: terrainGround, detailed } = await loadTerrainPngTextures();
     app.canvas.dataset.mapArtwork = "terrain-png";
     app.canvas.dataset.mapProjection = "isometric";
@@ -181,7 +183,7 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     const addMarker = (x: number, y: number, color: number, symbol: string, label: string) => {
       const marker = new Graphics();
       const { x: centerX, y: centerY } = tileCenter(x, y);
-      const texture = symbol === "capital" ? (newCastle ?? castleTexture) : symbol === "village" ? villageTexture : ruinTexture;
+      const texture = symbol === "capital" ? newCastle : symbol === "village" ? villageTexture : ruinTexture;
       if (texture) {
         const sprite = new Sprite(texture);
         sprite.anchor.set(0.5, 0.78);
@@ -200,8 +202,9 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
           .fill({ color }).stroke({ color: 0x30281f, width: 0.8 });
       }
       markerLayer.addChild(marker);
-      if (label) {
-        const text = new Text({ text: label, style: { fill: "#fff4d8", fontSize: 9, stroke: { color: "#26312d", width: 2 } } });
+      const markerLabel = label || (symbol === "village" ? "중립 마을" : symbol === "ruin" ? "유적" : "수도");
+      if (markerLabel) {
+        const text = new Text({ text: markerLabel, style: { fill: "#fff4d8", fontSize: 9, stroke: { color: "#26312d", width: 2 } } });
         text.anchor.set(0.5, 0);
         text.position.set(centerX, centerY + 15);
         markerLayer.addChild(text);
