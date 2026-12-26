@@ -99,7 +99,7 @@ try {
     factions: aiWithImperialLegacy.factions.map((faction) => faction.id !== aiFaction.id ? faction : {
       ...faction, nextAiDecisionAt: 0,
     }),
-    territories: aiWithImperialLegacy.territories.map((territory) => territory.id !== aiCapital.id ? territory : {
+    territories: aiWithImperialLegacy.territories.map((territory) => territory.id !== aiCapital.id ? (territory.ownerFactionId === null && territory.kind === "village" ? { ...territory, combatState: { ...territory.combatState, localGarrison: {} } } : territory) : {
       ...territory,
       economyState: { ...territory.economyState,
         buildingQueue: [{ id: "ai-march-hold", buildingType: "wall", targetLevel: 1, remainingSeconds: 3600 }],
