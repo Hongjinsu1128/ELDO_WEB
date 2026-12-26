@@ -9,9 +9,12 @@ export const MAP_SIZE_PRESETS = {
   large: { width: 128, height: 128, defaultFactions: 20, minFactions: 12, maxFactions: 24 },
 } as const;
 export type MapSize = keyof typeof MAP_SIZE_PRESETS;
+export type Difficulty = "beginner" | "intermediate" | "advanced";
+export const STRONG_AI_RATIO = { beginner: 0.2, intermediate: 0.5, advanced: 0.8 } as const;
 
 export interface NewGameOptions {
   readonly mapSize?: MapSize;
+  readonly difficulty?: Difficulty;
   /** Total factions, including the player. */
   readonly factionCount?: number;
   /** Seed is supplied by the caller so Core stays pure (no clock/random access). */
@@ -42,7 +45,13 @@ export function createInitialState(options: NewGameOptions): GameState {
     aiFactionCount: factionCount === undefined ? undefined : factionCount - 1,
   });
 
+  const aiIds = world.factionSpawns.filter(s => !s.isPlayer).map(s => s.factionId).sort((a,b) => {
+    const score = (id: string) => { let h = 2166136261; for (const c of options.seed + ":" + id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+    return score(a) - score(b) || a.localeCompare(b);
+  });
+  const strongIds = new Set(aiIds.slice(0, Math.round(aiIds.length * STRONG_AI_RATIO[options.difficulty ?? "intermediate"])));
   const factions: FactionGameState[] = world.factionSpawns.map((spawn) => ({
+    strongAi: strongIds.has(spawn.factionId),
     id: spawn.factionId,
     // House names are undefined in the setting doc; use the ID until they are defined.
     name: spawn.factionId,
