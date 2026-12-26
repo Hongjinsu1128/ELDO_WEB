@@ -32,7 +32,7 @@ function NewGameScreen({ onStart, onContinue }: { onStart: (options: { mapSize: 
         <label>세력 수 <input type="number" min={preset.minFactions} max={preset.maxFactions} value={factionCount} onChange={(event) => setFactionCount(Math.max(preset.minFactions, Math.min(preset.maxFactions, Number(event.target.value) || preset.minFactions)))} /></label>
         <div className="landing-actions">
           <button type="button" className="landing-start" onClick={onContinue ?? (() => onStart({ mapSize, factionCount, difficulty }))}>{onContinue ? "이어하기" : "게임 시작"}</button>
-          {onContinue && <button type="button" className="landing-new-game" onClick={() => onStart({ mapSize, factionCount })}>새 게임</button>}
+          {onContinue && <button type="button" className="landing-new-game" onClick={() => onStart({ mapSize, factionCount, difficulty })}>새 게임</button>}
         </div>
       </section>
     </main>
