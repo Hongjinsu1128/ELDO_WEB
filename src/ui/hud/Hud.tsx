@@ -43,7 +43,7 @@ export function Hud() {
   const [settlementId, setSettlementId] = useState("");
   return (
     <div className="hud-root">
-      <TopBar />
+      <TopBar settlementId={settlementId} />
       <RealmNavigation activeTab={activeTab} onSelect={setActiveTab} />
       <main className="hud-map" aria-label={activeTab === "economy" ? "마을 관리" : "엘도리아 월드맵"}>
         {activeTab === "economy" ? <VillageView selectedBuilding={selectedBuilding} onSelectBuilding={setSelectedBuilding} settlementId={settlementId} /> : (
