@@ -1,6 +1,6 @@
 import { Application, Container, Graphics, Rectangle, Sprite, Text, Texture } from "pixi.js";
 import type { TerrainType } from "../../core/worldGen";
-import type { GameStore } from "../../core";
+import { getFactionDisplayName, type GameStore } from "../../core";
 import type { UiStore } from "../../ui-state/uiState";
 import { loadTerrainPngTextures } from "./terrainPng";
 
@@ -295,7 +295,7 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
 
       for (const territory of state.territories) {
         const faction = state.factions.find((item) => item.id === territory.ownerFactionId);
-        if (territory.kind === "capital") addMarker(territory.position.x, territory.position.y, factionColor(territory.ownerFactionId ?? "player"), "capital", faction?.name ?? "");
+        if (territory.kind === "capital") addMarker(territory.position.x, territory.position.y, factionColor(territory.ownerFactionId ?? "player"), "capital", faction ? getFactionDisplayName(faction.id, faction.name) : "");
         else if (territory.kind === "village") addMarker(territory.position.x, territory.position.y, 0xe8d5a5, "village", "");
         else if (territory.kind === "ruin") addMarker(territory.position.x, territory.position.y, 0x9f83c5, "ruin", "");
       }
@@ -308,7 +308,7 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
           const tile = tileStateByPosition.get(tileKey(x, y)) ?? tileByPosition.get(tileKey(x, y))!;
           const territory = state.territories.find((item) => item.position.x === x && item.position.y === y);
           const zoneName = ZONE_LABELS[tile.climateZone];
-          details.text = `선택 좌표 (${x}, ${y}) · ${zoneName} · ${TERRAIN_LABELS[tile.terrain]} · 통제 ${tile.ownerFactionId ?? "중립"}${territory ? ` · ${territory.id}` : " · 거점 없음"}`;
+          details.text = `선택 좌표 (${x}, ${y}) · ${zoneName} · ${TERRAIN_LABELS[tile.terrain]} · 통제 ${state.factions.find(f => f.id === tile.ownerFactionId) ? getFactionDisplayName(tile.ownerFactionId!, state.factions.find(f => f.id === tile.ownerFactionId)!.name) : "중립"}${territory ? ` · ${territory.id}` : " · 거점 없음"}`;
         } else {
           details.text = "타일을 선택하세요.";
         }
