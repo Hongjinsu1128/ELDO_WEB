@@ -33,6 +33,16 @@ export const PROVISIONAL_START_RESOURCES = {
   gold: 100,
 } as const;
 
+const FANTASY_HOUSES = ["아르켄", "벨로르", "세르딘", "칼드라", "루메인", "드라벤", "에르실", "바르칸", "네르시아", "라비엔", "크로반", "실베른", "모르가르", "테르온", "이르델", "브라스틴", "오르벨", "페르카스", "미르덴", "카르시온"] as const;
+
+/** Stable display names; internal faction IDs remain unchanged for saves and commands. */
+export function getFactionDisplayName(id: string, name: string): string {
+  const match = /^ai_(\d+)$/.exec(id);
+  if (!match || name !== id) return name;
+  const index = Math.max(0, Number(match[1]) - 1);
+  return FANTASY_HOUSES[index % FANTASY_HOUSES.length] + (index >= FANTASY_HOUSES.length ? " " + (Math.floor(index / FANTASY_HOUSES.length) + 1) + "가문" : "");
+}
+
 /** Builds a complete GameState from a seeded world: capitals, neutral villages and ruins. The player starts with five spearmen; AI factions start without troops or buildings. */
 export function createInitialState(options: NewGameOptions): GameState {
   const preset = options.mapSize ? MAP_SIZE_PRESETS[options.mapSize] : undefined;
@@ -53,8 +63,7 @@ export function createInitialState(options: NewGameOptions): GameState {
   const factions: FactionGameState[] = world.factionSpawns.map((spawn) => ({
     strongAi: strongIds.has(spawn.factionId),
     id: spawn.factionId,
-    // House names are undefined in the setting doc; use the ID until they are defined.
-    name: spawn.factionId,
+    name: getFactionDisplayName(spawn.factionId, spawn.factionId),
     prestige: 0,
     legacyProgress: { houseLegacyLevels: {}, imperialLegacyIds: [] },
     relicEffects: [],
