@@ -20,31 +20,13 @@ function BootScreen({ title, detail, action }: { title: string; detail: string; 
 function NewGameScreen({ onStart, onContinue }: { onStart: () => void; onContinue?: () => void }) {
   return (
     <main className="landing-screen">
-      <header className="landing-brand">
-        <img src={`${import.meta.env.BASE_URL}assets/eldoria/ui/branding/faction-crest.png`} alt="" />
-        <span><strong>ELDORIA</strong><small>THE AGE OF KINGDOMS</small></span>
-      </header>
       <section className="landing-copy">
-        <h2 className="landing-accessible-heading">새로운 여정</h2>
-        <span className="landing-kicker">A KINGDOM STRATEGY SAGA</span>
-        <h1>제국은 무너졌다.<br /><em>왕국의 시대가 시작된다.</em></h1>
-        <p className="landing-story">고대 제국의 폐허 위에 흩어진 18개 귀족 가문의 유산.<br />황실의 비밀을 찾아 대륙을 통일하고, 당신의 왕국을 세우십시오.</p>
+        <h1>ELDORIA</h1>
         <div className="landing-actions">
-          {onContinue ? (
-            <>
-              <button type="button" className="landing-start" aria-label="왕국 이어하기" onClick={onContinue}><span>왕국 이어하기</span><strong>→</strong></button>
-              <button type="button" className="landing-new-game" onClick={onStart}>새로운 왕국 개척</button>
-            </>
-          ) : <button type="button" className="landing-start" aria-label="새 게임 시작" onClick={onStart}><span>새로운 왕국 세우기</span><strong>→</strong></button>}
-          <span className="landing-note">60 × 60 대륙 · 7개 경쟁 세력 · 끝없는 패권 전쟁</span>
+          <button type="button" className="landing-start" onClick={onContinue ?? onStart}>{onContinue ? "이어하기" : "게임 시작"}</button>
+          {onContinue && <button type="button" className="landing-new-game" onClick={onStart}>새 게임</button>}
         </div>
       </section>
-      <section className="landing-pillars" aria-label="게임 주요 특징">
-        <article><span>Ⅰ</span><div><strong>왕국을 일구다</strong><small>생산지를 확장하고 수도를 성장시키세요.</small></div></article>
-        <article><span>Ⅱ</span><div><strong>대륙을 정복하다</strong><small>중립 마을과 고대 유적을 차지하세요.</small></div></article>
-        <article><span>Ⅲ</span><div><strong>왕좌를 차지하다</strong><small>가문과 봉신을 이끌어 패권을 쟁취하세요.</small></div></article>
-      </section>
-      <footer className="landing-footer"><span>ELDORIA</span><span>STRATEGY · LEGACY · CONQUEST</span><span>당신의 역사가 이곳에서 시작됩니다.</span></footer>
     </main>
   );
 }
