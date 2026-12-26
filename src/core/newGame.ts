@@ -3,7 +3,17 @@ import type { FactionGameState, GameState, TerritoryState } from "./storage";
 import { GAME_STATE_SCHEMA_VERSION } from "./storage";
 import { generateContinentalWorld } from "./worldGen";
 
+export const MAP_SIZE_PRESETS = {
+  small: { width: 64, height: 64, defaultFactions: 6, minFactions: 4, maxFactions: 8 },
+  medium: { width: 96, height: 96, defaultFactions: 12, minFactions: 8, maxFactions: 16 },
+  large: { width: 128, height: 128, defaultFactions: 20, minFactions: 12, maxFactions: 24 },
+} as const;
+export type MapSize = keyof typeof MAP_SIZE_PRESETS;
+
 export interface NewGameOptions {
+  readonly mapSize?: MapSize;
+  /** Total factions, including the player. */
+  readonly factionCount?: number;
   /** Seed is supplied by the caller so Core stays pure (no clock/random access). */
   readonly seed: string;
 }
@@ -22,7 +32,15 @@ export const PROVISIONAL_START_RESOURCES = {
 
 /** Builds a complete GameState from a seeded world: capitals, neutral villages and ruins. The player starts with five spearmen; AI factions start without troops or buildings. */
 export function createInitialState(options: NewGameOptions): GameState {
-  const world = generateContinentalWorld(options.seed, { terrainRevision: "v3" });
+  const preset = options.mapSize ? MAP_SIZE_PRESETS[options.mapSize] : undefined;
+  const factionCount = options.factionCount ?? preset?.defaultFactions;
+  if (preset && factionCount !== undefined && (!Number.isInteger(factionCount) || factionCount < preset.minFactions || factionCount > preset.maxFactions)) {
+    throw new Error("Faction count is outside the selected map size range.");
+  }
+  const world = generateContinentalWorld(options.seed, {
+    terrainRevision: "v3", width: preset?.width, height: preset?.height,
+    aiFactionCount: factionCount === undefined ? undefined : factionCount - 1,
+  });
 
   const factions: FactionGameState[] = world.factionSpawns.map((spawn) => ({
     id: spawn.factionId,
