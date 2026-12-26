@@ -249,7 +249,10 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
       for (const tile of state.worldTiles) {
         const center = tileCenter(tile.x, tile.y);
         const owner = tile.ownerFactionId;
-        if (!owner) continue;
+        if (!owner) {
+          territoryLayer.moveTo(center.x, center.y - STEP_Y).lineTo(center.x + STEP_X, center.y).lineTo(center.x, center.y + STEP_Y).lineTo(center.x - STEP_X, center.y).closePath().stroke({ color: 0x26382f, alpha: 0.18, width: 0.45 });
+          continue;
+        }
         const color = factionColor(owner);
         drawDiamond(territoryLayer, center.x, center.y, color, 0.035, 0.45);
         const edges = [
