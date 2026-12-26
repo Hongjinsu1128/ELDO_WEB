@@ -64,6 +64,17 @@ export function findMarchPath(state: GameState, origin: {x:number;y:number}, des
 // the worldTiles array so every AI query reuses one map-wide connectivity pass.
 const marchConnectivityCache = new WeakMap<object, ReadonlyMap<string, number>>();
 
+/** Ownership changes replace the tile array but never change march terrain. */
+export function inheritMarchTerrainCaches(previous: GameState, next: GameState): void {
+  const oldTiles = previous.worldTiles, newTiles = next.worldTiles;
+  const index = marchTileIndexCache.get(oldTiles);
+  const paths = marchPathCache.get(oldTiles);
+  const connectivity = marchConnectivityCache.get(oldTiles);
+  if (index) marchTileIndexCache.set(newTiles, index);
+  if (paths) marchPathCache.set(newTiles, paths);
+  if (connectivity) marchConnectivityCache.set(newTiles, connectivity);
+}
+
 function getMarchConnectivity(state: GameState): ReadonlyMap<string, number> {
   const worldTiles = state.worldTiles;
   const cached = marchConnectivityCache.get(worldTiles);

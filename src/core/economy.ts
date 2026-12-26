@@ -1,4 +1,5 @@
 import { CAMPAIGN_BALANCE } from "./balance/campaignBalance";
+import { BASE_UNIT_ARCHETYPES } from "./balance/unitArchetypes";
 import { BUILDING_DEFINITIONS } from "./constants";
 import type { BuildingType, ResourceAmounts, ResourceType, UnitType } from "./types";
 import type { GameState } from "./storage";
@@ -23,13 +24,9 @@ export interface EconomyTickResult {
 export const RESOURCE_PRODUCTION_PER_LEVEL: Readonly<Partial<Record<BuildingType, number>>> = CAMPAIGN_BALANCE.production;
 
 /** C1 v0.4 food upkeep values; troop upkeep consumes food, not a second gold tax. */
-export const UNIT_UPKEEP_PER_HOUR: Readonly<Record<UnitType, { food: number; gold: number }>> = {
-  spearman: { food: 1, gold: 0 },
-  archer: { food: 1, gold: 0 },
-  cavalry: { food: 2, gold: 0 },
-  ram: { food: 2, gold: 0 },
-  catapult: { food: 3, gold: 0 },
-};
+export const UNIT_UPKEEP_PER_HOUR: Readonly<Record<UnitType, { food: number; gold: number }>> =
+  Object.fromEntries(Object.entries(BASE_UNIT_ARCHETYPES).map(([unit, definition]) =>
+    [unit, { food: definition.stats.foodUpkeep, gold: 0 }])) as Record<UnitType, { food: number; gold: number }>;
 
 /** Special legacy units consume food only; they do not create a separate gold upkeep rule. */
 export const SPECIAL_UNIT_UPKEEP_PER_HOUR = { food: 1, gold: 0 } as const;

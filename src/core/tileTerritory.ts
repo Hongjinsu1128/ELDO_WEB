@@ -1,3 +1,4 @@
+import { inheritMarchTerrainCaches } from "./pathfinding";
 import type { GameState } from "./storage";
 
 export interface TileCoordinate { x: number; y: number; }
@@ -11,11 +12,14 @@ export function setTerritoryOwner(state: GameState, territoryId: string, ownerFa
   }
   const tileIndex = state.worldTiles.findIndex((tile) => tile.x === territory.position.x && tile.y === territory.position.y);
   if (tileIndex < 0) throw new Error(`Territory ${territoryId} is outside the stored tile map.`);
-  return {
+  if (territory.ownerFactionId === ownerFactionId && state.worldTiles[tileIndex].ownerFactionId === ownerFactionId) return state;
+  const next = {
     ...state,
     territories: state.territories.map((item) => item.id === territoryId ? { ...item, ownerFactionId } : item),
     worldTiles: state.worldTiles.map((tile, index) => index === tileIndex ? { ...tile, ownerFactionId } : tile),
   };
+  inheritMarchTerrainCaches(state, next);
+  return next;
 }
 
 /** Deterministic cardinally connected components of one faction's controlled tiles. */
