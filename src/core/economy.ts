@@ -5,7 +5,7 @@ import { getReservedTransportStorage } from "./resourceTransport";
 import { getSpecialUnitFoodUpkeep, getSpecialUnitGoldUpkeep } from "./specialUnits";
 
 /** Simulation speed is a multiplier over real elapsed seconds. */
-export type GameSpeed = 1 | 5 | 20;
+export type GameSpeed = 1 | 2 | 4;
 export type ResourceRates = ResourceAmounts;
 export type FactionEconomyRates = Record<string, ResourceRates>;
 export interface EconomyTickResult {
@@ -44,8 +44,8 @@ function assertTickInput(dtSeconds: number, speed: GameSpeed): void {
   if (!Number.isFinite(dtSeconds) || dtSeconds < 0) {
     throw new Error("Tick delta must be a finite, non-negative number of seconds.");
   }
-  if (speed !== 1 && speed !== 5 && speed !== 20) {
-    throw new Error("Game speed must be 1x, 5x, or 20x.");
+  if (speed !== 1 && speed !== 2 && speed !== 4) {
+    throw new Error("Game speed must be 1x, 2x, or 4x.");
   }
 }
 

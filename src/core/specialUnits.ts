@@ -83,7 +83,7 @@ export const HOUSE_SPECIAL_UNIT_DEFINITIONS: readonly HouseSpecialUnitDefinition
   training: {
     cost: Object.fromEntries(Object.entries(row.cost).map(([resource, amount]) =>
       [resource, Math.ceil(amount * FAMILY_SPECIAL_UNITS[index].costMultiplier)])),
-    durationSeconds: Math.ceil(row.durationSeconds * FAMILY_SPECIAL_UNITS[index].trainingTimeMultiplier),
+    durationSeconds: Math.ceil(row.durationSeconds * FAMILY_SPECIAL_UNITS[index].trainingTimeMultiplier * 2 / 3),
   },
 }));
 
@@ -158,7 +158,7 @@ export function getSpecialUnitTrainingRule(unitId: string): SpecialUnitTrainingR
   return {
     cost: Object.fromEntries(Object.entries(baseCost).map(([resource, amount]) =>
       [resource, Math.ceil(amount * multiplier)])),
-    durationSeconds: Math.ceil(90 * imperial.trainingTimeMultiplier),
+    durationSeconds: Math.ceil(90 * imperial.trainingTimeMultiplier * 2 / 3),
   };
 }
 

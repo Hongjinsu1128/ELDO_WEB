@@ -128,7 +128,7 @@ export function createInitialState(options: NewGameOptions): GameState {
         loyalty: isCapital || territory.kind !== "village" ? 100 : 0,
         loyaltyRecoveryProgressSeconds: 0,
         localGarrison: {
-          spearman: spawn?.isPlayer ? 5 : 0,
+          spearman: 0,
           archer: 0,
           cavalry: 0,
           ram: 0,

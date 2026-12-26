@@ -19,7 +19,7 @@ import { createUiStore, type UiStore } from "../../ui-state/uiState";
 
 export type RuntimeScreen = "loading" | "new-game" | "ready" | "error";
 export type RuntimeSaveStatus = "idle" | "saving" | "saved" | "failed";
-export type RuntimeGameSpeed = 1 | 5 | 20;
+export type RuntimeGameSpeed = 1 | 2 | 4;
 
 export interface RuntimeState {
   readonly screen: RuntimeScreen;
@@ -135,7 +135,7 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
             });
             if (result.ok && (result.report?.events.length || result.report?.vassalEvents?.length)) {
               const latest = state.getSnapshot();
-              const autoPause = current.speed === 20 && (result.report?.events.length ?? 0) > 0;
+              const autoPause = current.speed === 4 && (result.report?.events.length ?? 0) > 0;
               state.set({
                 ...latest,
                 battleHistory: [...latest.battleHistory, ...(result.report?.events ?? [])],
@@ -250,7 +250,7 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
   };
 
   const setSpeed = (speed: RuntimeGameSpeed): void => {
-    if (speed !== 1 && speed !== 5 && speed !== 20) return;
+    if (speed !== 1 && speed !== 2 && speed !== 4) return;
     const current = state.getSnapshot();
     if (current.screen !== "ready" || current.speed === speed) return;
     state.set({ ...current, speed });

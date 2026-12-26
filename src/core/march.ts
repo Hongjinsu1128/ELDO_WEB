@@ -5,7 +5,7 @@ import { getSpecialUnitMovementSpeed, ignoresTerrainMovementPenalty } from "./sp
 import { COMBAT_PARAMETER_MANIFEST } from "./combatV2/parameters";
 import { BASE_UNIT_ARCHETYPES } from "./balance/unitArchetypes";
 
-export type MarchSpeed = 1 | 5 | 20;
+export type MarchSpeed = 1 | 2 | 4;
 export type MarchArrivalKind = "destination_reached" | "returned_home";
 
 export interface MarchArrivalEvent {
@@ -39,12 +39,12 @@ export const UNIT_MOVEMENT_SPEED: Readonly<Record<UnitType, number>> = Object.fr
   Object.entries(BASE_UNIT_ARCHETYPES).map(([unitId, unit]) => [unitId, unit.stats.speed]),
 ) as Record<UnitType, number>;
 
-const VALID_SPEEDS = [1, 5, 20] as const;
+const VALID_SPEEDS = [1, 2, 4] as const;
 const RESOURCE_KEYS: readonly ResourceType[] = ["wood", "stone", "iron", "food", "gold"];
 
 function assertSpeed(speed: MarchSpeed): void {
   if (!VALID_SPEEDS.includes(speed)) {
-    throw new Error("Game speed must be 1x, 5x, or 20x.");
+    throw new Error("Game speed must be 1x, 2x, or 4x.");
   }
 }
 

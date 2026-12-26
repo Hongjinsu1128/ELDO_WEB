@@ -84,9 +84,9 @@ export function TopBar({ settlementId }: { settlementId: string }) {
           <button type="button" className="pause-button" onClick={() => runtime.setPaused(!runtimeState.paused)} aria-pressed={runtimeState.paused} aria-label={runtimeState.paused ? "재개" : "일시정지"}>
             {runtimeState.paused ? "▶ 재개" : "Ⅱ 정지"}
           </button>
-          {[1, 5, 20].map((speed) => (
+          {[1, 2, 4].map((speed) => (
             <button key={speed} type="button" className={runtimeState.speed === speed ? "is-selected" : undefined}
-              onClick={() => runtime.setSpeed(speed as 1 | 5 | 20)} aria-pressed={runtimeState.speed === speed}>{speed}x</button>
+              onClick={() => runtime.setSpeed(speed as 1 | 2 | 4)} aria-pressed={runtimeState.speed === speed}>{speed}x</button>
           ))}
         </div>
         <details className="hud-utility-menu">
@@ -114,7 +114,7 @@ export function TopBar({ settlementId }: { settlementId: string }) {
       </div>
       {runtimeState.battleNotifications.length > 0 && (
         <section className="hud-battle-alert" role="alert" aria-live="assertive">
-          <strong>전투 발생 — 20x 진행이 자동 일시정지되었습니다.</strong>
+          <strong>전투 발생 — 4x 진행이 자동 일시정지되었습니다.</strong>
           <ul>{runtimeState.battleNotifications.map((event) => (
             <li key={event.marchId}>{event.territoryId}: {event.winner === "attacker" ? "공격군 승리" : "방어군 승리"}{event.captured ? " · 영토 점령" : ""} · 손실 공격군 {event.attackerLosses} / 방어군 {event.defenderLosses}</li>
           ))}</ul>
