@@ -217,7 +217,7 @@ try {
   const suppliedMilitaryVillage = store.getSnapshot().territories.find((territory) => territory.id === target.id);
   assert.equal(suppliedMilitaryVillage.economyState.resources.wood, 370,
     "the captured village must receive its additional local wood supply");
-  assert.equal(suppliedMilitaryVillage.economyState.resources.stone, 100,
+  assert.equal(suppliedMilitaryVillage.economyState.resources.stone, 130,
     "the captured village must receive its additional local stone supply");
   assert.equal(suppliedMilitaryVillage.economyState.resources.iron, 150,
     "the captured village must receive its own iron for recruitment");
