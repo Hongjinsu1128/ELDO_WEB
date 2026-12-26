@@ -732,10 +732,14 @@ function dispatchAutonomousExpansion(
     // The immutable world connectivity index is built once and reused for every target.
     const reachable = (territory: GameState["territories"][number]): boolean =>
       canMarchReach(state, candidateOrigin.position, territory.position);
-    const neutralVillages = targetPool.filter((territory) =>
-      territory.ownerFactionId === null && territory.kind === "village" && reachable(territory)
-      && dispatchableCount >= Math.max(5, 2 * Object.values(territory.combatState?.localGarrison ?? {})
+    const reachableNeutralVillages = targetPool.filter((territory) =>
+      territory.ownerFactionId === null && territory.kind === "village" && reachable(territory));
+    const neutralVillages = reachableNeutralVillages.filter((territory) =>
+      dispatchableCount >= Math.max(5, 2 * Object.values(territory.combatState?.localGarrison ?? {})
         .reduce<number>((sum, count) => sum + (count ?? 0), 0)));
+    // Do not abandon reachable neutral villages for ruins or faction warfare
+    // merely because the current force is too small to defeat their defenders.
+    if (reachableNeutralVillages.length > 0 && neutralVillages.length === 0) continue;
     const neutralRuins = targetPool.filter((territory) =>
       territory.ownerFactionId === null && territory.kind === "ruin" && reachable(territory));
     const hostileTargets = targetPool.filter((territory) =>
