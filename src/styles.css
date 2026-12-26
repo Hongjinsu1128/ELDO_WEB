@@ -1054,3 +1054,6 @@ button:disabled { filter: grayscale(.6); }
     padding: 2px 4px;
   }
 }
+
+/* Dedicated transparent resource artwork, not building atlas crops. */
+.hud-resource-icon { object-fit: contain; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
