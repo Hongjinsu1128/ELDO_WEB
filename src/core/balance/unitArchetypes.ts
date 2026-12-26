@@ -28,31 +28,31 @@ export const BASE_UNIT_ARCHETYPES: Readonly<Record<UnitType, UnitArchetypeDefini
   spearman: {
     id: "spearman", role: "infantry", counters: ["cavalry"],
     stats: { attack: 35, infantryDefense: 45, cavalryDefense: 70, speed: 6, carry: 40, foodUpkeep: 1 },
-    cost: { wood: 10, iron: 2, food: 2 }, trainingDurationSeconds: 10,
+    cost: { wood: 20, iron: 15, food: 15 }, trainingDurationSeconds: 10,
     requiredBuilding: "barracks",
   },
   archer: {
     id: "archer", role: "ranged", counters: ["ram"],
     stats: { attack: 60, infantryDefense: 35, cavalryDefense: 20, speed: 6, carry: 25, foodUpkeep: 1 },
-    cost: { wood: 12, iron: 1, food: 2 }, trainingDurationSeconds: 12,
+    cost: { wood: 35, iron: 10, food: 15 }, trainingDurationSeconds: 12,
     requiredBuilding: "barracks",
   },
   cavalry: {
     id: "cavalry", role: "cavalry", counters: ["archer", "ram", "catapult"],
     stats: { attack: 95, infantryDefense: 20, cavalryDefense: 45, speed: 14, carry: 80, foodUpkeep: 2 },
-    cost: { wood: 15, iron: 20, food: 8, gold: 5 }, trainingDurationSeconds: 30,
+    cost: { wood: 40, iron: 40, food: 40, gold: 15 }, trainingDurationSeconds: 30,
     requiredBuilding: "stable",
   },
   ram: {
     id: "ram", role: "siege", counters: [],
     stats: { attack: 30, infantryDefense: 20, cavalryDefense: 20, speed: 4, carry: 0, foodUpkeep: 2 },
-    cost: { wood: 80, stone: 30, iron: 25, gold: 10 }, trainingDurationSeconds: 60,
+    cost: { wood: 120, stone: 80, iron: 60, food: 30, gold: 30 }, trainingDurationSeconds: 60,
     requiredBuilding: "siege_workshop",
   },
   catapult: {
     id: "catapult", role: "siege", counters: [],
     stats: { attack: 55, infantryDefense: 10, cavalryDefense: 10, speed: 3, carry: 0, foodUpkeep: 3 },
-    cost: { wood: 100, stone: 60, iron: 35, gold: 15 }, trainingDurationSeconds: 80,
+    cost: { wood: 160, stone: 120, iron: 100, food: 40, gold: 50 }, trainingDurationSeconds: 80,
     requiredBuilding: "siege_workshop",
   },
 };
