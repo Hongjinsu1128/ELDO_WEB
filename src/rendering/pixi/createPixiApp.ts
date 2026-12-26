@@ -1,4 +1,4 @@
-import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Texture } from "pixi.js";
+import { Application, Container, Graphics, Rectangle, Sprite, Text, Texture } from "pixi.js";
 import type { TerrainType } from "../../core/worldGen";
 import type { GameStore } from "../../core";
 import type { UiStore } from "../../ui-state/uiState";
