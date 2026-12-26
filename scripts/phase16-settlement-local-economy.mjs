@@ -1014,7 +1014,8 @@ try {
   const construction = enqueueBuilding(initial, player.id, "farm", "phase16-farm", capital.id);
   const queuedCapital = construction.territories.find((territory) => territory.id === capital.id);
   assert.equal(queuedCapital.economyState.buildingQueue.length, 1);
-  assert.equal(queuedCapital.economyState.resources.wood, 470,
+  assert.equal(queuedCapital.economyState.resources.wood,
+    capital.economyState.resources.wood - getBuildingConstructionCost("farm", 1).wood,
     "construction costs must be debited from the selected settlement stockpile");
   const completedConstruction = tickQueues(construction, 60).state;
   const completedCapital = completedConstruction.territories.find((territory) => territory.id === capital.id);
