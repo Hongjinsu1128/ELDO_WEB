@@ -619,10 +619,10 @@ function queueAutonomousDecision(
         (owned.combatState!.localBuildings.trading_post ?? 0) > 0
         || owned.economyState!.buildingQueue.some((entry) => entry.buildingType === "trading_post"));
       const needsLogisticsMarket = ownedSettlements.length > 1 && !hasMarket;
-      const buildingType: BuildingType = settlement.id === capital.id && needsWoodProduction
-        ? "lumber_mill"
-        : (localBuildings.barracks ?? 0) < 1
+      const buildingType: BuildingType = (localBuildings.barracks ?? 0) < 1
         ? "barracks"
+        : settlement.id === capital.id && needsWoodProduction
+          ? "lumber_mill"
         : unlockedSpecialUnits.length > 0 && (localBuildings.legacy_hall ?? 0) < 1
           ? "legacy_hall"
           : needsLogisticsMarket
