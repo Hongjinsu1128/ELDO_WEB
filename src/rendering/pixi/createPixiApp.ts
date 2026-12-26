@@ -61,7 +61,52 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     const castleTop = Math.floor(buildingAtlas.height * 2 / 3);
     const castleTexture = new Texture({ source: buildingAtlas.source, frame: new Rectangle(castleLeft, castleTop, Math.floor(buildingAtlas.width * 3 / 4) - castleLeft, buildingAtlas.height - castleTop) });
     const markerRoot = `${import.meta.env.BASE_URL}assets/eldoria/world/`;
-    const loadMarker = (name: string) => Assets.load<Texture>(`${markerRoot}world-${name}.png`).catch(() => null);
+    const loadMarker = async (name: string): Promise<Texture | null> => {
+      try {
+        const image = new Image();
+        image.src = `${markerRoot}world-${name}.png`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+        ctx.drawImage(image, 0, 0);
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = data.data;
+        const w = canvas.width, h = canvas.height;
+        // Some supplied PNGs contain an opaque gray checkerboard instead of alpha.
+        // Remove only edge-connected neutral pixels, preserving pale stone inside ruins.
+        const isMatte = (i: number) => {
+          const k = i * 4;
+          const red = pixels[k], green = pixels[k + 1], blue = pixels[k + 2];
+          return Math.min(red, green, blue) >= 165 &&
+            Math.max(red, green, blue) - Math.min(red, green, blue) <= 14;
+        };
+        const seen = new Uint8Array(w * h);
+        const queue: number[] = [];
+        const visit = (i: number) => {
+          if (i < 0 || i >= seen.length || seen[i] || !isMatte(i)) return;
+          seen[i] = 1;
+          queue.push(i);
+        };
+        for (let x = 0; x < w; x++) { visit(x); visit((h - 1) * w + x); }
+        for (let y = 0; y < h; y++) { visit(y * w); visit(y * w + w - 1); }
+        for (let head = 0; head < queue.length; head++) {
+          const i = queue[head], x = i % w, y = Math.floor(i / w);
+          pixels[i * 4 + 3] = 0;
+          if (x > 0) visit(i - 1);
+          if (x + 1 < w) visit(i + 1);
+          if (y > 0) visit(i - w);
+          if (y + 1 < h) visit(i + w);
+        }
+        ctx.putImageData(data, 0, 0);
+        const texture = Texture.from(canvas);
+        texture.source.style.scaleMode = "linear";
+        return texture;
+      } catch {
+        return null;
+      }
+    };
     const [newCastle, villageTexture, ruinTexture] = await Promise.all([loadMarker("castle"), loadMarker("village"), loadMarker("ruin")]);
     const { base: terrainFrames, ground: terrainGround, detailed } = await loadTerrainPngTextures();
     app.canvas.dataset.mapArtwork = "terrain-png";
@@ -141,7 +186,7 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
         const sprite = new Sprite(texture);
         sprite.anchor.set(0.5, 0.78);
         sprite.position.set(centerX, centerY);
-        const width = symbol === "capital" ? 54 : 42;
+        const width = symbol === "capital" ? 62 : 46;
         sprite.width = width;
         sprite.height = width * texture.height / texture.width;
         markerLayer.addChild(sprite);
