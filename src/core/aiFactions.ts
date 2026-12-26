@@ -570,16 +570,39 @@ function queueAutonomousDecision(
     && !ownedSettlementsForPriority.some((settlement) =>
       (settlement.combatState?.localBuildings.trading_post ?? 0) > 0
       || settlement.economyState!.buildingQueue.some((entry) => entry.buildingType === "trading_post"));
+  // Understrength captured villages get the first opportunity to recruit locally.
+  // If their own stockpile cannot pay, fall through to construction and logistics.
+  const localRecruitment = ownedSettlementsForPriority
+    .filter((settlement) => settlement.kind !== "capital"
+      && (settlement.combatState!.localBuildings.barracks ?? 0) > 0
+      && settlement.economyState!.unitQueue.length === 0
+      && Object.values(settlement.combatState!.localGarrison)
+        .reduce((sum, count) => sum + (count ?? 0), 0) < 10)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  for (const settlement of localRecruitment) {
+    const result = executeFactionCommand(next, {
+      type: "EnqueueUnitTraining", factionId, unitType: "spearman",
+      quantity: trainingBatchSize,
+      queueId: `ai-training-${factionId}-${Math.floor(now)}-${settlement.id}`,
+      settlementId: settlement.id,
+    });
+    if (result.ok) return { state: result.state, events: [{
+      kind: "ai_training_queued", factionId, unitType: "spearman", quantity: trainingBatchSize,
+    }] };
+  }
   // A single-capital faction reserves recruitment resources; newly expanded
   // factions must still be able to establish local recruitment and logistics.
   const prioritizeRecruitment = !needsBasicBarracks
-    && (needsExpansionForce || (!needsVillageBarracks && !needsFirstMarket && decisionSlot % 2 === 0));
+    && !needsVillageBarracks && !needsFirstMarket && (needsExpansionForce || decisionSlot % 2 === 0);
   if (!prioritizeRecruitment) {
     // Keep the capital first, then let captured settlements develop from their own
     // stockpiles and construction slots through the same validated queue reducer.
     const buildingSettlements = ownedLocalSettlements(next, factionId)
       .filter((settlement) => settlement.economyState!.buildingQueue.length === 0)
-      .sort((a, b) => Number(b.kind === "capital") - Number(a.kind === "capital")
+      .sort((a, b) =>
+        Number((a.combatState!.localBuildings.barracks ?? 0) > 0)
+        - Number((b.combatState!.localBuildings.barracks ?? 0) > 0)
+        || Number(b.kind === "capital") - Number(a.kind === "capital")
         || a.id.localeCompare(b.id));
     const unlockedSpecialUnits = getUnlockedUnitTypes(factionById(next, factionId))
       .filter((unitId) => !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unitId))
