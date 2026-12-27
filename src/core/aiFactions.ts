@@ -615,9 +615,13 @@ function queueAutonomousDecision(
   }
   // A single-capital faction reserves recruitment resources; newly expanded
   // factions must still be able to establish local recruitment and logistics.
+  // Do not freeze construction while an existing recruitment queue consumes time.
+  // Once the queue is empty, reserve resources for the next expansion batch.
+  const hasPendingRecruitment = ownedSettlementsForPriority.some((settlement) =>
+    settlement.economyState!.unitQueue.length > 0);
   const prioritizeRecruitment = !needsBasicBarracks && !needsWoodProduction && !needsIronProduction
     && !needsVillageBarracks && !deferRecruitmentForMarket && !earlyProductionUpgrade
-    && (needsExpansionForce || decisionSlot % 2 === 0);
+    && !hasPendingRecruitment && (needsExpansionForce || decisionSlot % 2 === 0);
   if (!prioritizeRecruitment) {
     // Keep the capital first, then let captured settlements develop from their own
     // stockpiles and construction slots through the same validated queue reducer.
