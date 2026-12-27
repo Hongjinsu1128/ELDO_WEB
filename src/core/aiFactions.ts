@@ -560,12 +560,12 @@ function queueAutonomousDecision(
     && !capital.economyState!.buildingQueue.some(entry => entry.buildingType === "lumber_mill");
   const needsIronProduction = (capital.combatState?.localBuildings.iron_mine ?? 0) < 1
     && !capital.economyState!.buildingQueue.some(entry => entry.buildingType === "iron_mine");
-  // After both first-tier mines exist, a cash-starved single capital upgrades
-  // its weakest recruitment input instead of cycling through unrelated facilities.
+  // A single capital first builds its expansion force. Optional second-tier
+  // production must not consume the wood needed for the first fifteen troops.
   const capitalTroops = Object.values(capital.combatState!.localGarrison)
     .reduce<number>((sum, count) => sum + (count ?? 0), 0);
   const earlyProductionUpgrade: BuildingType | null =
-    capitalTroops >= 5 && ownedLocalSettlements(next, factionId).length === 1
+    capitalTroops >= 15 && ownedLocalSettlements(next, factionId).length === 1
     && (capital.combatState?.localBuildings.lumber_mill ?? 0) >= 1
     && (capital.combatState?.localBuildings.iron_mine ?? 0) >= 1
     && ((capital.combatState?.localBuildings.lumber_mill ?? 0) < 2
