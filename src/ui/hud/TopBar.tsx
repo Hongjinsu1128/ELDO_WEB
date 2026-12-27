@@ -112,7 +112,7 @@ export function TopBar({ settlementId }: { settlementId: string }) {
               const contents = await file.text();
               if (!window.confirm("현재 게임을 선택한 저장 파일로 교체할까요?")) return;
               const imported = await runtime.importSave(contents);
-              setFileStatus(imported ? "저장 파일을 불러왔습니다. 게임을 불러왔습니다." : "파일이 손상되었거나 저장에 실패했습니다. 현재 게임은 유지됩니다.");
+              setFileStatus(imported ? "저장 파일을 불러왔습니다." : "파일이 손상되었거나 저장에 실패했습니다. 현재 게임은 유지됩니다.");
             } catch { setFileStatus("파일을 읽지 못했습니다. 현재 게임은 유지됩니다."); }
           }} />
       </div>
