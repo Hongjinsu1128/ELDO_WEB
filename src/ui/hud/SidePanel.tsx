@@ -54,7 +54,7 @@ function formatCost(cost: Record<string, number | undefined>): string {
     .map(([key, amount]) => `${RESOURCE_NAMES[key] ?? key} ${amount}`).join(" · ");
 }
 function formatDuration(seconds: number): string {
-  return `${Math.max(1, Math.ceil(seconds / TURN_GAME_SECONDS))}턴`;
+  return `${Math.max(0, Math.ceil(seconds / TURN_GAME_SECONDS))}턴`;
 }
 
 export function SidePanel({ activeTab, selectedBuilding, settlementId, onSettlementChange }: { activeTab: PanelTab; selectedBuilding: BuildingType; settlementId: string; onSettlementChange: (id: string) => void }) {
@@ -218,7 +218,7 @@ export function SidePanel({ activeTab, selectedBuilding, settlementId, onSettlem
             {localBuildingQueue.length === 0 ? <p className="hud-muted">이 정착지에 진행 중인 건설이 없습니다.</p> : (
               <ul className="hud-queue">{localBuildingQueue.map((entry) => <li key={entry.id}>
                 <strong>{BUILDING_DEFINITIONS[entry.buildingType].name} Lv.{entry.targetLevel}</strong>
-                <span>{formatDuration(entry.remainingSeconds)} 남음</span>
+                <span>남은 {formatDuration(entry.remainingSeconds)}</span>
               </li>)}</ul>
             )}
             <h3>정착지 간 자원 수송</h3>
@@ -255,7 +255,7 @@ export function SidePanel({ activeTab, selectedBuilding, settlementId, onSettlem
             {activeTransports.length === 0 ? <p className="hud-muted">이동 중인 자원 수송대가 없습니다.</p> : (
               <ul className="hud-queue">{activeTransports.map((transport) => <li key={transport.id}>
                 <strong>{transport.originSettlementId} → {transport.destinationSettlementId}</strong>
-                <span>{transport.status === "outbound" ? "목적지로 이동" : "출발지로 귀환"} · {formatDuration(transport.remainingSeconds)}</span>
+                <span>{transport.status === "outbound" ? "목적지로 이동" : "출발지로 귀환"} · 남은 {formatDuration(transport.remainingSeconds)}</span>
                 <span>{Object.entries(transport.cargo).filter(([, amount]) => amount > 0)
                   .map(([resource, amount]) => `${RESOURCE_NAMES[resource] ?? resource} ${amount}`).join(" · ")}</span>
               </li>)}</ul>
@@ -395,7 +395,7 @@ export function SidePanel({ activeTab, selectedBuilding, settlementId, onSettlem
             {snapshot.marches.length === 0 ? <p className="hud-muted">진행 중인 행군이 없습니다.</p> :
               <ul className="hud-queue">{snapshot.marches.map((march) => <li key={march.id}>
                 <strong>{snapshot.factions.find((f) => f.id === march.factionId)?.name ?? march.factionId}</strong>
-                <span>{march.status === "outbound" ? "진격 중" : "귀환 중"} · {formatDuration(march.remainingSeconds)}</span>
+                <span>{march.status === "outbound" ? "진격 중" : "귀환 중"} · 남은 {formatDuration(march.remainingSeconds)}</span>
 
               </li>)}</ul>}
             <h4>AI 세력 현황</h4>
