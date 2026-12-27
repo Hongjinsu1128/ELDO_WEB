@@ -598,9 +598,15 @@ function queueAutonomousDecision(
   // stockpile. Otherwise give every understrength settlement (including the capital)
   // the first affordable recruitment opportunity through its own validated queue.
   const deferRecruitmentForMarket = needsFirstMarket && decisionSlot % 2 !== 0;
+  // A completed legacy hall delegates recruitment to the role-aware path below.
+  // This preserves missing-role priority instead of always selecting spearmen first.
+  const hasCapitalSpecialRecruitment =
+    (capital.combatState!.localBuildings.legacy_hall ?? 0) > 0
+    && getUnlockedUnitTypes(factionById(next, factionId))
+      .some(unitId => !["spearman", "archer", "cavalry", "ram", "catapult"].includes(unitId));
   const localRecruitment = deferRecruitmentForMarket ? [] : ownedSettlementsForPriority
     .filter((settlement) => (settlement.combatState!.localBuildings.barracks ?? 0) > 0
-      && !(settlement.id === capital.id && reserveCapitalProduction)
+      && !(settlement.id === capital.id && (reserveCapitalProduction || hasCapitalSpecialRecruitment))
       && settlement.economyState!.unitQueue.length === 0
       && Object.values(settlement.combatState!.localGarrison)
         .reduce<number>((sum, count) => sum + (count ?? 0), 0) < 15)
@@ -681,7 +687,8 @@ function queueAutonomousDecision(
   const recruitmentSettlements = ownedLocalSettlements(next, factionId)
     // The fallback must honor the same capital reserve as the primary path.
     .filter((settlement) => settlement.economyState!.unitQueue.length === 0
-      && !(settlement.id === capital.id && (prioritizeRecruitment || reserveCapitalProduction)))
+      && !(settlement.id === capital.id && (prioritizeRecruitment || reserveCapitalProduction)
+        && !hasCapitalSpecialRecruitment))
     .sort((a, b) => {
       const count = (settlement: typeof a) => Object.values(settlement.combatState!.localGarrison)
         .reduce<number>((sum, value) => sum + (value ?? 0), 0);
