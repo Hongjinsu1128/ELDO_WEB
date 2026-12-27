@@ -63,6 +63,7 @@ export interface SimulationTickResult {
   state: GameState;
   aiEvents: AIFactionEvent[];
   arrivals: MarchArrivalEvent[];
+  queueCompletions: ReturnType<typeof tickQueues>["completions"];
   resolvedBattles: Array<{
     marchId: string;
     territoryId: string;
@@ -192,6 +193,7 @@ export function tickSimulation(
     state: recordHegemonyVictory(ai.state),
     aiEvents: ai.events,
     arrivals: marches.events,
+    queueCompletions: queues.completions,
     resolvedBattles,
   };
 }
