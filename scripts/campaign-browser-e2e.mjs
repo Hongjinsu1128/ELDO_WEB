@@ -100,6 +100,8 @@ try {
   const targetBattle = page.locator('.chronicle-list li[data-event-type="battle_resolved"]').filter({ hasText: targetLocationLabel });
   const targetCapture = page.locator('.chronicle-list li[data-event-type="territory_captured"]').filter({ hasText: targetLocationLabel });
   for (let turn = 0; turn < Math.ceil(dispatchedMarch.remainingSeconds / 3600) + 1 && !(await targetBattle.count()); turn++) {
+    const alert = page.locator(".hud-battle-alert");
+    if (await alert.isVisible()) await alert.getByRole("button", { name: "알림 닫기" }).click();
     await page.getByRole("button", { name: "턴 종료" }).click();
   }
   const battleText = await targetBattle.count() ? await targetBattle.first().innerText() : "";
