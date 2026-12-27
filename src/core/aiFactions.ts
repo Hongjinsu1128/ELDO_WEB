@@ -594,6 +594,7 @@ function queueAutonomousDecision(
   const deferRecruitmentForMarket = needsFirstMarket && decisionSlot % 2 !== 0;
   const localRecruitment = deferRecruitmentForMarket ? [] : ownedSettlementsForPriority
     .filter((settlement) => (settlement.combatState!.localBuildings.barracks ?? 0) > 0
+      && !(earlyProductionUpgrade && settlement.id === capital.id)
       && settlement.economyState!.unitQueue.length === 0
       && Object.values(settlement.combatState!.localGarrison)
         .reduce((sum, count) => sum + (count ?? 0), 0) < 10)
@@ -613,7 +614,8 @@ function queueAutonomousDecision(
   // A single-capital faction reserves recruitment resources; newly expanded
   // factions must still be able to establish local recruitment and logistics.
   const prioritizeRecruitment = !needsBasicBarracks && !needsWoodProduction && !needsIronProduction
-    && !needsVillageBarracks && !deferRecruitmentForMarket && (needsExpansionForce || decisionSlot % 2 === 0);
+    && !needsVillageBarracks && !deferRecruitmentForMarket && !earlyProductionUpgrade
+    && (needsExpansionForce || decisionSlot % 2 === 0);
   if (!prioritizeRecruitment) {
     // Keep the capital first, then let captured settlements develop from their own
     // stockpiles and construction slots through the same validated queue reducer.
