@@ -6,7 +6,7 @@ import { exchangeMarketResources } from "./economy";
 import { executeFactionCommand } from "./factionCommand";
 import { tickSimulation } from "./simulation";
 import { isGameState } from "./storage";
-import { isGameSpeed, MAX_ADVANCE_GAME_SECONDS, planSimulationSteps } from "./timeStep";
+import { isGameSpeed, MAX_ADVANCE_GAME_SECONDS, planSimulationSteps, TURN_GAME_SECONDS } from "./timeStep";
 import { generateWorld } from "./worldGen";
 import { isPlayerDefeated } from "./victory";
 
@@ -25,15 +25,17 @@ function reduce(
 ): { state: GameState; report?: CommandReport } | { error: CommandResult & { ok: false } } {
   try {
     switch (command.type) {
+      case "AdvanceTurn":
       case "AdvanceTick": {
-        const speed = command.speed ?? 1;
-        if (!Number.isFinite(command.dtSeconds) || command.dtSeconds <= 0) {
+        const speed = command.type === "AdvanceTurn" ? 1 : command.speed ?? 1;
+        const dtSeconds = command.type === "AdvanceTurn" ? TURN_GAME_SECONDS : command.dtSeconds;
+        if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) {
           return { error: { ok: false, reason: "invalid_command", detail: "dtSeconds must be a positive finite number." } };
         }
         if (!isGameSpeed(speed)) {
           return { error: { ok: false, reason: "invalid_command", detail: "speed must be 1, 5, or 20." } };
         }
-        const gameSeconds = command.dtSeconds * speed;
+        const gameSeconds = dtSeconds * speed;
         if (gameSeconds > MAX_ADVANCE_GAME_SECONDS) {
           return { error: { ok: false, reason: "invalid_command", detail: `One AdvanceTick may not exceed ${MAX_ADVANCE_GAME_SECONDS} game seconds.` } };
         }
