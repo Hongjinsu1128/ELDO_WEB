@@ -10,6 +10,7 @@ try {
   const { calculateSettlementEconomyRates, tickEconomy } = await load("/src/core/economy.ts");
   const { tickAIFactions, dispatchAILogistics, AI_FACTION_RULES } = await load("/src/core/aiFactions.ts");
   const { tickQueues } = await load("/src/core/queues.ts");
+  const { executeFactionCommand } = await load("/src/core/factionCommand.ts");
   const { tickResourceTransports } = await load("/src/core/resourceTransport.ts");
   const { findMarchPath } = await load("/src/core/pathfinding.ts");
   const { setTerritoryOwner } = await load("/src/core/tileTerritory.ts");
@@ -386,6 +387,12 @@ try {
         nextAiDecisionAt: state.factions.find((faction) => faction.id === factionId)?.nextAiDecisionAt,
       };
     });
+    if (!aiCapturedVillage) {
+      const factionId = [...aiFactionIds][0];
+      const capital = state.territories.find(t => t.ownerFactionId === factionId && t.kind === "capital");
+      const probe = executeFactionCommand(state, { type: "EnqueueUnitTraining", factionId, unitType: "spearman", quantity: 1, queueId: "ai-expansion-diagnostic", settlementId: capital.id });
+      console.error("Expansion recruitment diagnostic:", probe.ok ? "accepted" : probe.detail);
+    }
     assert.ok(aiCapturedVillage,
       "autonomous AI must complete at least one neutral village expansion during the five-hour baseline run; diagnostics="
         + JSON.stringify({ elapsedSeconds: state.elapsedSeconds, aiEventCount, aiDiagnostics }));
