@@ -21,12 +21,17 @@ export type RuntimeScreen = "loading" | "new-game" | "ready" | "error";
 export type RuntimeSaveStatus = "idle" | "saving" | "saved" | "failed";
 export type RuntimeGameSpeed = 1 | 2 | 4;
 
+export interface TurnTask {
+  readonly category: "construction" | "recruitment" | "transport";
+  readonly message: string;
+}
+
 export interface TurnSummary {
   readonly completedTurn: number;
   readonly resourceChanges: Readonly<Record<"wood" | "stone" | "iron" | "food" | "gold", number>>;
   readonly battleCount: number;
   readonly aiEventCount: number;
-  readonly completedTasks: readonly string[];
+  readonly completedTasks: readonly TurnTask[];
 }
 
 export interface RuntimeState {
@@ -238,19 +243,19 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
       const after = current.core.getSnapshot();
       const next = totals(after);
       const resourceChanges = Object.fromEntries(resourceKeys.map((key, i) => [key, next[i] - previous[i]])) as Record<(typeof resourceKeys)[number], number>;
-      const completedTasks: string[] = [];
+      const completedTasks: TurnTask[] = [];
       for (const completion of result.report?.queueCompletions ?? []) {
         if (completion.factionId !== playerId) continue;
         for (const entry of completion.completedBuildings)
-          completedTasks.push(`${completion.settlementId}: ${entry.buildingType} Lv.${entry.targetLevel} 건설 완료`);
+          completedTasks.push({ category: "construction", message: `${completion.settlementId}: ${entry.buildingType} Lv.${entry.targetLevel} 건설 완료` });
         for (const entry of completion.completedUnits)
-          completedTasks.push(`${completion.settlementId}: ${entry.unitType} × ${entry.quantity} 모집 완료`);
+          completedTasks.push({ category: "recruitment", message: `${completion.settlementId}: ${entry.unitType} × ${entry.quantity} 모집 완료` });
       }
       for (const event of result.report?.transportEvents ?? []) {
         if (event.factionId !== playerId) continue;
-        if (event.kind === "delivered") completedTasks.push(`${event.settlementId}: 자원 수송 도착`);
-        if (event.kind === "returned") completedTasks.push(`${event.settlementId}: 자원 수송대 귀환`);
-        if (event.kind === "lost") completedTasks.push(`${event.settlementId}: 자원 수송 실패`);
+        if (event.kind === "delivered") completedTasks.push({ category: "transport", message: `${event.settlementId}: 자원 수송 도착` });
+        if (event.kind === "returned") completedTasks.push({ category: "transport", message: `${event.settlementId}: 자원 수송대 귀환` });
+        if (event.kind === "lost") completedTasks.push({ category: "transport", message: `${event.settlementId}: 자원 수송 실패` });
       }
       const turnSummary: TurnSummary = { completedTasks, completedTurn: Math.floor(before.elapsedSeconds / TURN_GAME_SECONDS) + 1, resourceChanges, battleCount: result.report?.events.length ?? 0, aiEventCount: result.report?.vassalEvents?.length ?? 0 };
       state.set({ ...latest, turnSummary, battleHistory: [...latest.battleHistory, ...(result.report?.events ?? [])], battleNotifications: [...latest.battleNotifications, ...(result.report?.events ?? [])], vassalEvents: [...latest.vassalEvents, ...(result.report?.vassalEvents ?? [])].slice(-50) });
