@@ -239,21 +239,12 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
       const next = totals(after);
       const resourceChanges = Object.fromEntries(resourceKeys.map((key, i) => [key, next[i] - previous[i]])) as Record<(typeof resourceKeys)[number], number>;
       const completedTasks: string[] = [];
-      for (const oldTerritory of before.territories) {
-        if (oldTerritory.ownerFactionId !== playerId || !oldTerritory.economyState) continue;
-        const newTerritory = after.territories.find(t => t.id === oldTerritory.id);
-        if (!newTerritory || newTerritory.ownerFactionId !== playerId || !newTerritory.economyState) continue;
-        for (const entry of oldTerritory.economyState.buildingQueue) {
-          if (!newTerritory.economyState.buildingQueue.some(q => q.id === entry.id) &&
-              (newTerritory.combatState?.localBuildings[entry.buildingType] ?? 0) >= entry.targetLevel)
-            completedTasks.push(`${oldTerritory.id}: ${entry.buildingType} Lv.${entry.targetLevel} 건설 완료`);
-        }
-        for (const entry of oldTerritory.economyState.unitQueue) {
-          if (!newTerritory.economyState.unitQueue.some(q => q.id === entry.id) &&
-              (newTerritory.combatState?.localGarrison[entry.unitType] ?? 0) -
-              (oldTerritory.combatState?.localGarrison[entry.unitType] ?? 0) >= entry.quantity)
-            completedTasks.push(`${oldTerritory.id}: ${entry.unitType} × ${entry.quantity} 모집 완료`);
-        }
+      for (const completion of result.report?.queueCompletions ?? []) {
+        if (completion.factionId !== playerId) continue;
+        for (const entry of completion.completedBuildings)
+          completedTasks.push(`${completion.settlementId}: ${entry.buildingType} Lv.${entry.targetLevel} 건설 완료`);
+        for (const entry of completion.completedUnits)
+          completedTasks.push(`${completion.settlementId}: ${entry.unitType} × ${entry.quantity} 모집 완료`);
       }
       for (const convoy of before.resourceTransports ?? []) {
         if (convoy.status !== "outbound" || !before.territories.some(t => t.id === convoy.originSettlementId && t.ownerFactionId === playerId)) continue;
