@@ -596,7 +596,7 @@ function queueAutonomousDecision(
   const deferRecruitmentForMarket = needsFirstMarket && decisionSlot % 2 !== 0;
   const localRecruitment = deferRecruitmentForMarket ? [] : ownedSettlementsForPriority
     .filter((settlement) => (settlement.combatState!.localBuildings.barracks ?? 0) > 0
-      && !(earlyProductionUpgrade && settlement.id === capital.id)
+      && !(settlement.id === capital.id && (needsWoodProduction || needsIronProduction || earlyProductionUpgrade !== null))
       && settlement.economyState!.unitQueue.length === 0
       && Object.values(settlement.combatState!.localGarrison)
         .reduce<number>((sum, count) => sum + (count ?? 0), 0) < 15)
@@ -675,7 +675,10 @@ function queueAutonomousDecision(
     }
   }
   const recruitmentSettlements = ownedLocalSettlements(next, factionId)
-    .filter((settlement) => settlement.economyState!.unitQueue.length === 0)
+    // The fallback must honor the same capital reserve as the primary path.
+    .filter((settlement) => settlement.economyState!.unitQueue.length === 0
+      && !(settlement.id === capital.id && (prioritizeRecruitment || needsWoodProduction
+        || needsIronProduction || earlyProductionUpgrade !== null)))
     .sort((a, b) => {
       const count = (settlement: typeof a) => Object.values(settlement.combatState!.localGarrison)
         .reduce<number>((sum, value) => sum + (value ?? 0), 0);
