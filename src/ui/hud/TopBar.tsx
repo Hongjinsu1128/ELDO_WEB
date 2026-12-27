@@ -28,6 +28,7 @@ export function TopBar({ settlementId }: { settlementId: string }) {
   const { selectedId } = useUiState();
   const importInput = useRef<HTMLInputElement>(null);
   const [fileStatus, setFileStatus] = useState("");
+  const [turnError, setTurnError] = useState("");
   const player = snapshot.factions.find((faction) => !faction.aiControlled);
   const capital = snapshot.territories.find((territory) =>
     territory.ownerFactionId === player?.id && territory.kind === "capital");
@@ -80,14 +81,9 @@ export function TopBar({ settlementId }: { settlementId: string }) {
           <span className="hud-clock-label">왕국 시각</span>
           <time className="hud-game-time" aria-label="게임 경과 시간">{formatGameTime(snapshot.elapsedSeconds)}</time>
         </div>
-        <div className="hud-time-controls" role="group" aria-label="게임 시간 제어">
-          <button type="button" className="pause-button" onClick={() => runtime.setPaused(!runtimeState.paused)} aria-pressed={runtimeState.paused} aria-label={runtimeState.paused ? "재개" : "일시정지"}>
-            {runtimeState.paused ? "▶ 재개" : "Ⅱ 정지"}
-          </button>
-          {[1, 2, 4].map((speed) => (
-            <button key={speed} type="button" className={runtimeState.speed === speed ? "is-selected" : undefined}
-              onClick={() => runtime.setSpeed(speed as 1 | 2 | 4)} aria-pressed={runtimeState.speed === speed}>{speed}x</button>
-          ))}
+        <div className="hud-time-controls" role="group" aria-label="턴 진행">
+          <button type="button" className="pause-button" onClick={() => { const result = runtime.endTurn(); setTurnError(result.ok ? "" : result.detail ?? "턴 진행 실패"); }}>턴 종료</button>
+          {turnError && <span role="alert">{turnError}</span>}
         </div>
         <details className="hud-utility-menu">
           <summary aria-label="저장 및 게임 메뉴">⚙ 메뉴</summary>
@@ -114,7 +110,7 @@ export function TopBar({ settlementId }: { settlementId: string }) {
       </div>
       {runtimeState.battleNotifications.length > 0 && (
         <section className="hud-battle-alert" role="alert" aria-live="assertive">
-          <strong>전투 발생 — 4x 진행이 자동 일시정지되었습니다.</strong>
+          <strong>턴 종료 — 전투 결과</strong>
           <ul>{runtimeState.battleNotifications.map((event) => (
             <li key={event.marchId}>{event.territoryId}: {event.winner === "attacker" ? "공격군 승리" : "방어군 승리"}{event.captured ? " · 영토 점령" : ""} · 손실 공격군 {event.attackerLosses} / 방어군 {event.defenderLosses}</li>
           ))}</ul>
