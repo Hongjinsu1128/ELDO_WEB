@@ -59,6 +59,7 @@ export interface Runtime {
   setPaused(paused: boolean): void;
   setSpeed(speed: RuntimeGameSpeed): void;
   endTurn(): import("../../core").CommandResult;
+  clearTurnSummary(): void;
   clearBattleNotifications(): void;
 }
 
