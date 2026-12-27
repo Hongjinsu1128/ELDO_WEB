@@ -12,7 +12,6 @@ import {
   type SaveAdapter,
   type SaveResult,
 } from "../../core";
-import { isPlayerDefeated } from "../../core/victory";
 import { createIndexedDbSaveAdapter } from "../../infrastructure/persistence/indexeddb/indexedDbSaveAdapter";
 import { createExternalStore, type ExternalStore } from "../../ui-state/externalStore";
 import { createUiStore, type UiStore } from "../../ui-state/uiState";
@@ -48,8 +47,6 @@ export interface Runtime {
   clearBattleNotifications(): void;
 }
 
-const MAX_FRAME_DELTA_SECONDS = 5;
-const FRAME_DISPATCH_INTERVAL_SECONDS = 0.25;
 
 // 새 게임 시드는 Runtime이 정한다(Core는 시계/난수에 접근하지 않음).
 function createWorldSeed(): string {
