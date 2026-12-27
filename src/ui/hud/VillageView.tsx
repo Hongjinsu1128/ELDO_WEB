@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BUILDING_DEFINITIONS, type BuildingType , TURN_GAME_SECONDS } from "../../core";
+import { BUILDING_DEFINITIONS, type BuildingType, TURN_GAME_SECONDS } from "../../core";
 import { RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
 import { useGameSnapshot, useUiState } from "../hooks/useGame";
 
