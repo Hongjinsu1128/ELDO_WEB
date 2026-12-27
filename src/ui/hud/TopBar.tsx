@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { calculateSettlementEconomyRates, RESOURCE_DEFINITIONS } from "../../core";
+import { calculateSettlementEconomyRates, RESOURCE_DEFINITIONS, TURN_GAME_SECONDS } from "../../core";
 import { useRuntime } from "../../app/runtime/RuntimeContext";
 import { useStoreSnapshot } from "../hooks/useStoreSnapshot";
 import { useGameSnapshot, useUiState } from "../hooks/useGame";
@@ -78,11 +78,11 @@ export function TopBar({ settlementId }: { settlementId: string }) {
       </div>
       <div className="hud-top-actions">
         <div className="hud-clock">
-          <span className="hud-clock-label">{Math.floor(snapshot.elapsedSeconds / 3600) + 1}턴 · 왕국 시각</span>
+          <span className="hud-clock-label">{Math.floor(snapshot.elapsedSeconds / TURN_GAME_SECONDS) + 1}턴 · 왕국 시각</span>
           <time className="hud-game-time" aria-label="게임 경과 시간">{formatGameTime(snapshot.elapsedSeconds)}</time>
         </div>
         <div className="hud-time-controls" role="group" aria-label="턴 진행">
-          <button type="button" className="pause-button" onClick={() => { const result = runtime.endTurn(); setTurnError(result.ok ? "" : result.detail ?? "턴 진행 실패"); }}>턴 종료</button>
+          <button type="button" className="pause-button" disabled={!!snapshot.victory} onClick={() => { const result = runtime.endTurn(); setTurnError(result.ok ? "" : result.detail ?? "턴 진행 실패"); }}>턴 종료</button>
           {turnError && <span role="alert">{turnError}</span>}
         </div>
         <details className="hud-utility-menu">
@@ -115,7 +115,7 @@ export function TopBar({ settlementId }: { settlementId: string }) {
             const amount = runtimeState.turnSummary?.resourceChanges[key] ?? 0;
             return <span key={key}>{short} <strong>{amount > 0 ? "+" : ""}{format(amount)}</strong></span>;
           })}</div>
-          <span>전투 {runtimeState.turnSummary.battleCount}건 · AI 행동 {runtimeState.turnSummary.aiEventCount}건</span>
+          <span>전투 {runtimeState.turnSummary.battleCount}건 · AI 이벤트 {runtimeState.turnSummary.aiEventCount}건</span>
           <button type="button" onClick={runtime.clearTurnSummary}>확인</button>
         </section>
       )}
