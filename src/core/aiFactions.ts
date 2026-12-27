@@ -808,8 +808,7 @@ function dispatchAutonomousExpansion(
 
   const overlordId = (state.vassalRelations ?? []).find((relation) =>
     relation.vassalFactionId === factionId)?.overlordFactionId;
-  const distance = (territory: GameState["territories"][number]): number =>
-    Math.hypot(territory.position.x - capital.position.x, territory.position.y - capital.position.y);
+
   const targetPool = state.territories.filter((territory) =>
     (territory.ownerFactionId === null && (territory.kind === "village" || territory.kind === "ruin"))
     || (territory.ownerFactionId !== null
@@ -857,6 +856,8 @@ function dispatchAutonomousExpansion(
     }
   }
   if (!origin?.combatState) return state;
+  const distance = (territory: GameState["territories"][number]): number =>
+    Math.hypot(territory.position.x - origin.position.x, territory.position.y - origin.position.y);
   const retryPenalty = (territoryId: string): number => {
     const previous = latestVerifiedAICombatAssessment(state, factionId, territoryId);
     if (!previous) return 0;
