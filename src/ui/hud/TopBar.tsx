@@ -17,6 +17,8 @@ const TASK_GROUPS = [
   { key: "construction", label: "건설" },
   { key: "recruitment", label: "병력 모집" },
   { key: "transport", label: "자원 수송" },
+  { key: "combat", label: "전투" },
+  { key: "diplomacy", label: "외교" },
 ] as const;
 
 const RESOURCE_ORDER = [
