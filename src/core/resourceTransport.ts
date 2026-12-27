@@ -147,11 +147,19 @@ function addCargo(territory: TerritoryState, cargo: ResourceAmounts): TerritoryS
 }
 
 /** Advances convoys in stable ID order; arrival and return are deterministic and idempotent per tick. */
-export function tickResourceTransports(state: GameState, dtSeconds: number): GameState {
+export interface ResourceTransportEvent {
+  readonly transportId: string;
+  readonly factionId: string;
+  readonly settlementId: string;
+  readonly kind: "delivered" | "returned" | "lost";
+}
+
+export function tickResourceTransportsDetailed(state: GameState, dtSeconds: number): { state: GameState; events: ResourceTransportEvent[] } {
+  const events: ResourceTransportEvent[] = [];
   if (!Number.isFinite(dtSeconds) || dtSeconds < 0) {
     throw new Error("Transport delta must be a finite, non-negative number of seconds.");
   }
-  if (dtSeconds === 0 || !(state.resourceTransports?.length)) return state;
+  if (dtSeconds === 0 || !(state.resourceTransports?.length)) return { state, events };
   let territories = [...state.territories];
   const remaining: ResourceTransportState[] = [];
   const transports = [...state.resourceTransports].sort((a, b) => a.id.localeCompare(b.id));
@@ -169,15 +177,25 @@ export function tickResourceTransports(state: GameState, dtSeconds: number): Gam
     if (transport.status === "outbound") {
       if (destination?.ownerFactionId === transport.factionId && destination.economyState) {
         territories[destinationIndex] = addCargo(destination, transport.cargo);
+        events.push({ transportId: transport.id, factionId: transport.factionId, settlementId: transport.destinationSettlementId, kind: "delivered" });
       } else if (origin?.ownerFactionId === transport.factionId && origin.economyState) {
         remaining.push({ ...transport, status: "returning", remainingSeconds: transport.travelSeconds });
+      } else {
+        events.push({ transportId: transport.id, factionId: transport.factionId, settlementId: transport.destinationSettlementId, kind: "lost" });
       }
       continue;
     }
     if (origin?.ownerFactionId === transport.factionId && origin.economyState) {
       territories[originIndex] = addCargo(origin, transport.cargo);
+      events.push({ transportId: transport.id, factionId: transport.factionId, settlementId: transport.originSettlementId, kind: "returned" });
+    } else {
+      events.push({ transportId: transport.id, factionId: transport.factionId, settlementId: transport.originSettlementId, kind: "lost" });
     }
   }
 
-  return { ...state, territories, resourceTransports: remaining };
+  return { state: { ...state, territories, resourceTransports: remaining }, events };
+}
+
+export function tickResourceTransports(state: GameState, dtSeconds: number): GameState {
+  return tickResourceTransportsDetailed(state, dtSeconds).state;
 }
