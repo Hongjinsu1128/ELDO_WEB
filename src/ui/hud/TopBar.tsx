@@ -104,10 +104,21 @@ export function TopBar({ settlementId }: { settlementId: string }) {
               const contents = await file.text();
               if (!window.confirm("현재 게임을 선택한 저장 파일로 교체할까요?")) return;
               const imported = await runtime.importSave(contents);
-              setFileStatus(imported ? "저장 파일을 불러왔습니다. 게임은 일시정지 상태입니다." : "파일이 손상되었거나 저장에 실패했습니다. 현재 게임은 유지됩니다.");
+              setFileStatus(imported ? "저장 파일을 불러왔습니다. 게임을 불러왔습니다." : "파일이 손상되었거나 저장에 실패했습니다. 현재 게임은 유지됩니다.");
             } catch { setFileStatus("파일을 읽지 못했습니다. 현재 게임은 유지됩니다."); }
           }} />
       </div>
+      {runtimeState.turnSummary && (
+        <section className="hud-turn-summary" role="status" aria-live="polite">
+          <strong>{runtimeState.turnSummary.completedTurn}턴 정산</strong>
+          <div>{RESOURCE_ORDER.map(({ key, short }) => {
+            const amount = runtimeState.turnSummary?.resourceChanges[key] ?? 0;
+            return <span key={key}>{short} <strong>{amount > 0 ? "+" : ""}{format(amount)}</strong></span>;
+          })}</div>
+          <span>전투 {runtimeState.turnSummary.battleCount}건 · AI 행동 {runtimeState.turnSummary.aiEventCount}건</span>
+          <button type="button" onClick={runtime.clearTurnSummary}>확인</button>
+        </section>
+      )}
       {runtimeState.battleNotifications.length > 0 && (
         <section className="hud-battle-alert" role="alert" aria-live="assertive">
           <strong>턴 종료 — 전투 결과</strong>
