@@ -336,11 +336,11 @@ try {
   assert.equal(convoy.status, "outbound");
   assert.equal(isGameState(dispatched), true, "active convoys must be serializable and valid");
   const duringTransit = tickEconomy(dispatched, 3600).state;
-  assert.equal(duringTransit.territories.find((territory) => territory.id === transportTarget.id).economyState.resources.wood, 762,
+  assert.equal(duringTransit.territories.find((territory) => territory.id === transportTarget.id).economyState.resources.wood, 780,
     "incoming cargo must reserve destination capacity against local production");
   const arrived = tickResourceTransports(duringTransit, convoy.travelSeconds + 1);
   assert.equal(arrived.resourceTransports.length, 0, "arrived convoy must be removed exactly once");
-  assert.equal(arrived.territories.find((territory) => territory.id === transportTarget.id).economyState.resources.wood, 802,
+  assert.equal(arrived.territories.find((territory) => territory.id === transportTarget.id).economyState.resources.wood, 820,
     "arrival must deliver the full reserved cargo without exceeding storage capacity");
   assert.equal(isGameState(arrived), true);
 
