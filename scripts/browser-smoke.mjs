@@ -100,31 +100,15 @@ try {
   await page.getByRole("button", { name: "통치" }).click();
 
   const initial = await gameSeconds();
-  await page.waitForTimeout(1500);
-  const afterNormalSpeed = await gameSeconds();
-  if (afterNormalSpeed <= initial) throw new Error("1x did not advance game time");
-
-  await page.getByRole("button", { name: "일시정지" }).click();
-  const pausedAt = await gameSeconds();
   await page.waitForTimeout(1300);
-  const stillPausedAt = await gameSeconds();
-  if (stillPausedAt !== pausedAt) throw new Error("Game time advanced while paused");
-
-  await page.getByRole("button", { name: "재개" }).click();
-  await page.getByRole("button", { name: "5x" }).click();
-  const fiveXStart = await gameSeconds();
+  if (await gameSeconds() !== initial) throw new Error("Game time advanced without ending a turn");
+  await page.getByRole("button", { name: "턴 종료" }).click();
+  const advanced = await gameSeconds();
+  if (advanced - initial !== 3600) throw new Error("One turn must advance exactly 3600 seconds");
   await page.waitForTimeout(1300);
-  const fiveXEnd = await gameSeconds();
-  if (fiveXEnd - fiveXStart < 3) throw new Error("5x speed too slow: " + (fiveXEnd - fiveXStart) + "s in 1.3s");
-
-  await page.getByRole("button", { name: "20x" }).click();
-  const twentyXStart = await gameSeconds();
-  await page.waitForTimeout(1200);
-  const twentyXEnd = await gameSeconds();
-  if (twentyXEnd - twentyXStart < 10) throw new Error("20x speed too slow: " + (twentyXEnd - twentyXStart) + "s in 1.2s");
-
-  await page.getByRole("button", { name: "일시정지" }).click();
-  await page.getByRole("button", { name: "재개" }).waitFor();
+  if (await gameSeconds() !== advanced) throw new Error("Game time advanced without ending another turn");
+  await page.getByRole("button", { name: "턴 종료" }).click();
+  if (await gameSeconds() - advanced !== 3600) throw new Error("Second turn duration is incorrect");
   const savedTime = await gameSeconds();
   await page.locator(".hud-utility-menu summary").click();
   await page.getByRole("button", { name: "저장", exact: true }).click();
@@ -146,16 +130,14 @@ try {
   const restoredTime = await gameSeconds();
   if (restoredTime < savedTime) throw new Error("Save restore lost elapsed time: saved " + savedTime + ", restored " + restoredTime);
 
-  await page.getByRole("button", { name: "일시정지" }).click();
   await page.locator(".hud-utility-menu summary").click();
   page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "가져오기", exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles(exportedSavePath);
-  await page.getByText("저장 파일을 불러왔습니다. 게임은 일시정지 상태입니다.", { exact: true }).waitFor({ timeout: 5000 });
-  await page.getByRole("button", { name: "재개" }).waitFor();
+  await page.getByText("저장 파일을 불러왔습니다.", { exact: true }).waitFor({ timeout: 5000 });
+  await page.getByRole("button", { name: "턴 종료" }).waitFor();
 
   await page.getByRole("button", { name: "재개" }).waitFor();
-  await page.getByRole("button", { name: "1x" }).waitFor();
   await page.getByRole("button", { name: "세계 지도" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator(".map-host canvas").waitFor({ state: "visible" });
@@ -177,7 +159,7 @@ try {
 
   console.log(JSON.stringify({
     result: "PASS",
-    checks: ["new game", "60x60 world dimensions (3,600 tiles)", "original map background removed; diamond generated from tiles", "45-degree isometric map projection", "isometric tile hit testing", "Pixi world map canvas", "governance HUD and promotion requirements", "world chronicle panel and filters", "1x progression", "pause", "5x speed", "20x speed", "manual save", "portable save export", "reload restore", "portable save import", "keyboard map navigation", "mobile and tablet responsive layout"],
+    checks: ["new game", "60x60 world dimensions (3,600 tiles)", "original map background removed; diamond generated from tiles", "45-degree isometric map projection", "isometric tile hit testing", "Pixi world map canvas", "governance HUD and promotion requirements", "world chronicle panel and filters", "manual turn progression", "no passive time advancement", "manual save", "portable save export", "reload restore", "portable save import", "keyboard map navigation", "mobile and tablet responsive layout"],
     savedGameSeconds: savedTime,
     restoredGameSeconds: restoredTime,
   }, null, 2));
