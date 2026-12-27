@@ -5,6 +5,7 @@ import {
   importGameState,
   loadGame,
   saveGame,
+  TURN_GAME_SECONDS,
   type AIFactionEvent,
   type BattleResolvedEvent,
   type GameStore,
@@ -211,7 +212,7 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     state.set({
       ...state.getSnapshot(), screen: "ready", core: createGameStore(imported),
       loadResult: { kind: "loaded", state: imported }, saveStatus: "saved", saveResult: result,
-      turnSummary: null, paused: true, speed: 1, battleNotifications: [], battleHistory: [], vassalEvents: [],
+      turnSummary: null, paused: false, speed: 1, battleNotifications: [], battleHistory: [], vassalEvents: [],
     });
     ensureTimeLoop();
     return true;
@@ -236,7 +237,7 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
       const after = current.core.getSnapshot();
       const next = totals(after);
       const resourceChanges = Object.fromEntries(resourceKeys.map((key, i) => [key, next[i] - previous[i]])) as Record<(typeof resourceKeys)[number], number>;
-      const turnSummary: TurnSummary = { completedTurn: Math.floor(before.elapsedSeconds / 3600) + 1, resourceChanges, battleCount: result.report?.events.length ?? 0, aiEventCount: result.report?.vassalEvents?.length ?? 0 };
+      const turnSummary: TurnSummary = { completedTurn: Math.floor(before.elapsedSeconds / TURN_GAME_SECONDS) + 1, resourceChanges, battleCount: result.report?.events.length ?? 0, aiEventCount: result.report?.vassalEvents?.length ?? 0 };
       state.set({ ...latest, turnSummary, battleHistory: [...latest.battleHistory, ...(result.report?.events ?? [])], battleNotifications: [...latest.battleNotifications, ...(result.report?.events ?? [])], vassalEvents: [...latest.vassalEvents, ...(result.report?.vassalEvents ?? [])].slice(-50) });
     }
     return result;
