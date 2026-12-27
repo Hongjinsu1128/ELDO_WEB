@@ -96,9 +96,6 @@ export function createInitialState(options: NewGameOptions): GameState {
   const tierCycle = CAMPAIGN_BALANCE.neutralVillages.flatMap(tier => Array.from({length:tier.weight},()=>tier));
   const territoriesWithCombatState: TerritoryState[] = territories.map((territory): TerritoryState => {
     const isCapital = territory.kind === "capital" && territory.ownerFactionId !== null;
-    const spawn = isCapital
-      ? world.factionSpawns.find((entry) => entry.factionId === territory.ownerFactionId)
-      : undefined;
     const tile = world.tiles.find((entry) =>
       entry.x === territory.position.x && entry.y === territory.position.y);
     if (!tile) throw new Error(`Missing generated terrain for settlement ${territory.id}.`);
