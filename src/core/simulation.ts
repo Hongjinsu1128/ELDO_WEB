@@ -1,7 +1,7 @@
 import type { ImperialLegacyDefinition } from "./types";
 import { tickEconomy, type GameSpeed } from "./economy";
 import { tickQueues } from "./queues";
-import { tickResourceTransports } from "./resourceTransport";
+import { tickResourceTransportsDetailed } from "./resourceTransport";
 import { tickMarches, type MarchArrivalEvent } from "./march";
 import { ANCIENT_GUARDIAN_COUNT, claimTerritoryLegacy } from "./legacy";
 import { resolveMarchCombatV2 } from "./combatV2/runtime";
@@ -63,6 +63,7 @@ export interface SimulationTickResult {
   state: GameState;
   aiEvents: AIFactionEvent[];
   arrivals: MarchArrivalEvent[];
+  transportEvents: ReturnType<typeof tickResourceTransportsDetailed>["events"];
   queueCompletions: ReturnType<typeof tickQueues>["completions"];
   resolvedBattles: Array<{
     marchId: string;
@@ -92,7 +93,8 @@ export function tickSimulation(
 
   const economy = tickEconomy(initialState, options.dtSeconds, speed);
   const gameSeconds = options.dtSeconds * speed;
-  const transportState = tickResourceTransports(economy.state, gameSeconds);
+  const transport = tickResourceTransportsDetailed(economy.state, gameSeconds);
+  const transportState = transport.state;
   const queues = tickQueues(transportState, gameSeconds);
   const marches = tickMarches(queues.state, options.dtSeconds, speed);
 
@@ -194,6 +196,7 @@ export function tickSimulation(
     aiEvents: ai.events,
     arrivals: marches.events,
     queueCompletions: queues.completions,
+    transportEvents: transport.events,
     resolvedBattles,
   };
 }
