@@ -565,7 +565,7 @@ function queueAutonomousDecision(
   const capitalTroops = Object.values(capital.combatState!.localGarrison)
     .reduce<number>((sum, count) => sum + (count ?? 0), 0);
   const earlyProductionUpgrade: BuildingType | null =
-    capitalTroops >= 15 && ownedLocalSettlements(next, factionId).length === 1
+    capitalTroops >= 5 && ownedLocalSettlements(next, factionId).length === 1
     && (capital.combatState?.localBuildings.lumber_mill ?? 0) >= 1
     && (capital.combatState?.localBuildings.iron_mine ?? 0) >= 1
     && ((capital.combatState?.localBuildings.lumber_mill ?? 0) < 2
