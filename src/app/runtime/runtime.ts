@@ -246,11 +246,11 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
         for (const entry of completion.completedUnits)
           completedTasks.push(`${completion.settlementId}: ${entry.unitType} × ${entry.quantity} 모집 완료`);
       }
-      for (const convoy of before.resourceTransports ?? []) {
-        if (convoy.status !== "outbound" || !before.territories.some(t => t.id === convoy.originSettlementId && t.ownerFactionId === playerId)) continue;
-        const updated = (after.resourceTransports ?? []).find(t => t.id === convoy.id);
-        if (!updated || updated.status !== "outbound")
-          completedTasks.push(`${convoy.destinationSettlementId}: 자원 수송 도착`);
+      for (const event of result.report?.transportEvents ?? []) {
+        if (event.factionId !== playerId) continue;
+        if (event.kind === "delivered") completedTasks.push(`${event.settlementId}: 자원 수송 도착`);
+        if (event.kind === "returned") completedTasks.push(`${event.settlementId}: 자원 수송대 귀환`);
+        if (event.kind === "lost") completedTasks.push(`${event.settlementId}: 자원 수송 실패`);
       }
       const turnSummary: TurnSummary = { completedTasks, completedTurn: Math.floor(before.elapsedSeconds / TURN_GAME_SECONDS) + 1, resourceChanges, battleCount: result.report?.events.length ?? 0, aiEventCount: result.report?.vassalEvents?.length ?? 0 };
       state.set({ ...latest, turnSummary, battleHistory: [...latest.battleHistory, ...(result.report?.events ?? [])], battleNotifications: [...latest.battleNotifications, ...(result.report?.events ?? [])], vassalEvents: [...latest.vassalEvents, ...(result.report?.vassalEvents ?? [])].slice(-50) });
