@@ -1136,3 +1136,6 @@ button:disabled { filter: grayscale(.6); }
 .hud-turn-summary > button { justify-self: end; min-width: 80px; }
 .hud-time-controls .pause-button { min-width: 86px; padding: 9px 14px; background: #594321; border-color: #d7b86e; color: #fff0c8; font-weight: 700; }
 .hud-time-controls .pause-button:disabled { opacity: .45; cursor: not-allowed; }
+
+.hud-turn-tasks { margin: 0; padding: 10px 10px 10px 28px; max-height: 140px; overflow-y: auto; background: #182231; border-radius: 6px; font-size: 12px; }
+.hud-turn-tasks li + li { margin-top: 6px; }
