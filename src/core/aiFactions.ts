@@ -560,6 +560,19 @@ function queueAutonomousDecision(
     && !capital.economyState!.buildingQueue.some(entry => entry.buildingType === "lumber_mill");
   const needsIronProduction = (capital.combatState?.localBuildings.iron_mine ?? 0) < 1
     && !capital.economyState!.buildingQueue.some(entry => entry.buildingType === "iron_mine");
+  // After both first-tier mines exist, a cash-starved single capital upgrades
+  // its weakest recruitment input instead of cycling through unrelated facilities.
+  const earlyProductionUpgrade: BuildingType | null =
+    ownedLocalSettlements(next, factionId).length === 1
+    && (capital.combatState?.localBuildings.lumber_mill ?? 0) >= 1
+    && (capital.combatState?.localBuildings.iron_mine ?? 0) >= 1
+    && ((capital.combatState?.localBuildings.lumber_mill ?? 0) < 2
+      || (capital.combatState?.localBuildings.iron_mine ?? 0) < 2)
+    && ((capital.economyState?.resources.wood ?? 0) < 200
+      || (capital.economyState?.resources.iron ?? 0) < 150)
+      ? (capital.combatState?.localBuildings.lumber_mill ?? 0) <=
+        (capital.combatState?.localBuildings.iron_mine ?? 0) ? "lumber_mill" : "iron_mine"
+      : null;
   // Reserve the next affordable recruitment batch until at least ten local troops
   // exist. Spending the remaining wood on buildings can otherwise stall every
   // faction at five troops for hours.
@@ -627,6 +640,8 @@ function queueAutonomousDecision(
           ? "lumber_mill"
           : settlement.id === capital.id && needsIronProduction
             ? "iron_mine"
+          : settlement.id === capital.id && earlyProductionUpgrade
+            ? earlyProductionUpgrade
         : unlockedSpecialUnits.length > 0 && (localBuildings.legacy_hall ?? 0) < 1
           ? "legacy_hall"
           : needsLogisticsMarket
