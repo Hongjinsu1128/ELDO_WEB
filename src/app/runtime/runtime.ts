@@ -26,6 +26,7 @@ export interface TurnSummary {
   readonly resourceChanges: Readonly<Record<"wood" | "stone" | "iron" | "food" | "gold", number>>;
   readonly battleCount: number;
   readonly aiEventCount: number;
+  readonly completedTasks: readonly string[];
 }
 
 export interface RuntimeState {
@@ -237,7 +238,28 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
       const after = current.core.getSnapshot();
       const next = totals(after);
       const resourceChanges = Object.fromEntries(resourceKeys.map((key, i) => [key, next[i] - previous[i]])) as Record<(typeof resourceKeys)[number], number>;
-      const turnSummary: TurnSummary = { completedTurn: Math.floor(before.elapsedSeconds / TURN_GAME_SECONDS) + 1, resourceChanges, battleCount: result.report?.events.length ?? 0, aiEventCount: result.report?.vassalEvents?.length ?? 0 };
+      const completedTasks: string[] = [];
+      for (const oldTerritory of before.territories) {
+        if (oldTerritory.ownerFactionId !== playerId || !oldTerritory.economyState) continue;
+        const newTerritory = after.territories.find(t => t.id === oldTerritory.id);
+        if (!newTerritory || newTerritory.ownerFactionId !== playerId || !newTerritory.economyState) continue;
+        for (const entry of oldTerritory.economyState.buildingQueue) {
+          if (!newTerritory.economyState.buildingQueue.some(q => q.id === entry.id) &&
+              (newTerritory.combatState?.localBuildings[entry.buildingType] ?? 0) >= entry.targetLevel)
+            completedTasks.push(`${oldTerritory.id}: ${entry.buildingType} Lv.${entry.targetLevel} 건설 완료`);
+        }
+        for (const entry of oldTerritory.economyState.unitQueue) {
+          if (!newTerritory.economyState.unitQueue.some(q => q.id === entry.id))
+            completedTasks.push(`${oldTerritory.id}: ${entry.unitType} × ${entry.quantity} 모집 대기열 처리 완료`);
+        }
+      }
+      for (const convoy of before.resourceTransports ?? []) {
+        if (convoy.status !== "outbound") continue;
+        const updated = (after.resourceTransports ?? []).find(t => t.id === convoy.id);
+        if (!updated || updated.status !== "outbound")
+          completedTasks.push(`${convoy.destinationSettlementId}: 자원 수송 도착`);
+      }
+      const turnSummary: TurnSummary = { completedTasks, completedTurn: Math.floor(before.elapsedSeconds / TURN_GAME_SECONDS) + 1, resourceChanges, battleCount: result.report?.events.length ?? 0, aiEventCount: result.report?.vassalEvents?.length ?? 0 };
       state.set({ ...latest, turnSummary, battleHistory: [...latest.battleHistory, ...(result.report?.events ?? [])], battleNotifications: [...latest.battleNotifications, ...(result.report?.events ?? [])], vassalEvents: [...latest.vassalEvents, ...(result.report?.vassalEvents ?? [])].slice(-50) });
     }
     return result;
