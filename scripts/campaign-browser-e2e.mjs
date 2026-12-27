@@ -29,8 +29,6 @@ try {
   await page.getByRole("button", { name: "새 게임 시작" }).click();
   await page.locator(".hud-game-time").waitFor();
 
-  // Freeze the clock while selecting the target and issuing the real HUD command.
-  await page.getByRole("button", { name: "일시정지" }).click();
   const initialSave = await exportCampaign();
   const initial = initialSave.state;
   const player = initial.factions.find((faction) => !faction.aiControlled);
@@ -90,40 +88,21 @@ try {
 
   const spearmanInput = page.getByLabel(/창병 \(출발 거점 5\)/);
   await spearmanInput.fill("5");
-  await page.getByRole("button", { name: "20x", exact: true }).click();
   await page.getByRole("button", { name: "선택 정착지에서 출정" }).click();
-  await page.getByText(new RegExp(target.id + " 방향으로 ASSAULT 출정했습니다\\." )).waitFor();
-  // Read the actual persisted route duration rather than assuming every generated
-  // neutral village is reachable within a fixed one-hour wall-clock window.
+  await page.getByText(new RegExp(target.id + " 방향으로 ASSAULT 출정했습니다\\.")).waitFor();
   const dispatchedState = (await exportCampaign()).state;
   const dispatchedMarch = dispatchedState.marches.find((march) => march.factionId === player.id
     && march.status === "outbound" && march.destination.x === target.position.x
     && march.destination.y === target.position.y);
   assert.ok(dispatchedMarch, "the player assault must persist an outbound march");
-  const battleWaitMs = Math.ceil(dispatchedMarch.remainingSeconds / 20 * 1000) + 60000;
-  await page.getByRole("button", { name: "재개" }).click();
-
   await page.getByRole("button", { name: "연대기" }).click();
-  // Chronicle renders immutable settlement names/coordinates, not internal IDs.
-  // Match the persisted territory snapshot label and the event type instead.
   const targetLocationLabel = `마을 (${target.position.x}, ${target.position.y})`;
-  const targetBattle = page.locator('.chronicle-list li[data-event-type="battle_resolved"]')
-    .filter({ hasText: targetLocationLabel });
-  const targetCapture = page.locator('.chronicle-list li[data-event-type="territory_captured"]')
-    .filter({ hasText: targetLocationLabel });
-  const battleDeadline = Date.now() + battleWaitMs;
-  let battleText = "";
-  while (Date.now() < battleDeadline) {
-    if (await targetBattle.count()) {
-      battleText = await targetBattle.first().innerText();
-      break;
-    }
-    // Runtime automatically pauses at 20x whenever any faction resolves a
-    // battle. The HUD exposes those events in Chronicle rather than a toast.
-    const resume = page.getByRole("button", { name: "재개" });
-    if (await resume.isVisible().catch(() => false)) await resume.click();
-    await page.waitForTimeout(250);
+  const targetBattle = page.locator('.chronicle-list li[data-event-type="battle_resolved"]').filter({ hasText: targetLocationLabel });
+  const targetCapture = page.locator('.chronicle-list li[data-event-type="territory_captured"]').filter({ hasText: targetLocationLabel });
+  for (let turn = 0; turn < Math.ceil(dispatchedMarch.remainingSeconds / 3600) + 1 && !(await targetBattle.count()); turn++) {
+    await page.getByRole("button", { name: "턴 종료" }).click();
   }
+  const battleText = await targetBattle.count() ? await targetBattle.first().innerText() : "";
   assert.ok(battleText.includes(targetLocationLabel),
     "no Chronicle battle event arrived for selected neutral village " + targetLocationLabel);
   assert.ok(battleText.includes("승리"), "successful assault must report an attacker victory");
@@ -164,14 +143,9 @@ try {
   }
 
   async function advanceGame(seconds) {
-    const deadline = Date.now() + seconds * 1000;
-    while (Date.now() < deadline) {
-      // Battle notifications intentionally remain visible until acknowledged.
-      // Dismiss them before resuming or interacting with controls beneath the sticky HUD.
+    for (let turn = 0; turn < Math.ceil(seconds / 3600); turn++) {
       await dismissBattleAlert();
-      const resume = page.getByRole("button", { name: "재개" });
-      if (await resume.isVisible().catch(() => false)) await resume.click();
-      await page.waitForTimeout(200);
+      await page.getByRole("button", { name: "턴 종료" }).click();
     }
     await dismissBattleAlert();
   }
@@ -209,7 +183,7 @@ try {
     await page.getByLabel(/수송 수량/).fill(String(amount));
     await page.getByRole("button", { name: "자원 수송 출발" }).click();
     await page.getByText(new RegExp("수송을 시작했습니다")).waitFor();
-    await advanceGame(Math.ceil(transportTravelSeconds / 20) + 2);
+    await advanceGame(transportTravelSeconds);
     logisticsState = (await exportCampaign()).state;
     const destination = logisticsState.territories.find((territory) => territory.id === target.id);
     assert.ok(destination?.economyState.resources[resource] >= (resource === "food" ? 1 : amount),
