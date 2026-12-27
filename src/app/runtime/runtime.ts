@@ -44,6 +44,7 @@ export interface Runtime {
   importSave(contents: string): Promise<boolean>;
   setPaused(paused: boolean): void;
   setSpeed(speed: RuntimeGameSpeed): void;
+  endTurn(): import("../../core").CommandResult;
   clearBattleNotifications(): void;
 }
 
@@ -70,96 +71,8 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
   });
   const ui = createUiStore();
 
-  let frameHandle: number | null = null;
-  let lastFrameTimestamp: number | null = null;
-  let accumulatedRealSeconds = 0;
-  let loopCore: GameStore | null = null;
-
-  const stopTimeLoop = (): void => {
-    if (frameHandle !== null && typeof window !== "undefined") {
-      window.cancelAnimationFrame(frameHandle);
-    }
-    frameHandle = null;
-    lastFrameTimestamp = null;
-    accumulatedRealSeconds = 0;
-    loopCore = null;
-  };
-
-  const ensureTimeLoop = (): void => {
-    const initial = state.getSnapshot();
-    if (initial.screen !== "ready" || !initial.core || typeof window === "undefined") {
-      stopTimeLoop();
-      return;
-    }
-    if (loopCore !== initial.core) {
-      stopTimeLoop();
-      loopCore = initial.core;
-    }
-    if (frameHandle !== null) return;
-
-    const onFrame = (timestamp: number): void => {
-      frameHandle = null;
-      const current = state.getSnapshot();
-      if (current.screen !== "ready" || !current.core || current.core !== loopCore) {
-        stopTimeLoop();
-        return;
-      }
-
-      const campaign = current.core.getSnapshot();
-      if (campaign.victory || isPlayerDefeated(campaign)) {
-        state.set({ ...current, paused: true });
-        stopTimeLoop();
-        return;
-      }
-
-      if (lastFrameTimestamp === null) {
-        lastFrameTimestamp = timestamp;
-      } else {
-        const frameDelta = Math.max(
-          0,
-          Math.min((timestamp - lastFrameTimestamp) / 1000, MAX_FRAME_DELTA_SECONDS),
-        );
-        lastFrameTimestamp = timestamp;
-
-        if (current.paused) {
-          accumulatedRealSeconds = 0;
-        } else {
-          accumulatedRealSeconds += frameDelta;
-          if (accumulatedRealSeconds >= FRAME_DISPATCH_INTERVAL_SECONDS) {
-            const dtSeconds = accumulatedRealSeconds;
-            accumulatedRealSeconds = 0;
-            const result = current.core.dispatch({
-              type: "AdvanceTick",
-              dtSeconds,
-              speed: current.speed,
-            });
-            if (result.ok && (result.report?.events.length || result.report?.vassalEvents?.length)) {
-              const latest = state.getSnapshot();
-              const autoPause = current.speed === 4 && (result.report?.events.length ?? 0) > 0;
-              state.set({
-                ...latest,
-                battleHistory: [...latest.battleHistory, ...(result.report?.events ?? [])],
-                vassalEvents: [...latest.vassalEvents, ...(result.report?.vassalEvents ?? [])].slice(-50),
-                ...(autoPause ? {
-                  paused: true,
-                  battleNotifications: [...latest.battleNotifications, ...(result.report?.events ?? [])],
-                } : {}),
-              });
-              if (autoPause) {
-                // Do not accumulate wall-clock time while the automatic pause is being applied.
-                lastFrameTimestamp = null;
-                accumulatedRealSeconds = 0;
-              }
-            }
-          }
-        }
-      }
-
-      frameHandle = window.requestAnimationFrame(onFrame);
-    };
-
-    frameHandle = window.requestAnimationFrame(onFrame);
-  };
+  const stopTimeLoop = (): void => {};
+  const ensureTimeLoop = (): void => {};
 
   const boot = async (): Promise<void> => {
     stopTimeLoop();
@@ -244,8 +157,6 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     if (current.screen !== "ready" || current.paused === paused) return;
     state.set({ ...current, paused });
     // Do not count the time spent between the control click and the next animation frame.
-    lastFrameTimestamp = null;
-    accumulatedRealSeconds = 0;
     ensureTimeLoop();
   };
 
@@ -254,8 +165,6 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     const current = state.getSnapshot();
     if (current.screen !== "ready" || current.speed === speed) return;
     state.set({ ...current, speed });
-    lastFrameTimestamp = null;
-    accumulatedRealSeconds = 0;
     ensureTimeLoop();
   };
 
@@ -297,11 +206,22 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     return true;
   };
 
+  const endTurn = (): import("../../core").CommandResult => {
+    const current = state.getSnapshot();
+    if (current.screen !== "ready" || !current.core) return { ok: false, reason: "rejected", detail: "게임이 준비되지 않았습니다." };
+    const result = current.core.dispatch({ type: "AdvanceTurn" });
+    if (result.ok) {
+      const latest = state.getSnapshot();
+      state.set({ ...latest, battleHistory: [...latest.battleHistory, ...(result.report?.events ?? [])], battleNotifications: [...latest.battleNotifications, ...(result.report?.events ?? [])], vassalEvents: [...latest.vassalEvents, ...(result.report?.vassalEvents ?? [])].slice(-50) });
+    }
+    return result;
+  };
+
   const clearBattleNotifications = (): void => {
     const current = state.getSnapshot();
     if (current.battleNotifications.length === 0) return;
     state.set({ ...current, battleNotifications: [] });
   };
 
-  return { state, ui, boot, startNewGame, save, exportSave, importSave, setPaused, setSpeed, clearBattleNotifications };
+  return { state, ui, boot, startNewGame, save, exportSave, importSave, setPaused, setSpeed, endTurn, clearBattleNotifications };
 }
