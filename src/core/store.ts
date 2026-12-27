@@ -46,7 +46,6 @@ function reduce(
           const tick = tickSimulation(next, { dtSeconds: stepSeconds, speed: 1, imperialLegacies });
           next = tick.state;
           vassalEvents.push(...tick.aiEvents);
-          if (next.victory || isPlayerDefeated(next)) break;
           for (const battle of tick.resolvedBattles) {
             events.push({
               type: "battle_resolved",
@@ -60,6 +59,7 @@ function reduce(
               defenderLosses: battle.defenderLosses,
             });
           }
+          if (next.victory || isPlayerDefeated(next)) break;
         }
         return { state: next, ...(events.length > 0 || vassalEvents.length > 0
           ? { report: { events, ...(vassalEvents.length > 0 ? { vassalEvents } : {}) } } : {}) };
