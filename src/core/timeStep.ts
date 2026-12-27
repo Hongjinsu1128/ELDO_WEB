@@ -6,6 +6,8 @@ import type { GameSpeed } from "./economy";
  * must be split to keep AI/economy behavior independent of speed and frame rate.
  * PROVISIONAL (T-016 decision T1): changing it changes the outcome of a seeded game.
  */
+export const TURN_GAME_SECONDS = 3600;
+
 export const MAX_SIMULATION_STEP_GAME_SECONDS = 60;
 
 /** Largest span one `AdvanceTick` command may advance (T7), in game seconds (one game day). */
