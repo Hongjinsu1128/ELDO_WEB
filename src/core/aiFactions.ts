@@ -840,16 +840,30 @@ function dispatchAutonomousExpansion(
     || a.id.localeCompare(b.id))[0];
   if (!target) return state;
 
-  const units: Record<string, number> = {};
-  for (const [unitType, garrison] of Object.entries(origin.combatState.localGarrison).sort(([a], [b]) => a.localeCompare(b))) {
-    if (unitType === "imperial_guard") continue;
-    const available = Object.entries(origin.combatState.localGarrison)
-      .filter(([id]) => id !== "imperial_guard").reduce((sum, [, count]) => sum + (count ?? 0), 0);
-    const effectiveShare = available > 0 ? Math.max(dispatchShare, (available - 5) / available) : dispatchShare;
-    const amount = Math.floor((garrison ?? 0) * effectiveShare);
-    if (amount > 0) units[unitType] = amount;
+  const eligible = Object.entries(origin.combatState.localGarrison)
+    .filter(([unitType, count]) => unitType !== "imperial_guard" && (count ?? 0) > 0)
+    .map(([unitType, count]) => ({ unitType, count: count ?? 0 }))
+    .sort((a, b) => a.unitType.localeCompare(b.unitType));
+  const available = eligible.reduce((sum, entry) => sum + entry.count, 0);
+  const defenders = Object.values(target.combatState?.localGarrison ?? {})
+    .reduce<number>((sum, count) => sum + (count ?? 0), 0);
+  const required = Math.max(5, defenders * 2);
+  const desired = Math.max(Math.floor(available * dispatchShare), required);
+  // Keep at least five troops at the origin; never dispatch more than needed
+  // merely because the garrison is large.
+  if (desired > available - 5) return state;
+  const allocations = eligible.map((entry) => {
+    const exact = entry.count * desired / available;
+    return { ...entry, amount: Math.floor(exact), remainder: exact - Math.floor(exact) };
+  });
+  let remaining = desired - allocations.reduce((sum, entry) => sum + entry.amount, 0);
+  for (const entry of [...allocations].sort((a, b) =>
+    b.remainder - a.remainder || a.unitType.localeCompare(b.unitType))) {
+    if (remaining <= 0) break;
+    if (entry.amount < entry.count) { entry.amount++; remaining--; }
   }
-  if (Object.values(units).reduce((sum, count) => sum + count, 0) < 5) return state;
+  const units: Record<string, number> = {};
+  for (const entry of allocations) if (entry.amount > 0) units[entry.unitType] = entry.amount;
   const result = executeFactionCommand(state, {
     type: "DispatchMarch",
     marchId: `ai-expansion-${factionId}-${target.id}-${Math.floor(now)}`,
