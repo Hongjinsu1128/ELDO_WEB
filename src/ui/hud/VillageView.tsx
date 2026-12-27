@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BUILDING_DEFINITIONS, type BuildingType } from "../../core";
+import { BUILDING_DEFINITIONS, type BuildingType , TURN_GAME_SECONDS } from "../../core";
 import { RESOURCE_PRODUCTION_PER_LEVEL } from "../../core";
 import { useGameSnapshot, useUiState } from "../hooks/useGame";
 
@@ -79,7 +79,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
           </div>
           {selectedResourceSite && <section className="village-field-detail" aria-label="선택한 생산지 정보">
             <div><strong>{BUILDING_DEFINITIONS[selectedResourceSite.building].name}</strong><small>{selectedResourceSite.note} · 현재 레벨 {selectedResourceLevel}</small></div>
-            <span>{selectedResourceSite.building === "trading_post" ? "교환·수송 전용" : `생산 +${number(selectedResourceLevel * (RESOURCE_PRODUCTION_PER_LEVEL[selectedResourceSite.building] ?? 0) * productionMultiplier)}/시간`}</span>
+            <span>{selectedResourceSite.building === "trading_post" ? "교환·수송 전용" : `생산 +${number(selectedResourceLevel * (RESOURCE_PRODUCTION_PER_LEVEL[selectedResourceSite.building] ?? 0) * productionMultiplier)}/턴`}</span>
             {selectedResourceQueue && <small>건설 중 · {Math.floor(selectedResourceQueue.remainingSeconds / 60)}분 {Math.ceil(selectedResourceQueue.remainingSeconds % 60)}초 남음</small>}
           </section>}
           <section className="village-first-steps" aria-label="첫 영지 개척 목표" hidden>
