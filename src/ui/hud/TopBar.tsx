@@ -78,7 +78,7 @@ export function TopBar({ settlementId }: { settlementId: string }) {
       </div>
       <div className="hud-top-actions">
         <div className="hud-clock">
-          <span className="hud-clock-label">왕국 시각</span>
+          <span className="hud-clock-label">{Math.floor(snapshot.elapsedSeconds / 3600) + 1}턴 · 왕국 시각</span>
           <time className="hud-game-time" aria-label="게임 경과 시간">{formatGameTime(snapshot.elapsedSeconds)}</time>
         </div>
         <div className="hud-time-controls" role="group" aria-label="턴 진행">
