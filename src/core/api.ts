@@ -38,6 +38,7 @@ export interface BattleResolvedEvent {
 
 export interface CommandReport {
   readonly events: readonly BattleResolvedEvent[];
+  readonly queueCompletions?: readonly import("./queues").QueueCompletion[];
   readonly vassalEvents?: readonly AIFactionEvent[];
 }
 
