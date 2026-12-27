@@ -13,6 +13,12 @@ function formatGameTime(totalSeconds: number): string {
   return `${h}시간 ${String(m).padStart(2, "0")}분 ${String(s % 60).padStart(2, "0")}초`;
 }
 
+const TASK_GROUPS = [
+  { key: "construction", label: "건설" },
+  { key: "recruitment", label: "병력 모집" },
+  { key: "transport", label: "자원 수송" },
+] as const;
+
 const RESOURCE_ORDER = [
   { key: "wood", asset: "wood", short: "목재" },
   { key: "stone", asset: "stone", short: "석재" },
@@ -116,9 +122,17 @@ export function TopBar({ settlementId }: { settlementId: string }) {
             return <span key={key}>{short} <strong>{amount > 0 ? "+" : ""}{format(amount)}</strong></span>;
           })}</div>
           {runtimeState.turnSummary.completedTasks.length > 0 && (
-            <ul className="hud-turn-tasks">
-              {runtimeState.turnSummary.completedTasks.map((task, index) => <li key={index}>{task}</li>)}
-            </ul>
+            <div className="hud-turn-tasks">
+              {TASK_GROUPS.map(({ key, label }) => {
+                const tasks = runtimeState.turnSummary?.completedTasks.filter(task => task.category === key) ?? [];
+                return tasks.length > 0 && (
+                  <div key={key}>
+                    <strong>{label} ({tasks.length})</strong>
+                    <ul>{tasks.map((task, index) => <li key={index}>{task.message}</li>)}</ul>
+                  </div>
+                );
+              })}
+            </div>
           )}
           <span>전투 {runtimeState.turnSummary.battleCount}건 · AI 이벤트 {runtimeState.turnSummary.aiEventCount}건</span>
           <button type="button" onClick={runtime.clearTurnSummary}>확인</button>
