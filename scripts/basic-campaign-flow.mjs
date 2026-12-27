@@ -206,7 +206,7 @@ try {
     factionId: player.id,
     originSettlementId: capital.id,
     destinationSettlementId: target.id,
-    cargo: { wood: 300, stone: 100, iron: 150, food: 150 },
+    cargo: { wood: 300, stone: 100, iron: 100 },
     transportId: "campaign-flow-captured-village-military-supply",
   });
   assert.equal(militarySupply.ok, true,
@@ -215,6 +215,21 @@ try {
     item.id === "campaign-flow-captured-village-military-supply");
   assert.ok(militaryConvoy, "the military supply convoy must enter transit");
   advance(militaryConvoy.remainingSeconds);
+  // Market level 1 carries at most 500 total resources per convoy.
+  const secondMilitarySupply = store.dispatch({
+    type: "DispatchResourceTransport",
+    factionId: player.id,
+    originSettlementId: capital.id,
+    destinationSettlementId: target.id,
+    cargo: { iron: 50, food: 150 },
+    transportId: "campaign-flow-captured-village-military-supply-2",
+  });
+  assert.equal(secondMilitarySupply.ok, true,
+    secondMilitarySupply.detail ?? "second military supply convoy rejected");
+  const secondMilitaryConvoy = store.getSnapshot().resourceTransports.find((item) =>
+    item.id === "campaign-flow-captured-village-military-supply-2");
+  assert.ok(secondMilitaryConvoy);
+  advance(secondMilitaryConvoy.remainingSeconds);
   const suppliedMilitaryVillage = store.getSnapshot().territories.find((territory) => territory.id === target.id);
   assert.equal(suppliedMilitaryVillage.economyState.resources.wood, 370,
     "the captured village must receive its additional local wood supply");
