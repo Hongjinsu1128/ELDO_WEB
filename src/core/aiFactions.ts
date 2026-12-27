@@ -603,15 +603,22 @@ function queueAutonomousDecision(
     .sort((a, b) => Number(a.kind === "capital") - Number(b.kind === "capital")
       || a.id.localeCompare(b.id));
   for (const settlement of localRecruitment) {
-    const result = executeFactionCommand(next, {
-      type: "EnqueueUnitTraining", factionId, unitType: "spearman",
-      quantity: trainingBatchSize,
-      queueId: `ai-training-${factionId}-${Math.floor(now)}-${settlement.id}`,
-      settlementId: settlement.id,
-    });
-    if (result.ok) return { state: result.state, events: [{
-      kind: "ai_training_queued", factionId, unitType: "spearman", quantity: trainingBatchSize,
-    }] };
+    const garrisonSize = Object.values(settlement.combatState!.localGarrison)
+      .reduce<number>((sum, count) => sum + (count ?? 0), 0);
+    const maximumBatch = Math.min(trainingBatchSize, 15 - garrisonSize);
+    // Try the largest affordable batch first. A fixed five-unit minimum can
+    // permanently strand a low-production capital despite sufficient stock for one unit.
+    for (let quantity = maximumBatch; quantity >= 1; quantity--) {
+      const result = executeFactionCommand(next, {
+        type: "EnqueueUnitTraining", factionId, unitType: "spearman",
+        quantity,
+        queueId: `ai-training-${factionId}-${Math.floor(now)}-${settlement.id}`,
+        settlementId: settlement.id,
+      });
+      if (result.ok) return { state: result.state, events: [{
+        kind: "ai_training_queued", factionId, unitType: "spearman", quantity,
+      }] };
+    }
   }
   // A single-capital faction reserves recruitment resources; newly expanded
   // factions must still be able to establish local recruitment and logistics.
