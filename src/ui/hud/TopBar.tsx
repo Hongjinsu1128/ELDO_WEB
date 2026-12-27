@@ -115,6 +115,11 @@ export function TopBar({ settlementId }: { settlementId: string }) {
             const amount = runtimeState.turnSummary?.resourceChanges[key] ?? 0;
             return <span key={key}>{short} <strong>{amount > 0 ? "+" : ""}{format(amount)}</strong></span>;
           })}</div>
+          {runtimeState.turnSummary.completedTasks.length > 0 && (
+            <ul className="hud-turn-tasks">
+              {runtimeState.turnSummary.completedTasks.map((task, index) => <li key={index}>{task}</li>)}
+            </ul>
+          )}
           <span>전투 {runtimeState.turnSummary.battleCount}건 · AI 이벤트 {runtimeState.turnSummary.aiEventCount}건</span>
           <button type="button" onClick={runtime.clearTurnSummary}>확인</button>
         </section>
