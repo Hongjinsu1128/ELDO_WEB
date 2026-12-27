@@ -8,6 +8,7 @@ export type { NewGameOptions } from "./newGame";
 export type { BuildingType, UnitType, ResourceType, WorldTileState, ClimateZone } from "./types";
 
 export { createGameStore, isValidGameState } from "./store";
+export { TURN_GAME_SECONDS } from "./timeStep";
 export { exportGameState, importGameState } from "./storage";
 export { createInitialState, PROVISIONAL_START_RESOURCES, getFactionDisplayName } from "./newGame";
 export { loadGame, saveGame } from "./persistence";
