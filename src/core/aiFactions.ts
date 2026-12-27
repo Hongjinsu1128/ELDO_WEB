@@ -575,6 +575,10 @@ function queueAutonomousDecision(
       ? (capital.combatState?.localBuildings.lumber_mill ?? 0) <=
         (capital.combatState?.localBuildings.iron_mine ?? 0) ? "lumber_mill" : "iron_mine"
       : null;
+  // Construction and training have independent queues. Reserve production costs
+  // only while the capital can actually start a production building.
+  const reserveCapitalProduction = capital.economyState!.buildingQueue.length === 0
+    && (needsWoodProduction || needsIronProduction || earlyProductionUpgrade !== null);
   // Reserve the next affordable recruitment batch until at least ten local troops
   // exist. Spending the remaining wood on buildings can otherwise stall every
   // faction at five troops for hours.
@@ -596,7 +600,7 @@ function queueAutonomousDecision(
   const deferRecruitmentForMarket = needsFirstMarket && decisionSlot % 2 !== 0;
   const localRecruitment = deferRecruitmentForMarket ? [] : ownedSettlementsForPriority
     .filter((settlement) => (settlement.combatState!.localBuildings.barracks ?? 0) > 0
-      && !(settlement.id === capital.id && (needsWoodProduction || needsIronProduction || earlyProductionUpgrade !== null))
+      && !(settlement.id === capital.id && reserveCapitalProduction)
       && settlement.economyState!.unitQueue.length === 0
       && Object.values(settlement.combatState!.localGarrison)
         .reduce<number>((sum, count) => sum + (count ?? 0), 0) < 15)
@@ -626,8 +630,8 @@ function queueAutonomousDecision(
   // Once the queue is empty, reserve resources for the next expansion batch.
   const hasPendingRecruitment = ownedSettlementsForPriority.some((settlement) =>
     settlement.economyState!.unitQueue.length > 0);
-  const prioritizeRecruitment = !needsBasicBarracks && !needsWoodProduction && !needsIronProduction
-    && !needsVillageBarracks && !deferRecruitmentForMarket && !earlyProductionUpgrade
+  const prioritizeRecruitment = !needsBasicBarracks && !reserveCapitalProduction
+    && !needsVillageBarracks && !deferRecruitmentForMarket
     && !hasPendingRecruitment && (needsExpansionForce || decisionSlot % 2 === 0);
   if (!prioritizeRecruitment) {
     // Keep the capital first, then let captured settlements develop from their own
@@ -677,8 +681,7 @@ function queueAutonomousDecision(
   const recruitmentSettlements = ownedLocalSettlements(next, factionId)
     // The fallback must honor the same capital reserve as the primary path.
     .filter((settlement) => settlement.economyState!.unitQueue.length === 0
-      && !(settlement.id === capital.id && (prioritizeRecruitment || needsWoodProduction
-        || needsIronProduction || earlyProductionUpgrade !== null)))
+      && !(settlement.id === capital.id && (prioritizeRecruitment || reserveCapitalProduction)))
     .sort((a, b) => {
       const count = (settlement: typeof a) => Object.values(settlement.combatState!.localGarrison)
         .reduce<number>((sum, value) => sum + (value ?? 0), 0);
