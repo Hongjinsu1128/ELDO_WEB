@@ -562,8 +562,10 @@ function queueAutonomousDecision(
     && !capital.economyState!.buildingQueue.some(entry => entry.buildingType === "iron_mine");
   // After both first-tier mines exist, a cash-starved single capital upgrades
   // its weakest recruitment input instead of cycling through unrelated facilities.
+  const capitalTroops = Object.values(capital.combatState!.localGarrison)
+    .reduce<number>((sum, count) => sum + (count ?? 0), 0);
   const earlyProductionUpgrade: BuildingType | null =
-    ownedLocalSettlements(next, factionId).length === 1
+    capitalTroops >= 15 && ownedLocalSettlements(next, factionId).length === 1
     && (capital.combatState?.localBuildings.lumber_mill ?? 0) >= 1
     && (capital.combatState?.localBuildings.iron_mine ?? 0) >= 1
     && ((capital.combatState?.localBuildings.lumber_mill ?? 0) < 2
@@ -579,7 +581,7 @@ function queueAutonomousDecision(
   const needsExpansionForce = ownedLocalSettlements(next, factionId).some((settlement) =>
     (settlement.combatState?.localBuildings.barracks ?? 0) > 0
     && Object.entries(settlement.combatState?.localGarrison ?? {})
-      .reduce((sum, [unit, count]) => unit === "imperial_guard" ? sum : sum + (count ?? 0), 0) < 10);
+      .reduce((sum, [unit, count]) => unit === "imperial_guard" ? sum : sum + (count ?? 0), 0) < 15);
   const ownedSettlementsForPriority = ownedLocalSettlements(next, factionId);
   const needsVillageBarracks = ownedSettlementsForPriority.some((settlement) =>
     settlement.kind !== "capital"
@@ -597,7 +599,7 @@ function queueAutonomousDecision(
       && !(earlyProductionUpgrade && settlement.id === capital.id)
       && settlement.economyState!.unitQueue.length === 0
       && Object.values(settlement.combatState!.localGarrison)
-        .reduce<number>((sum, count) => sum + (count ?? 0), 0) < 10)
+        .reduce<number>((sum, count) => sum + (count ?? 0), 0) < 15)
     .sort((a, b) => Number(a.kind === "capital") - Number(b.kind === "capital")
       || a.id.localeCompare(b.id));
   for (const settlement of localRecruitment) {
