@@ -864,9 +864,11 @@ function dispatchAutonomousExpansion(
   };
   const target = [...candidates].sort((a, b) =>
     retryPenalty(a.id) - retryPenalty(b.id)
+    // All neutral candidates already meet the force threshold. Prefer the
+    // nearest viable village so the first expansion does not waste travel time.
+    || distance(a) - distance(b)
     || Object.values(a.combatState?.localGarrison ?? {}).reduce<number>((sum, count) => sum + (count ?? 0), 0)
       - Object.values(b.combatState?.localGarrison ?? {}).reduce<number>((sum, count) => sum + (count ?? 0), 0)
-    || distance(a) - distance(b)
     || a.id.localeCompare(b.id))[0];
   if (!target) return state;
 
