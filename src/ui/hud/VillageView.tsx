@@ -80,7 +80,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
           {selectedResourceSite && <section className="village-field-detail" aria-label="선택한 생산지 정보">
             <div><strong>{BUILDING_DEFINITIONS[selectedResourceSite.building].name}</strong><small>{selectedResourceSite.note} · 현재 레벨 {selectedResourceLevel}</small></div>
             <span>{selectedResourceSite.building === "trading_post" ? "교환·수송 전용" : `생산 +${number(selectedResourceLevel * (RESOURCE_PRODUCTION_PER_LEVEL[selectedResourceSite.building] ?? 0) * productionMultiplier)}/턴`}</span>
-            {selectedResourceQueue && <small>건설 중 · {Math.floor(selectedResourceQueue.remainingSeconds / 60)}분 {Math.ceil(selectedResourceQueue.remainingSeconds % 60)}초 남음</small>}
+            {selectedResourceQueue && <small>건설 중 · {Math.max(1, Math.ceil(selectedResourceQueue.remainingSeconds / TURN_GAME_SECONDS))}턴 남음</small>}
           </section>}
           <section className="village-first-steps" aria-label="첫 영지 개척 목표" hidden>
             <div className="village-steps-heading"><span>YOUR FIRST SEASON</span><strong>첫 영지 개척</strong></div>
@@ -107,7 +107,7 @@ export function VillageView({ selectedBuilding, onSelectBuilding, settlementId }
           <footer className="village-town-legend"><span>시설을 선택해 건설 정보를 확인하세요.</span></footer>
         </section>
       </div>
-      <section className="village-construction-queue" aria-label="건설 대기열"><strong>건설 대기열</strong>{activeSettlement.economyState.buildingQueue.length === 0 ? <span>진행 중인 건설 없음</span> : activeSettlement.economyState.buildingQueue.map(entry => <span key={entry.id}>{BUILDING_DEFINITIONS[entry.buildingType].name} Lv.{entry.targetLevel} · {Math.ceil(entry.remainingSeconds / 60)}분</span>)}</section>
+      <section className="village-construction-queue" aria-label="건설 대기열"><strong>건설 대기열</strong>{activeSettlement.economyState.buildingQueue.length === 0 ? <span>진행 중인 건설 없음</span> : activeSettlement.economyState.buildingQueue.map(entry => <span key={entry.id}>{BUILDING_DEFINITIONS[entry.buildingType].name} Lv.{entry.targetLevel} · {Math.max(1, Math.ceil(entry.remainingSeconds / TURN_GAME_SECONDS))}턴</span>)}</section>
     </section>
   );
 }
