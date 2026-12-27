@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import {
   BUILDING_DEFINITIONS, BUILDING_QUEUE_RULES, UNIT_DEFINITIONS, UNIT_QUEUE_RULES, RESOURCE_TRANSPORT_RULES,
   checkCoronationEligibility, type BuildingType, type UnitType, type Command,
-} from "../../core";
+, TURN_GAME_SECONDS } from "../../core";
 import { useRuntime } from "../../app/runtime/RuntimeContext";
 import type { AIFactionEvent } from "../../core";
 import { GovernancePanel } from "./GovernancePanel";
@@ -55,8 +55,7 @@ function formatCost(cost: Record<string, number | undefined>): string {
     .map(([key, amount]) => `${RESOURCE_NAMES[key] ?? key} ${amount}`).join(" · ");
 }
 function formatDuration(seconds: number): string {
-  const minutes = Math.ceil(seconds / 60);
-  return minutes > 0 ? `${minutes}분` : `${seconds}초`;
+  return `${Math.max(1, Math.ceil(seconds / TURN_GAME_SECONDS))}턴`;
 }
 
 export function SidePanel({ activeTab, selectedBuilding, settlementId, onSettlementChange }: { activeTab: PanelTab; selectedBuilding: BuildingType; settlementId: string; onSettlementChange: (id: string) => void }) {
