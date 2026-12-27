@@ -41,10 +41,12 @@ function reduce(
         }
         let next = state;
         const events: BattleResolvedEvent[] = [];
+        const queueCompletions: import("./queues").QueueCompletion[] = [];
         const vassalEvents: AIFactionEvent[] = [];
         for (const stepSeconds of planSimulationSteps(gameSeconds)) {
           const tick = tickSimulation(next, { dtSeconds: stepSeconds, speed: 1, imperialLegacies });
           next = tick.state;
+          queueCompletions.push(...tick.queueCompletions);
           vassalEvents.push(...tick.aiEvents);
           for (const battle of tick.resolvedBattles) {
             events.push({
@@ -61,8 +63,8 @@ function reduce(
           }
           if (next.victory || isPlayerDefeated(next)) break;
         }
-        return { state: next, ...(events.length > 0 || vassalEvents.length > 0
-          ? { report: { events, ...(vassalEvents.length > 0 ? { vassalEvents } : {}) } } : {}) };
+        return { state: next, ...(events.length > 0 || vassalEvents.length > 0 || queueCompletions.length > 0
+          ? { report: { events, ...(queueCompletions.length > 0 ? { queueCompletions } : {}), ...(vassalEvents.length > 0 ? { vassalEvents } : {}) } } : {}) };
       }
       case "Coronate":
         return { state: performCoronation(state, command.factionId) };
