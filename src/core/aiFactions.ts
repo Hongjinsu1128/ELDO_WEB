@@ -597,7 +597,7 @@ function queueAutonomousDecision(
       && !(earlyProductionUpgrade && settlement.id === capital.id)
       && settlement.economyState!.unitQueue.length === 0
       && Object.values(settlement.combatState!.localGarrison)
-        .reduce((sum, count) => sum + (count ?? 0), 0) < 10)
+        .reduce<number>((sum, count) => sum + (count ?? 0), 0) < 10)
     .sort((a, b) => Number(a.kind === "capital") - Number(b.kind === "capital")
       || a.id.localeCompare(b.id));
   for (const settlement of localRecruitment) {
@@ -665,7 +665,7 @@ function queueAutonomousDecision(
     .filter((settlement) => settlement.economyState!.unitQueue.length === 0)
     .sort((a, b) => {
       const count = (settlement: typeof a) => Object.values(settlement.combatState!.localGarrison)
-        .reduce((sum, value) => sum + (value ?? 0), 0);
+        .reduce<number>((sum, value) => sum + (value ?? 0), 0);
       return count(a) - count(b) || Number(b.kind === "capital") - Number(a.kind === "capital")
         || a.id.localeCompare(b.id);
     });
