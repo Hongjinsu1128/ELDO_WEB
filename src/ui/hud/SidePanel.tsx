@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   BUILDING_DEFINITIONS, BUILDING_QUEUE_RULES, UNIT_DEFINITIONS, UNIT_QUEUE_RULES, RESOURCE_TRANSPORT_RULES,
-  checkCoronationEligibility, type BuildingType, type UnitType, type Command,
-, TURN_GAME_SECONDS } from "../../core";
+  checkCoronationEligibility, type BuildingType, type UnitType, type Command, TURN_GAME_SECONDS } from "../../core";
 import { useRuntime } from "../../app/runtime/RuntimeContext";
 import type { AIFactionEvent } from "../../core";
 import { GovernancePanel } from "./GovernancePanel";
