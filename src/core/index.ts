@@ -9,7 +9,7 @@ export type { BuildingType, UnitType, ResourceType, WorldTileState, ClimateZone 
 
 export { createGameStore, isValidGameState } from "./store";
 export { exportGameState, importGameState } from "./storage";
-export { createInitialState, PROVISIONAL_START_RESOURCES } from "./newGame";
+export { createInitialState, PROVISIONAL_START_RESOURCES, getFactionDisplayName } from "./newGame";
 export { loadGame, saveGame } from "./persistence";
 export { checkHegemonyVictory, isPlayerDefeated } from "./victory";
 export type { HegemonyVictoryEligibility } from "./victory";
