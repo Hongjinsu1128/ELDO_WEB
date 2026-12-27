@@ -1126,3 +1126,13 @@ button:disabled { filter: grayscale(.6); }
   }
   .village-construction-queue { min-height: 36px; padding: 5px 10px; }
 }
+
+/* Turn settlement is an overlay, not an extra HUD row. */
+.hud-turn-summary { position: absolute; z-index: 4; top: calc(100% + 12px); left: 50%; transform: translateX(-50%); width: min(480px, calc(100vw - 28px)); display: grid; gap: 12px; padding: 18px; border: 1px solid #a58a52; border-radius: 10px; background: #202c3d; box-shadow: 0 12px 32px #0009; white-space: normal; }
+.hud-turn-summary > strong { font-size: 18px; color: #f2d391; }
+.hud-turn-summary > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; }
+.hud-turn-summary > div > span { display: grid; gap: 4px; font-size: 12px; }
+.hud-turn-summary > div strong { font-size: 15px; }
+.hud-turn-summary > button { justify-self: end; min-width: 80px; }
+.hud-time-controls .pause-button { min-width: 86px; padding: 9px 14px; background: #594321; border-color: #d7b86e; color: #fff0c8; font-weight: 700; }
+.hud-time-controls .pause-button:disabled { opacity: .45; cursor: not-allowed; }
