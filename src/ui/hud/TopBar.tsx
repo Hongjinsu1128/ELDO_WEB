@@ -72,7 +72,7 @@ export function TopBar({ settlementId }: { settlementId: string }) {
           <div className="hud-resource" key={key} title={RESOURCE_DEFINITIONS[key].description}>
             <span><img className="hud-resource-icon" src={`${RESOURCE_ICON_ROOT}resource-${asset}.png`} alt="" aria-hidden="true" />{short}</span>
             <strong>{format(Math.floor(activeResources?.[key] ?? 0))}{key !== "gold" && capacities && <small> / {format(capacities[key])}</small>}</strong>
-            {rates && <small className={`hud-resource-rate${rates[key] < 0 ? " is-negative" : ""}`} aria-label={`시간당 순증감 ${format(rates[key])}`}>{rates[key] >= 0 ? "+" : ""}{format(rates[key])}/h</small>}
+            {rates && <small className={`hud-resource-rate${rates[key] < 0 ? " is-negative" : ""}`} aria-label={`턴당 순증감 ${format(rates[key])}`}>{rates[key] >= 0 ? "+" : ""}{format(rates[key])}/턴</small>}
           </div>
         ))}
       </div>
