@@ -254,7 +254,7 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
         }
       }
       for (const convoy of before.resourceTransports ?? []) {
-        if (convoy.status !== "outbound") continue;
+        if (convoy.status !== "outbound" || !before.territories.some(t => t.id === convoy.originSettlementId && t.ownerFactionId === playerId)) continue;
         const updated = (after.resourceTransports ?? []).find(t => t.id === convoy.id);
         if (!updated || updated.status !== "outbound")
           completedTasks.push(`${convoy.destinationSettlementId}: 자원 수송 도착`);
