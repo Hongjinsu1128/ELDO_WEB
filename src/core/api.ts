@@ -11,6 +11,7 @@ import type { AIFactionEvent } from "./aiFactions";
 export type { GameState, VictoryState };
 
 export type Command =
+  | { readonly type: "AdvanceTurn" }
   | { readonly type: "AdvanceTick"; readonly dtSeconds: number; readonly speed?: GameSpeed }
   | { readonly type: "Coronate"; readonly factionId: string }
   | { readonly type: "PromoteToGrandLord"; readonly factionId: string }
