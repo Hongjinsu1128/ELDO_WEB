@@ -20,12 +20,20 @@ export type RuntimeScreen = "loading" | "new-game" | "ready" | "error";
 export type RuntimeSaveStatus = "idle" | "saving" | "saved" | "failed";
 export type RuntimeGameSpeed = 1 | 2 | 4;
 
+export interface TurnSummary {
+  readonly completedTurn: number;
+  readonly resourceChanges: Readonly<Record<"wood" | "stone" | "iron" | "food" | "gold", number>>;
+  readonly battleCount: number;
+  readonly aiEventCount: number;
+}
+
 export interface RuntimeState {
   readonly screen: RuntimeScreen;
   readonly core: GameStore | null;
   readonly loadResult: LoadResult | null;
   readonly saveStatus: RuntimeSaveStatus;
   readonly saveResult: SaveResult | null;
+  readonly turnSummary: TurnSummary | null;
   readonly paused: boolean;
   readonly speed: RuntimeGameSpeed;
   readonly battleNotifications: readonly BattleResolvedEvent[];
@@ -60,6 +68,7 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     loadResult: null,
     saveStatus: "idle",
     saveResult: null,
+    turnSummary: null,
     paused: false,
     speed: 1,
     battleNotifications: [],
@@ -197,19 +206,33 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     state.set({
       ...state.getSnapshot(), screen: "ready", core: createGameStore(imported),
       loadResult: { kind: "loaded", state: imported }, saveStatus: "saved", saveResult: result,
-      paused: true, speed: 1, battleNotifications: [], battleHistory: [], vassalEvents: [],
+      turnSummary: null, paused: true, speed: 1, battleNotifications: [], battleHistory: [], vassalEvents: [],
     });
     ensureTimeLoop();
     return true;
   };
 
+  const clearTurnSummary = (): void => {
+    const current = state.getSnapshot();
+    if (current.turnSummary) state.set({ ...current, turnSummary: null });
+  };
+
   const endTurn = (): import("../../core").CommandResult => {
     const current = state.getSnapshot();
     if (current.screen !== "ready" || !current.core) return { ok: false, reason: "rejected", detail: "게임이 준비되지 않았습니다." };
+    const before = current.core.getSnapshot();
+    const playerId = before.factions.find(f => !f.aiControlled)?.id;
+    const resourceKeys = ["wood", "stone", "iron", "food", "gold"] as const;
+    const totals = (game: typeof before) => resourceKeys.map(key => game.territories.reduce((sum, territory) => sum + (territory.ownerFactionId === playerId ? territory.economyState?.resources[key] ?? 0 : 0), 0));
+    const previous = totals(before);
     const result = current.core.dispatch({ type: "AdvanceTurn" });
     if (result.ok) {
       const latest = state.getSnapshot();
-      state.set({ ...latest, battleHistory: [...latest.battleHistory, ...(result.report?.events ?? [])], battleNotifications: [...latest.battleNotifications, ...(result.report?.events ?? [])], vassalEvents: [...latest.vassalEvents, ...(result.report?.vassalEvents ?? [])].slice(-50) });
+      const after = current.core.getSnapshot();
+      const next = totals(after);
+      const resourceChanges = Object.fromEntries(resourceKeys.map((key, i) => [key, next[i] - previous[i]])) as Record<(typeof resourceKeys)[number], number>;
+      const turnSummary: TurnSummary = { completedTurn: Math.floor(before.elapsedSeconds / 3600) + 1, resourceChanges, battleCount: result.report?.events.length ?? 0, aiEventCount: result.report?.vassalEvents?.length ?? 0 };
+      state.set({ ...latest, turnSummary, battleHistory: [...latest.battleHistory, ...(result.report?.events ?? [])], battleNotifications: [...latest.battleNotifications, ...(result.report?.events ?? [])], vassalEvents: [...latest.vassalEvents, ...(result.report?.vassalEvents ?? [])].slice(-50) });
     }
     return result;
   };
@@ -220,5 +243,5 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     state.set({ ...current, battleNotifications: [] });
   };
 
-  return { state, ui, boot, startNewGame, save, exportSave, importSave, setPaused, setSpeed, endTurn, clearBattleNotifications };
+  return { state, ui, boot, startNewGame, save, exportSave, importSave, setPaused, setSpeed, endTurn, clearTurnSummary, clearBattleNotifications };
 }
