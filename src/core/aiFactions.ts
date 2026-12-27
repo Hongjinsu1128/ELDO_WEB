@@ -565,7 +565,7 @@ function queueAutonomousDecision(
   const capitalTroops = Object.values(capital.combatState!.localGarrison)
     .reduce<number>((sum, count) => sum + (count ?? 0), 0);
   const earlyProductionUpgrade: BuildingType | null =
-    capitalTroops >= 15 && ownedLocalSettlements(next, factionId).length === 1
+    capitalTroops >= 10 && ownedLocalSettlements(next, factionId).length === 1
     && (capital.combatState?.localBuildings.lumber_mill ?? 0) >= 1
     && (capital.combatState?.localBuildings.iron_mine ?? 0) >= 1
     && ((capital.combatState?.localBuildings.lumber_mill ?? 0) < 2
@@ -578,7 +578,7 @@ function queueAutonomousDecision(
   // Construction and training have independent queues. Reserve production costs
   // only while the capital can actually start a production building.
   const reserveCapitalProduction = capital.economyState!.buildingQueue.length === 0
-    && (needsWoodProduction || needsIronProduction);
+    && (needsWoodProduction || needsIronProduction || (earlyProductionUpgrade === "lumber_mill" && capitalTroops < 15));
   // Reserve the next affordable recruitment batch until at least ten local troops
   // exist. Spending the remaining wood on buildings can otherwise stall every
   // faction at five troops for hours.
