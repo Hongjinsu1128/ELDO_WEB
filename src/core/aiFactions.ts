@@ -797,9 +797,10 @@ function dispatchAutonomousExpansion(
   let origin: (typeof originCandidates)[number] | undefined;
   let candidates: GameState["territories"] = [];
   for (const candidateOrigin of originCandidates) {
-    const dispatchableCount = Object.entries(candidateOrigin.combatState!.localGarrison)
+    const availableCount = Object.entries(candidateOrigin.combatState!.localGarrison)
       .reduce((sum, [unitType, garrison]) => unitType === "imperial_guard"
-        ? sum : sum + Math.floor((garrison ?? 0) * dispatchShare), 0);
+        ? sum : sum + (garrison ?? 0), 0);
+    const dispatchableCount = Math.max(Math.floor(availableCount * dispatchShare), availableCount - 5);
     if (dispatchableCount < 5) continue;
     // The immutable world connectivity index is built once and reused for every target.
     const reachable = (territory: GameState["territories"][number]): boolean =>
@@ -842,7 +843,10 @@ function dispatchAutonomousExpansion(
   const units: Record<string, number> = {};
   for (const [unitType, garrison] of Object.entries(origin.combatState.localGarrison).sort(([a], [b]) => a.localeCompare(b))) {
     if (unitType === "imperial_guard") continue;
-    const amount = Math.floor((garrison ?? 0) * dispatchShare);
+    const available = Object.entries(origin.combatState.localGarrison)
+      .filter(([id]) => id !== "imperial_guard").reduce((sum, [, count]) => sum + (count ?? 0), 0);
+    const effectiveShare = available > 0 ? Math.max(dispatchShare, (available - 5) / available) : dispatchShare;
+    const amount = Math.floor((garrison ?? 0) * effectiveShare);
     if (amount > 0) units[unitType] = amount;
   }
   if (Object.values(units).reduce((sum, count) => sum + count, 0) < 5) return state;
