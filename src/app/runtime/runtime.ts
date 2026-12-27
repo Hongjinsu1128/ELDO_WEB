@@ -150,7 +150,7 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     const current = state.getSnapshot();
     // A confirmed restart from the title screen is valid even when a save is already loaded.
     if (current.screen !== "new-game" && current.screen !== "ready") return;
-    stopTimeLoop();
+
     state.set({
       screen: "ready",
       core: createGameStore(createInitialState({ seed: createWorldSeed(), ...options })),
@@ -170,7 +170,7 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     const current = state.getSnapshot();
     if (current.screen !== "ready" || current.paused === paused) return;
     state.set({ ...current, paused });
-    ensureTimeLoop();
+
   };
 
   const setSpeed = (speed: RuntimeGameSpeed): void => {
@@ -178,7 +178,7 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     const current = state.getSnapshot();
     if (current.screen !== "ready" || current.speed === speed) return;
     state.set({ ...current, speed });
-    ensureTimeLoop();
+
   };
 
   const save = async (): Promise<SaveResult | null> => {
@@ -209,13 +209,13 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     try { imported = importGameState(contents); } catch { return false; }
     const result = await saveGame(adapter, imported);
     if (result.kind !== "saved") return false;
-    stopTimeLoop();
+
     state.set({
       ...state.getSnapshot(), screen: "ready", core: createGameStore(imported),
       loadResult: { kind: "loaded", state: imported }, saveStatus: "saved", saveResult: result,
       turnSummary: null, paused: false, speed: 1, battleNotifications: [], battleHistory: [], vassalEvents: [],
     });
-    ensureTimeLoop();
+
     return true;
   };
 
