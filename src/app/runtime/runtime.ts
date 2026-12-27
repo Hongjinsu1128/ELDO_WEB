@@ -22,7 +22,7 @@ export type RuntimeSaveStatus = "idle" | "saving" | "saved" | "failed";
 export type RuntimeGameSpeed = 1 | 2 | 4;
 
 export interface TurnTask {
-  readonly category: "construction" | "recruitment" | "transport";
+  readonly category: "construction" | "recruitment" | "transport" | "combat" | "diplomacy";
   readonly message: string;
 }
 
@@ -85,11 +85,8 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
   });
   const ui = createUiStore();
 
-  const stopTimeLoop = (): void => {};
-  const ensureTimeLoop = (): void => {};
 
   const boot = async (): Promise<void> => {
-    stopTimeLoop();
     state.set({
       screen: "loading",
       core: null,
@@ -118,7 +115,6 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     battleHistory: [],
     vassalEvents: [],
       });
-      ensureTimeLoop();
     } else if (result.kind === "not_found") {
       state.set({
         screen: "new-game",
@@ -168,14 +164,12 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
     battleHistory: [],
     vassalEvents: [],
     });
-    ensureTimeLoop();
   };
 
   const setPaused = (paused: boolean): void => {
     const current = state.getSnapshot();
     if (current.screen !== "ready" || current.paused === paused) return;
     state.set({ ...current, paused });
-    // Do not count the time spent between the control click and the next animation frame.
     ensureTimeLoop();
   };
 
@@ -257,6 +251,16 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
         if (event.kind === "delivered") completedTasks.push({ category: "transport", message: `${event.settlementId}: 자원 수송 도착` });
         if (event.kind === "returned") completedTasks.push({ category: "transport", message: `${event.settlementId}: 자원 수송대 귀환` });
         if (event.kind === "lost") completedTasks.push({ category: "transport", message: `${event.settlementId}: 자원 수송 실패` });
+      }
+      for (const event of result.report?.events ?? []) {
+        if (event.attackerFactionId !== playerId && event.defenderFactionId !== playerId) continue;
+        completedTasks.push({ category: "combat", message: `${event.territoryId}: ${event.winner === "attacker" ? "공격군 승리" : "방어군 승리"}${event.captured ? " · 영토 점령" : ""} · 손실 공격군 ${event.attackerLosses} / 방어군 ${event.defenderLosses}` });
+      }
+      for (const event of result.report?.vassalEvents ?? []) {
+        if (!("overlordFactionId" in event) || event.overlordFactionId !== playerId) continue;
+        if (event.kind === "vassal_independence") completedTasks.push({ category: "diplomacy", message: `${event.vassalFactionId}: 독립` });
+        if (event.kind === "vassal_rebellion") completedTasks.push({ category: "diplomacy", message: `${event.vassalFactionId}: 반란` });
+        if (event.kind === "vassal_strike_refused") completedTasks.push({ category: "diplomacy", message: `${event.vassalFactionId}: 출정 거부` });
       }
       const turnSummary: TurnSummary = { completedTasks, completedTurn: Math.floor(before.elapsedSeconds / TURN_GAME_SECONDS) + 1, resourceChanges, battleCount: result.report?.events.length ?? 0, aiEventCount: result.report?.vassalEvents?.length ?? 0 };
       state.set({ ...latest, turnSummary, battleHistory: [...latest.battleHistory, ...(result.report?.events ?? [])], battleNotifications: [...latest.battleNotifications, ...(result.report?.events ?? [])], vassalEvents: [...latest.vassalEvents, ...(result.report?.vassalEvents ?? [])].slice(-50) });
