@@ -639,7 +639,7 @@ function queueAutonomousDecision(
   const prioritizeRecruitment = !needsBasicBarracks && !reserveCapitalProduction
     && !needsVillageBarracks && !deferRecruitmentForMarket
     && !hasPendingRecruitment && (needsExpansionForce || earlyProductionUpgrade === null && decisionSlot % 2 === 0);
-  if (!prioritizeRecruitment) {
+  if (!prioritizeRecruitment && !(needsExpansionForce && hasPendingRecruitment && !needsBasicBarracks && !reserveCapitalProduction && !needsVillageBarracks && !deferRecruitmentForMarket)) {
     // Keep the capital first, then let captured settlements develop from their own
     // stockpiles and construction slots through the same validated queue reducer.
     const buildingSettlements = ownedLocalSettlements(next, factionId)
@@ -711,7 +711,10 @@ function queueAutonomousDecision(
       }).concat("spearman")
       : ["spearman"];
     for (const unitType of trainingCandidates) {
-      for (let quantity = trainingBatchSize; quantity >= 1; quantity--) {
+      const localCount = Object.values(localGarrison).reduce<number>((sum, count) => sum + (count ?? 0), 0);
+      const maxQuantity = unitType === "spearman" && needsExpansionForce
+        ? Math.min(trainingBatchSize, Math.max(0, 15 - localCount)) : trainingBatchSize;
+      for (let quantity = maxQuantity; quantity >= 1; quantity--) {
       const result = executeFactionCommand(next, {
         type: "EnqueueUnitTraining",
         factionId,
