@@ -249,8 +249,10 @@ export function createRuntime(adapter: SaveAdapter = createIndexedDbSaveAdapter(
             completedTasks.push(`${oldTerritory.id}: ${entry.buildingType} Lv.${entry.targetLevel} 건설 완료`);
         }
         for (const entry of oldTerritory.economyState.unitQueue) {
-          if (!newTerritory.economyState.unitQueue.some(q => q.id === entry.id))
-            completedTasks.push(`${oldTerritory.id}: ${entry.unitType} × ${entry.quantity} 모집 대기열 처리 완료`);
+          if (!newTerritory.economyState.unitQueue.some(q => q.id === entry.id) &&
+              (newTerritory.combatState?.localGarrison[entry.unitType] ?? 0) -
+              (oldTerritory.combatState?.localGarrison[entry.unitType] ?? 0) >= entry.quantity)
+            completedTasks.push(`${oldTerritory.id}: ${entry.unitType} × ${entry.quantity} 모집 완료`);
         }
       }
       for (const convoy of before.resourceTransports ?? []) {
