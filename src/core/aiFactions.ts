@@ -578,7 +578,7 @@ function queueAutonomousDecision(
   // Construction and training have independent queues. Reserve production costs
   // only while the capital can actually start a production building.
   const reserveCapitalProduction = capital.economyState!.buildingQueue.length === 0
-    && (needsWoodProduction || needsIronProduction || earlyProductionUpgrade !== null);
+    && (needsWoodProduction || needsIronProduction);
   // Reserve the next affordable recruitment batch until at least ten local troops
   // exist. Spending the remaining wood on buildings can otherwise stall every
   // faction at five troops for hours.
@@ -638,7 +638,7 @@ function queueAutonomousDecision(
     settlement.economyState!.unitQueue.length > 0);
   const prioritizeRecruitment = !needsBasicBarracks && !reserveCapitalProduction
     && !needsVillageBarracks && !deferRecruitmentForMarket
-    && !hasPendingRecruitment && (needsExpansionForce || decisionSlot % 2 === 0);
+    && !hasPendingRecruitment && (needsExpansionForce || earlyProductionUpgrade === null && decisionSlot % 2 === 0);
   if (!prioritizeRecruitment) {
     // Keep the capital first, then let captured settlements develop from their own
     // stockpiles and construction slots through the same validated queue reducer.
@@ -687,8 +687,7 @@ function queueAutonomousDecision(
   const recruitmentSettlements = ownedLocalSettlements(next, factionId)
     // The fallback must honor the same capital reserve as the primary path.
     .filter((settlement) => settlement.economyState!.unitQueue.length === 0
-      && !(settlement.id === capital.id && (prioritizeRecruitment || reserveCapitalProduction)
-        && !hasCapitalSpecialRecruitment))
+      && !(settlement.id === capital.id && reserveCapitalProduction && !hasCapitalSpecialRecruitment))
     .sort((a, b) => {
       const count = (settlement: typeof a) => Object.values(settlement.combatState!.localGarrison)
         .reduce<number>((sum, value) => sum + (value ?? 0), 0);
@@ -712,11 +711,12 @@ function queueAutonomousDecision(
       }).concat("spearman")
       : ["spearman"];
     for (const unitType of trainingCandidates) {
+      for (let quantity = trainingBatchSize; quantity >= 1; quantity--) {
       const result = executeFactionCommand(next, {
         type: "EnqueueUnitTraining",
         factionId,
         unitType,
-        quantity: trainingBatchSize,
+        quantity,
         queueId: `ai-training-${factionId}-${Math.floor(now)}-${settlement.id}`,
         settlementId: settlement.id,
       });
@@ -725,10 +725,11 @@ function queueAutonomousDecision(
         return {
           state: next,
           events: [{ kind: "ai_training_queued", factionId, unitType,
-            quantity: trainingBatchSize }],
+            quantity }],
         };
       }
-      // Try another owned settlement or unlocked unit through the same validated recruitment path.
+      // Try the next smaller affordable batch before changing unit or settlement.
+      }
     }
   }
   return { state: next, events: [] };
