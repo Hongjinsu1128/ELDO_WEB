@@ -122,7 +122,7 @@ try {
     elapsedSeconds: 0,
     factions: [{
       id: "player", name: "Player",
-      legacyProgress: { houseLegacyLevels: { house_01: 1, house_02: 1 }, imperialLegacyIds: ["imperial_legacy_02"] },
+      legacyProgress: { houseLegacyLevels: { house_01: 1, house_02: 1 }, imperialLegacyIds: ["imperial_legacy_02", "imperial_legacy_04"] },
       relicEffects: [],
     }],
     marches: [],
