@@ -276,7 +276,8 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
                 .stroke({ color: 0x77a9a4, width: STEP_Y * 0.15, alpha: 0.9 });
               tileLayer.addChild(river);
             } else if (terrainTextures.ridgeOverlay && mountains.has(tile.terrain) && mountains.has(neighbor.terrain)) {
-              addSegment(terrainTextures.ridgeOverlay, center.x, center.y, next.x, next.y, STEP_Y * 0.65, 0.18);
+              const ridgeVariation = 0.8 + (Math.sin(tile.x * 17.13 + tile.y * 43.71) + 1) * 0.25;
+              addSegment(terrainTextures.ridgeOverlay, center.x, center.y, next.x, next.y, STEP_Y * 0.65 * ridgeVariation, 0.18 + (ridgeVariation - 0.8) * 0.12);
             }
           }
         }
