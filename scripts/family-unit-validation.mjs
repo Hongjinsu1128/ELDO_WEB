@@ -23,7 +23,20 @@ try {
     await server.ssrLoadModule("/src/core/storage.ts");
   const { generateContinentalWorld } = await server.ssrLoadModule("/src/core/worldGen.ts");
   const { tickAIFactions } = await server.ssrLoadModule("/src/core/aiFactions.ts");
+  const { claimTerritoryLegacy } = await server.ssrLoadModule("/src/core/legacy.ts");
   const initialState = createInitialState({ seed });
+  const unassignedVillage = initialState.territories.find((territory) => territory.kind === "village" && territory.ownerFactionId === null);
+  assert.ok(unassignedVillage);
+  const noLegacyState = { ...initialState, territories: initialState.territories.map((territory) =>
+    territory.id === unassignedVillage.id ? { ...territory, houseLegacyId: "house_none" } : territory) };
+  const noLegacyClaim = claimTerritoryLegacy(noLegacyState, "player", unassignedVillage.id);
+  assert.equal(noLegacyClaim.claim, null, "an unassigned village must not award a family unit");
+  assert.equal(noLegacyClaim.state.territories.find((territory) => territory.id === unassignedVillage.id).ownerFactionId, "player");
+  const generatedLegacies = generateContinentalWorld(seed, { terrainRevision: "v3" });
+  const houseIds = generatedLegacies.villages.map((village) => village.houseLegacyId).filter((id) => id !== "house_none");
+  assert.equal(new Set(houseIds).size, houseIds.length, "house units must not appear in multiple villages");
+  const imperialUnits = generatedLegacies.ruins.map((ruin) => ruin.imperialLegacy.specialUnitId).filter(Boolean);
+  assert.equal(new Set(imperialUnits).size, imperialUnits.length, "imperial units must not appear in multiple ruins");
   const aiFaction = initialState.factions.find((faction) => faction.aiControlled);
   assert.ok(aiFaction, "the deterministic world must contain an AI faction");
   const aiCapital = initialState.territories.find((territory) =>
@@ -106,12 +119,12 @@ try {
         unitQueue: [{ id: "ai-training-hold", unitType: "spearman", quantity: 1, remainingSeconds: 3600 }],
       },
       combatState: { ...territory.combatState,
-        localGarrison: { imperial_ancient_repeating_ballista: 10 },
+        localGarrison: { imperial_aurelium_archer: 10 },
       },
     }),
   };
   const aiMarch = tickAIFactions(aiWithImperialGarrison, 0);
-  assert.equal(aiMarch.state.marches.find((march) => march.factionId === aiFaction.id)?.units.imperial_ancient_repeating_ballista, 5,
+  assert.equal(aiMarch.state.marches.find((march) => march.factionId === aiFaction.id)?.units.imperial_aurelium_archer, 5,
     "AI expansion must dispatch unlocked imperial units through the shared validated march path");
 
   const generatedWorld = generateContinentalWorld(seed, { terrainRevision: "v3" });
