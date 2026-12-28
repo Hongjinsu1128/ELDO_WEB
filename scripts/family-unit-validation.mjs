@@ -52,10 +52,10 @@ try {
   };
   const aiTraining = tickAIFactions(aiWithImperialLegacy, 0);
   assert.ok(aiTraining.events.some((event) => event.kind === "ai_training_queued"
-    && event.unitType === "imperial_ancient_repeating_ballista"),
+    && event.unitType === "imperial_aurelium_archer"),
   "AI must train the canonical imperial unit after acquiring imperial legacy 02");
   assert.ok(aiTraining.state.territories.find((territory) => territory.id === aiCapital.id)
-    .economyState.unitQueue.some((entry) => entry.unitType === "imperial_ancient_repeating_ballista"),
+    .economyState.unitQueue.some((entry) => entry.unitType === "imperial_aurelium_archer"),
   "AI imperial recruitment must use the same validated settlement training queue as player recruitment");
 
   // With both imperial legacies unlocked, the AI must diversify by role instead
@@ -72,8 +72,8 @@ try {
   const firstImperialRecruitment = tickAIFactions(aiWithBothImperialLegacies, 0);
   const firstImperialUnit = firstImperialRecruitment.events.find((event) =>
     event.kind === "ai_training_queued")?.unitType;
-  assert.ok(firstImperialUnit === "imperial_aurelium_heavy_cavalry"
-    || firstImperialUnit === "imperial_ancient_repeating_ballista",
+  assert.ok(firstImperialUnit === "imperial_aurelium_guard_infantry"
+    || firstImperialUnit === "imperial_aurelium_archer",
   "AI with both legacies must select one of its two unlocked imperial units");
   const secondImperialState = {
     ...firstImperialRecruitment.state,
@@ -91,7 +91,7 @@ try {
   const secondImperialUnit = secondImperialRecruitment.events.find((event) =>
     event.kind === "ai_training_queued")?.unitType;
   assert.ok(secondImperialUnit && secondImperialUnit !== firstImperialUnit
-    && ["imperial_aurelium_heavy_cavalry", "imperial_ancient_repeating_ballista"].includes(secondImperialUnit),
+    && ["imperial_aurelium_guard_infantry", "imperial_aurelium_archer"].includes(secondImperialUnit),
   "after one imperial role is represented, AI must recruit the other unlocked imperial role");
 
   const aiWithImperialGarrison = {
@@ -414,23 +414,23 @@ try {
   assert.equal(barentCompleted.territories.find((territory) => territory.id === ruin.id)
     .ownerFactionId, player.id, "Barent excavation must complete at exactly 2,880 game seconds");
   assert.equal(FAMILY_SPECIAL_UNITS.length, 18);
-  assert.equal(IMPERIAL_SPECIAL_UNITS.length, 2);
-  assert.equal(ALL_FAMILY_SPECIAL_UNITS.length, 20);
+  assert.equal(IMPERIAL_SPECIAL_UNITS.length, 4);
+  assert.equal(ALL_FAMILY_SPECIAL_UNITS.length, 22);
   assert.deepEqual(validateFamilySpecialUnits(), [],
-    "all 18 family variants and two imperial legacy variants must satisfy the design constraints");
+    "all 18 family variants and four imperial legacy variants must satisfy the design constraints");
   assert.equal(new Set(FAMILY_SPECIAL_UNITS.map((unit) => unit.familyName)).size, 18);
   assert.equal(new Set(FAMILY_SPECIAL_UNITS.map((unit) => unit.unitName)).size, 18);
   assert.equal(FAMILY_SPECIAL_UNITS.filter((unit) => unit.specialRule !== null).length, 15);
   assert.equal(FAMILY_SPECIAL_UNITS[8].stats.cavalryDefense, 42,
     "Vasquez defense is clamped to the -40% class variation boundary");
-  assert.equal(IMPERIAL_SPECIAL_UNITS[0].stats.attack, 126,
+  assert.equal(IMPERIAL_SPECIAL_UNITS[2].stats.attack, 126,
     "Aurelium attack is normalized to keep all stats within the class variation rule");
-  assert.equal(IMPERIAL_SPECIAL_UNITS[1].stats.attack, 84,
+  assert.equal(IMPERIAL_SPECIAL_UNITS[3].stats.attack, 84,
     "repeating ballista attack is normalized to the +40% class variation boundary");
   assert.equal(getFamilyRegionModifiers("northwest", "cavalry").attack, 1.03);
   assert.equal(getFamilyRegionModifiers("northeast", "catapult").attack, 1.04);
   assert.equal(getFamilyRegionModifiers("southeast", "archer").speed, 1.05);
-  process.stdout.write("Family special unit validation passed: 18 houses + 2 imperial legacies.\n");
+  process.stdout.write("Family special unit validation passed: 18 houses + 4 imperial legacies.\n");
 } finally {
   await server.close();
 }
