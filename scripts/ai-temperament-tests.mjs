@@ -24,9 +24,7 @@ try {
     if (!capital) return null;
     const overlordId = (state.vassalRelations ?? []).find((relation) =>
       relation.vassalFactionId === factionId)?.overlordFactionId;
-    const distance = (territory) => Math.hypot(
-      territory.position.x - capital.position.x, territory.position.y - capital.position.y,
-    );
+
     const targetPool = state.territories.filter((territory) =>
       (territory.ownerFactionId === null && (territory.kind === "village" || territory.kind === "ruin"))
       || (territory.ownerFactionId !== null && territory.ownerFactionId !== factionId
@@ -44,24 +42,28 @@ try {
     let origin;
     let candidates = [];
     for (const candidateOrigin of origins) {
-      const dispatchable = Object.entries(candidateOrigin.combatState.localGarrison)
-        .reduce((sum, [unit, count]) => unit === "imperial_guard"
-          ? sum : sum + Math.floor((count ?? 0) * dispatchShare), 0);
+      const available = Object.entries(candidateOrigin.combatState.localGarrison)
+        .reduce((sum, [unit, count]) => unit === "imperial_guard" ? sum : sum + (count ?? 0), 0);
+      const dispatchable = Math.max(Math.floor(available * dispatchShare), available - 5);
       if (dispatchable < 5) continue;
       const reachable = (territory) =>
         findMarchPath(state, candidateOrigin.position, territory.position) !== null;
       const villages = targetPool.filter((territory) =>
         territory.ownerFactionId === null && territory.kind === "village" && reachable(territory));
+      const viableVillages = villages.filter((territory) => dispatchable >= Math.max(5, 2 * Object.values(territory.combatState?.localGarrison ?? {}).reduce((sum, count) => sum + (count ?? 0), 0)));
+      if (villages.length && !viableVillages.length) continue;
       const ruins = targetPool.filter((territory) =>
         territory.ownerFactionId === null && territory.kind === "ruin" && reachable(territory));
       const hostile = targetPool.filter((territory) =>
         territory.ownerFactionId !== null && reachable(territory));
-      const found = villages.length ? villages : ruins.length ? ruins : hostile;
+      const found = viableVillages.length ? viableVillages : ruins.length ? ruins : hostile;
       if (found.length) { origin = candidateOrigin; candidates = found; break; }
     }
     if (!origin) return null;
+    const distance = (territory) => Math.hypot(territory.position.x - origin.position.x, territory.position.y - origin.position.y);
+    const defenders = (territory) => Object.values(territory.combatState?.localGarrison ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
     const target = [...candidates].sort((a, b) =>
-      distance(a) - distance(b) || a.id.localeCompare(b.id))[0];
+      distance(a) - distance(b) || defenders(a) - defenders(b) || a.id.localeCompare(b.id))[0];
     return target ? { originId: origin.id, targetId: target.id } : null;
   }
 
