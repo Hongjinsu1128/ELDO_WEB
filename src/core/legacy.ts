@@ -32,7 +32,7 @@ export interface LegacyClaim {
 
 export interface LegacyClaimResult {
   state: GameState;
-  claim: LegacyClaim;
+  claim: LegacyClaim | null;
 }
 
 function findFaction(state: GameState, factionId: string): FactionGameState {
@@ -111,6 +111,9 @@ export function claimTerritoryLegacy(
   let nextFaction: FactionGameState;
   let claim: LegacyClaim;
   if (territory.kind === "village") {
+    if (territory.houseLegacyId === "house_none") {
+      return { state: ownershipAlreadyApplied ? state : setTerritoryOwner(state, territoryId, factionId), claim: null };
+    }
     const house = HOUSE_LEGACY_DEFINITIONS.find((item) => item.id === territory.houseLegacyId);
     if (!house) throw new Error(`Village ${territoryId} has no valid house legacy.`);
     const previousLevel = faction.legacyProgress.houseLegacyLevels[house.id] ?? 0;
