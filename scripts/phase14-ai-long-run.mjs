@@ -44,8 +44,18 @@ try {
     && event.factionId === specialFaction.id && event.unitType === "house_special_02"),
   "AI must prioritize an unlocked special unit whose combat role is missing from its garrison");
   const specialMarch = specialAiTick.state.marches.find((march) => march.factionId === specialFaction.id);
-  assert.ok(specialMarch && specialMarch.units.house_special_01 === 20,
-    "AI expansion must dispatch unlocked special units from the local garrison");
+  assert.ok(specialMarch, "AI expansion must dispatch unlocked special units from the local garrison");
+  const specialTarget = specialState.territories.find((territory) =>
+    territory.position.x === specialMarch.destination.x && territory.position.y === specialMarch.destination.y);
+  assert.ok(specialTarget, "special-unit march must target a canonical territory");
+  const specialDefenders = Object.values(specialTarget.combatState?.localGarrison ?? {})
+    .reduce((sum, count) => sum + (count ?? 0), 0);
+  const expectedSpecialForce = Math.max(20, specialDefenders * 2);
+  assert.equal(specialMarch.units.house_special_01, expectedSpecialForce,
+    "AI must apply the same expansion force rule to unlocked special units");
+  assert.equal(specialAiTick.state.territories.find((territory) => territory.id === specialCapital.id)
+    .combatState.localGarrison.house_special_01, 40 - expectedSpecialForce,
+    "special-unit dispatch must debit the local capital garrison");
 
 
   // A captured AI village must be able to develop and recruit from its own
