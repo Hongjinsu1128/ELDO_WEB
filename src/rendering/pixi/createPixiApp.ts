@@ -263,7 +263,18 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
               (tile.terrain === "river" || neighbor.terrain === "river") &&
               ["river", "coast", "rocky_shore", "shallow_water", "ocean"].includes(tile.terrain) &&
               ["river", "coast", "rocky_shore", "shallow_water", "ocean"].includes(neighbor.terrain)) {
-              addSegment(terrainTextures.riverSegment, center.x, center.y, next.x, next.y, STEP_Y * 0.24, 0.9);
+              // Deterministic bends keep connected endpoints while avoiding ruler-straight water.
+              const dx = next.x - center.x, dy = next.y - center.y;
+              const length = Math.hypot(dx, dy) || 1;
+              const bend = Math.sin(tile.x * 12.9898 + tile.y * 78.233 + neighbor.x * 37.719 + neighbor.y * 19.19) * length * 0.28;
+              const cx = (center.x + next.x) / 2 - dy / length * bend;
+              const cy = (center.y + next.y) / 2 + dx / length * bend;
+              const river = new Graphics();
+              river.moveTo(center.x, center.y).quadraticCurveTo(cx, cy, next.x, next.y)
+                .stroke({ color: 0x426d68, width: STEP_Y * 0.28, alpha: 0.8 });
+              river.moveTo(center.x, center.y).quadraticCurveTo(cx, cy, next.x, next.y)
+                .stroke({ color: 0x77a9a4, width: STEP_Y * 0.15, alpha: 0.9 });
+              tileLayer.addChild(river);
             } else if (terrainTextures.ridgeOverlay && mountains.has(tile.terrain) && mountains.has(neighbor.terrain)) {
               addSegment(terrainTextures.ridgeOverlay, center.x, center.y, next.x, next.y, STEP_Y * 0.65, 0.18);
             }
