@@ -695,6 +695,7 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
 
   const occupied = new Set<string>();
   const villages: NeutralVillage[] = [];
+  const availableHouses = shuffled(houseLegacies, random);
   for (let index = 0; index < villageCount; index += 1) {
     const position = randomFreeLandPosition(spawnableLandPositions, random, occupied);
     const zone = climateByPosition.get(`${position.x},${position.y}`)!;
@@ -703,6 +704,7 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
   }
 
   const ruins: AncientRuin[] = [];
+  const imperialSlots = shuffled([0, 1, 2, 3], random);
   for (let index = 0; index < ruinCount; index += 1) {
     const zone = CLIMATE_ZONES[index % CLIMATE_ZONES.length];
     const candidates = spawnableLandPositions.filter((position) =>
