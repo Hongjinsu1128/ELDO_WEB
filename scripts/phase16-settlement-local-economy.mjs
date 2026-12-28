@@ -505,7 +505,7 @@ try {
     .find((item) => item.id === aiCapital.id);
   assert.ok(capitalAfterAIDecision.economyState.buildingQueue
     .some((item) => item.buildingType === "barracks"),
-  "the AI must enqueue its first barracks after the delivered resources become available");
+  "the AI must enqueue its first barracks after the delivered resources become available: " + JSON.stringify({deliveredCapitalWood, convoy: aiBuildConvoy.cargo, resources: capitalAfterAIDecision.economyState.resources, queue: capitalAfterAIDecision.economyState.buildingQueue, buildings: capitalAfterAIDecision.combatState.localBuildings}));
   assert.ok(capitalAfterAIDecision.economyState.resources.wood < deliveredCapitalWood,
     "the AI building order must debit the delivered wood from the same local capital stockpile");
   assert.equal(isGameState(aiBuildStore.getSnapshot()), true,
