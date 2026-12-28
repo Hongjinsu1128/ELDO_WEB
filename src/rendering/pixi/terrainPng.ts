@@ -61,11 +61,18 @@ export async function loadTerrainPngTextures(): Promise<{
   base: Record<TerrainType, Texture>;
   ground: Texture;
   climate: ClimateArtwork;
+  riverSegment: Texture | null;
+  ridgeOverlay: Texture | null;
   detailed: boolean;
 }> {
   const root = `${import.meta.env.BASE_URL}assets/eldoria/terrain/`;
   const original = {} as Record<keyof typeof originalFiles, Texture>;
   const climate: ClimateArtwork = {};
+  const naturalRoot = `${root}natural/`;
+  const [riverSegment, ridgeOverlay] = await Promise.all([
+    Assets.load<Texture>(`${naturalRoot}river-segment.png`).catch(() => null),
+    Assets.load<Texture>(`${naturalRoot}mountain-ridge-overlay.png`).catch(() => null),
+  ]);
   const climateRoot = `${root}eldoria_terrain_png_24/`;
   await Promise.all([...new Set(Object.values(climateTiles).flatMap((tiles) => Object.values(tiles)))].map(async (name) => {
     try {
@@ -132,7 +139,7 @@ export async function loadTerrainPngTextures(): Promise<{
   }
   // The legacy river is still used when present; filter it too, without changing markers.
   for (const texture of Object.values(original)) softenTerrainTexture(texture);
-  return { base, climate, ground: atlasTiles[0] ?? original.grassland, detailed: atlas !== null };
+  return { base, climate, riverSegment, ridgeOverlay, ground: atlasTiles[0] ?? original.grassland, detailed: atlas !== null };
 }
 
 /** Select artwork without changing the simulation's terrain or save data. */
@@ -146,6 +153,7 @@ export function selectClimateTerrain(
     : terrain === "highland" || terrain === "tundra" ? "highland"
     : terrain === "mountain" || terrain === "snow_mountain" || terrain === "desert_mountain" ? "mountain"
     : terrain === "forest" || terrain === "jungle" ? "forest"
+    : terrain === "river" ? "grassland"
     : terrain === "coast" || terrain === "shallow_water" ? "coast"
     : terrain === "rocky_shore" ? "rocky_shore" : null;
   if (key && textures.climate[zone[key]]) return { texture: textures.climate[zone[key]], atlasTile: false };
