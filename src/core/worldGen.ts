@@ -63,7 +63,7 @@ export interface WorldGenOptions {
   aiFactionCount?: number;
   houseLegacies?: readonly HouseLegacyDefinition[];
   /** Selects a persisted terrain-generation revision for save compatibility. */
-  terrainRevision?: "v2" | "v3";
+  terrainRevision?: "v2" | "v3" | "v4";
 }
 
 export interface GeneratedWorld {
@@ -431,6 +431,59 @@ function continentalTerrain(
   return "grassland";
 }
 
+// Warped ridge axes break the repeated, evenly spaced mountain pattern.
+function naturalRidgeTerrain(seed: string, x: number, y: number, width: number, height: number, climate: ClimateZone): TerrainType {
+  const warpX = (terrainNoise(`${seed}:ridge-warp-x`, x, y, 8) - 0.5) * width * 0.12;
+  const warpY = (terrainNoise(`${seed}:ridge-warp-y`, x, y, 8) - 0.5) * height * 0.12;
+  const base = continentalTerrain(seed, x + warpX, y + warpY, width, height, climate);
+  return base;
+}
+
+/** Connect mountain headwaters to the nearest reachable coast on a four-neighbor grid. */
+function carveNaturalRivers(
+  seed: string, width: number, height: number, land: Set<string>, terrain: Map<string, TerrainType>,
+): void {
+  const key = (x: number, y: number) => `${x},${y}`;
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1]] as const;
+  const mountains = [...land].map(k => { const [x,y] = k.split(",").map(Number); return { x,y }; })
+    .filter(p => ["mountain","snow_mountain","desert_mountain"].includes(terrain.get(key(p.x,p.y))!))
+    .sort((a,b) => a.y-b.y || a.x-b.x);
+  const sources = [mountains[0], mountains[Math.floor(mountains.length * 0.45)], mountains[mountains.length - 1]]
+    .filter((p): p is WorldCoordinate => Boolean(p));
+  const used = new Set<string>();
+  for (const source of sources) {
+    const start = key(source.x, source.y);
+    const dist = new Map<string, number>([[start,0]]);
+    const prev = new Map<string,string>();
+    const open: {x:number;y:number;cost:number}[] = [{...source,cost:0}];
+    let end: string | null = null;
+    while (open.length) {
+      open.sort((a,b) => a.cost-b.cost || a.y-b.y || a.x-b.x);
+      const p = open.shift()!;
+      const k = key(p.x,p.y);
+      if (p.cost !== dist.get(k)) continue;
+      if (k !== start && used.has(k)) { end=k; break; }
+      if (k !== start && dirs.some(([dx,dy]) => !land.has(key(p.x+dx,p.y+dy)))) { end=k; break; }
+      for (const [dx,dy] of dirs) {
+        const x=p.x+dx,y=p.y+dy,n=key(x,y);
+        if (!land.has(n)) continue;
+        const t=terrain.get(n);
+        const penalty=t==="mountain"||t==="snow_mountain"||t==="desert_mountain"?5:t==="highland"?2:0;
+        const bend=terrainNoise(`${seed}:river-cost`,x,y,4)*1.4;
+        const cost=p.cost+1+penalty+bend;
+        if (cost < (dist.get(n) ?? Infinity)) { dist.set(n,cost);prev.set(n,k);open.push({x,y,cost}); }
+      }
+    }
+    if (!end) continue;
+    let k: string | undefined=end;
+    while (k && k!==start) { used.add(k);k=prev.get(k); }
+  }
+  for (const k of used) {
+    const t=terrain.get(k);
+    if (t!=="ocean" && t!=="shallow_water") terrain.set(k,"river");
+  }
+}
+
 function largestConnectedLand(landPositions: readonly WorldCoordinate[], width: number, height: number): WorldCoordinate[] {
   const land = new Set(landPositions.map((position) => String(position.x) + "," + String(position.y)));
   const visited = new Set<string>();
@@ -480,7 +533,7 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
   const ruinCount = options.ruinCount ?? DEFAULT_OPTIONS.ruinCount;
   const aiFactionCount = options.aiFactionCount ?? DEFAULT_OPTIONS.aiFactionCount;
   const houseLegacies = options.houseLegacies ?? HOUSE_LEGACY_DEFINITIONS;
-  const terrainRevision = options.terrainRevision ?? "v3";
+  const terrainRevision = options.terrainRevision ?? "v4";
   for (const [name, value] of Object.entries({ width, height, villageCount, ruinCount, aiFactionCount })) {
     if (!Number.isSafeInteger(value) || value < (name === "width" || name === "height" ? 2 : 0)) {
       throw new Error(`Invalid world generation option: ${name}.`);
@@ -519,7 +572,7 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
       const climateZone = continentalClimateAt(seed, x, y, width, height);
       climateByPosition.set(key, climateZone);
       terrainByPosition.set(key, landMask.has(key)
-        ? continentalTerrain(seed, x, y, width, height, climateZone)
+        ? (terrainRevision === "v4" ? naturalRidgeTerrain(seed, x, y, width, height, climateZone) : continentalTerrain(seed, x, y, width, height, climateZone))
         : "ocean");
     }
   }
@@ -551,6 +604,10 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
     }
   }
 
+  if (terrainRevision === "v4") {
+    carveNaturalRivers(seed, width, height, landMask, terrainByPosition);
+  }
+
   if (terrainRevision === "v3") {
     // Deterministic inland river: a narrow, gently meandering watercourse.
     // This is visual terrain only; movement rules remain unchanged.
@@ -573,7 +630,7 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
 
   const riverFreePositions = playableLandPositions.filter((position) =>
     terrainByPosition.get(`${position.x},${position.y}`) !== "river");
-  const spawnableLandPositions = terrainRevision === "v3" && riverFreePositions.length >= totalLocations
+  const spawnableLandPositions = terrainRevision !== "v2" && riverFreePositions.length >= totalLocations
     ? riverFreePositions
     : playableLandPositions;
 
