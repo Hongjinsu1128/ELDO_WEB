@@ -157,5 +157,5 @@ export function selectClimateTerrain(
     : terrain === "coast" || terrain === "shallow_water" ? "coast"
     : terrain === "rocky_shore" ? "rocky_shore" : null;
   if (key && textures.climate[zone[key]]) return { texture: textures.climate[zone[key]], atlasTile: false };
-  return { texture: terrain === "grassland" ? textures.ground : textures.base[terrain], atlasTile: textures.detailed && terrain !== "river" };
+  return { texture: terrain === "grassland" || terrain === "river" ? textures.ground : textures.base[terrain], atlasTile: textures.detailed };
 }
