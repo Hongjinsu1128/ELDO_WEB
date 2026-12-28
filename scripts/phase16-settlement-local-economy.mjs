@@ -694,7 +694,7 @@ try {
   const capturedByAI = aiExpansionAfterArrival.territories
     .find((item) => item.id === aiExpansionTarget.id);
   assert.equal(capturedByAI.ownerFactionId, aiFaction.id,
-    "AI's dispatched garrison must complete movement, win the neutral-village battle and capture the target");
+    "AI's dispatched garrison must complete movement, win the neutral-village battle and capture the target; diagnostics=" + JSON.stringify({ march: aiExpansionMarch, targetBefore: aiExpansionTarget.combatState, targetAfter: capturedByAI.combatState, report: aiExpansionArrival.report, elapsedSeconds: aiExpansionAfterArrival.elapsedSeconds }));
   const capturedTileByAI = aiExpansionAfterArrival.worldTiles.find((tile) =>
     tile.x === aiExpansionTarget.position.x && tile.y === aiExpansionTarget.position.y);
   assert.equal(capturedTileByAI?.ownerFactionId, aiFaction.id,
