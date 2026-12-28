@@ -436,6 +436,11 @@ function naturalRidgeTerrain(seed: string, x: number, y: number, width: number, 
   const warpX = (terrainNoise(`${seed}:ridge-warp-x`, x, y, 8) - 0.5) * width * 0.12;
   const warpY = (terrainNoise(`${seed}:ridge-warp-y`, x, y, 8) - 0.5) * height * 0.12;
   const base = continentalTerrain(seed, x + warpX, y + warpY, width, height, climate);
+  // Keep mountain peaks sparse: most ridge cells become traversable foothills.
+  if (base === "mountain" || base === "snow_mountain" || base === "desert_mountain") {
+    const peak = terrainNoise(`${seed}:peak`, x, y, 2.2);
+    if (peak < 0.72) return base === "snow_mountain" ? "tundra" : base === "desert_mountain" ? "desert" : "highland";
+  }
   return base;
 }
 
