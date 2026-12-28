@@ -21,7 +21,11 @@ const UNIT_ART: Partial<Record<UnitType, string>> = {
   catapult: `${import.meta.env.BASE_URL}assets/eldoria/units/portraits/catapult.png`,
 };
 const portrait = (id: string) => `${import.meta.env.BASE_URL}assets/eldoria/units/portraits/${id}.png`;
-const SPECIAL_ROLE_ART: Record<string, string> = Object.fromEntries(Array.from({ length: 18 }, (_, i) => { const id = `house_special_${String(i + 1).padStart(2, "0")}`; return [id, portrait(id)]; }));
+const SPECIAL_ROLE_ART: Record<string, string> = Object.fromEntries([
+  ...Array.from({ length: 18 }, (_, i) => `house_special_${String(i + 1).padStart(2, "0")}`),
+  "imperial_aurelium_guard_infantry", "imperial_aurelium_archer",
+  "imperial_aurelium_heavy_cavalry", "imperial_ancient_repeating_ballista",
+].map(id => [id, portrait(id)]));
 const UNIT_ROLE_LABELS: Record<UnitType, string> = {
   spearman: "보병",
   archer: "원거리",
