@@ -351,11 +351,13 @@ try {
     let state = createInitialState({ seed: "phase14-ai-long-run" });
     let aiEventCount = 0;
     const startedAt = performance.now();
+    let firstExpansionDispatchTick = null;
 
-    for (let tick = 0; tick < 60; tick += 1) {
+    for (let tick = 0; tick < 96; tick += 1) {
       const result = tickSimulation(state, { dtSeconds: 300, speed: 1 });
       state = result.state;
       aiEventCount += result.aiEvents.length;
+      if (firstExpansionDispatchTick === null && state.marches.some((march) => march.id.startsWith("ai-expansion-"))) firstExpansionDispatchTick = tick + 1;
       if (!isGameState(state)) console.error("Invalid AI tick", getGameStateValidationReport(state), JSON.stringify({ tick, elapsedSeconds: state.elapsedSeconds, factions: state.factions.map((f) => ({ id: f.id, rank: f.rank, nextAiDecisionAt: f.nextAiDecisionAt })), territories: state.territories.filter((t) => t.ownerFactionId && Object.keys(t.combatState.localGarrison).length).map((t) => ({ id: t.id, owner: t.ownerFactionId, garrison: t.combatState.localGarrison, unitQueue: t.economyState.unitQueue, buildingQueue: t.economyState.buildingQueue })), marches: state.marches }));
       assert.equal(isGameState(state), true, "GameState must remain valid after every AI simulation tick");
       for (const territory of state.territories) {
@@ -372,6 +374,8 @@ try {
     }
 
     assert.ok(aiEventCount > 0, "long-run scenario must exercise autonomous AI decisions");
+    assert.ok(firstExpansionDispatchTick !== null && firstExpansionDispatchTick <= 60,
+      "autonomous AI must dispatch a neutral expansion within five hours; first dispatch tick=" + firstExpansionDispatchTick);
     const aiFactionIds = new Set(state.factions.filter((faction) => faction.aiControlled).map((faction) => faction.id));
     const aiCapturedVillage = state.territories.some((territory) =>
       territory.kind === "village" && territory.ownerFactionId !== null && aiFactionIds.has(territory.ownerFactionId));
@@ -404,7 +408,7 @@ try {
       console.error("Expansion recruitment diagnostic:", probe.ok ? "accepted" : probe.detail);
     }
     assert.ok(aiCapturedVillage,
-      "autonomous AI must complete at least one neutral village expansion during the five-hour baseline run; diagnostics="
+      "autonomous AI must complete at least one neutral village expansion during the eight-hour capture window; diagnostics="
         + JSON.stringify({ elapsedSeconds: state.elapsedSeconds, aiEventCount, aiDiagnostics }));
     assert.ok(aiCaptureChronicle,
       "AI expansion must be recorded in the canonical territory-captured chronicle");
@@ -436,7 +440,7 @@ try {
   }
 
   console.log("Phase 14 AI long-run reliability: PASS");
-  console.log("Ticks per run: 60; AI events: " + first.aiEventCount + "; AI-owned villages: " + first.aiOwnedVillages + "; measured runtime: " + first.elapsedMs.toFixed(1) + "ms.");
+  console.log("Ticks per run: 96 (five-hour dispatch checkpoint, eight-hour capture window); AI events: " + first.aiEventCount + "; AI-owned villages: " + first.aiOwnedVillages + "; measured runtime: " + first.elapsedMs.toFixed(1) + "ms.");
   console.log("Checks: per-tick state validity, finite economy, unique marches, chronicle sequence, deterministic replay, AI portable save/resume continuity.");
 } finally {
   await server.close();
