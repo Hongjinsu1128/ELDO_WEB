@@ -445,11 +445,32 @@ function carveNaturalRivers(
 ): void {
   const key = (x: number, y: number) => `${x},${y}`;
   const dirs = [[1,0],[-1,0],[0,1],[0,-1]] as const;
+  // Measure inland distance first so headwaters do not start on a coastal peak.
+  const coastDistance = new Map<string, number>();
+  const queue: WorldCoordinate[] = [];
+  for (const k of land) {
+    const [x,y] = k.split(",").map(Number);
+    if (dirs.some(([dx,dy]) => !land.has(key(x+dx,y+dy)))) {
+      coastDistance.set(k,0); queue.push({x,y});
+    }
+  }
+  for (let i=0;i<queue.length;i++) {
+    const p=queue[i], d=coastDistance.get(key(p.x,p.y))!;
+    for (const [dx,dy] of dirs) {
+      const x=p.x+dx,y=p.y+dy,k=key(x,y);
+      if (land.has(k) && !coastDistance.has(k)) { coastDistance.set(k,d+1);queue.push({x,y}); }
+    }
+  }
   const mountains = [...land].map(k => { const [x,y] = k.split(",").map(Number); return { x,y }; })
     .filter(p => ["mountain","snow_mountain","desert_mountain"].includes(terrain.get(key(p.x,p.y))!))
-    .sort((a,b) => a.y-b.y || a.x-b.x);
-  const sources = [mountains[0], mountains[Math.floor(mountains.length * 0.45)], mountains[mountains.length - 1]]
-    .filter((p): p is WorldCoordinate => Boolean(p));
+    .sort((a,b) => (coastDistance.get(key(b.x,b.y)) ?? 0)-(coastDistance.get(key(a.x,a.y)) ?? 0) || a.y-b.y || a.x-b.x);
+  const sources: WorldCoordinate[] = [];
+  const spacing=Math.max(3,Math.min(width,height)*0.2);
+  for (const p of mountains) {
+    if ((coastDistance.get(key(p.x,p.y)) ?? 0)<2) continue;
+    if (sources.every(q => Math.hypot(p.x-q.x,p.y-q.y)>=spacing)) sources.push(p);
+    if (sources.length===3) break;
+  }
   const used = new Set<string>();
   for (const source of sources) {
     const start = key(source.x, source.y);
