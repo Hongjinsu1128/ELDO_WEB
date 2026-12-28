@@ -118,7 +118,7 @@ try {
     report.push({ unit, attackEfficiency, defenseEfficiency, combatEfficiency, maxTerrainEdge, matchup });
   }
   assert.deepEqual(validateFamilySpecialUnits(), [], "static family unit constraints must pass");
-  assert.equal(report.length, 20);
+  assert.equal(report.length, 22, "all 18 house and 4 imperial special units must be audited");
   assert.ok(report.every((entry) => Number.isFinite(entry.combatEfficiency) && entry.combatEfficiency > 0));
 
   const family = report.filter((entry) => entry.unit.familyId.startsWith("house_"));
