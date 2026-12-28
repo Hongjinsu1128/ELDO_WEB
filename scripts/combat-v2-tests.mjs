@@ -205,7 +205,7 @@ try {
   const imperialBallistaQueue = queues.enqueueUnitTraining(completedQueues.state, "player", "imperial_ancient_repeating_ballista", 1, "train-imperial-ballista", "capital_player");
   assert.ok(imperialBallistaQueue.territories.find((entry) => entry.id === "capital_player").economyState.unitQueue
     .some((entry) => entry.unitType === "imperial_ancient_repeating_ballista"),
-  "capturing imperial legacy 01 must unlock recruitment of its canonical ballista unit");
+  "capturing imperial legacy 04 must unlock recruitment of its canonical ballista unit");
   const spearResources = specialSpearQueue.territories.find((entry) => entry.id === "capital_player").economyState.resources;
   const archerResources = specialArcherQueue.territories.find((entry) => entry.id === "capital_player").economyState.resources;
   assert.notDeepEqual(spearResources, archerResources,
