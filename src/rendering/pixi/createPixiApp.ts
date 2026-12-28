@@ -107,7 +107,7 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     const [newCastle, villageTexture, ruinTexture] = await Promise.all([loadMarker("castle"), loadMarker("village"), loadMarker("ruin")]);
     app.canvas.dataset.worldMarkers = [newCastle, villageTexture, ruinTexture].map(Boolean).join(",");
     const terrainTextures = await loadTerrainPngTextures();
-    const { ground: terrainGround, detailed } = terrainTextures;
+    const { detailed } = terrainTextures;
     app.canvas.dataset.mapArtwork = "terrain-png";
     app.canvas.dataset.mapProjection = "isometric";
     app.canvas.dataset.mapAngleDegrees = "45";
