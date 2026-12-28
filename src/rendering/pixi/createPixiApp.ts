@@ -234,7 +234,8 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
             sprite.height = 2 * STEP_Y * (atlasTile ? 204 / 160 : 128 / 78);
             tileLayer.addChild(sprite);
           };
-          const artwork = selectClimateTerrain(terrainTextures, tile);
+          // Rivers are drawn as narrow overlays, not full water diamonds.
+          const artwork = selectClimateTerrain(terrainTextures, tile.terrain === "river" && terrainTextures.riverSegment ? { ...tile, terrain: "grassland" } : tile);
           addTerrainSprite(artwork.texture, artwork.atlasTile);
         }
         // Draw transparent raster overlays along actual neighbor connections.
@@ -261,9 +262,9 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
               (tile.terrain === "river" || neighbor.terrain === "river") &&
               ["river", "coast", "rocky_shore", "shallow_water", "ocean"].includes(tile.terrain) &&
               ["river", "coast", "rocky_shore", "shallow_water", "ocean"].includes(neighbor.terrain)) {
-              addSegment(terrainTextures.riverSegment, center.x, center.y, next.x, next.y, STEP_Y * 0.75, 1);
+              addSegment(terrainTextures.riverSegment, center.x, center.y, next.x, next.y, STEP_Y * 0.24, 0.9);
             } else if (terrainTextures.ridgeOverlay && mountains.has(tile.terrain) && mountains.has(neighbor.terrain)) {
-              addSegment(terrainTextures.ridgeOverlay, center.x, center.y, next.x, next.y, STEP_Y * 1.2, 0.28);
+              addSegment(terrainTextures.ridgeOverlay, center.x, center.y, next.x, next.y, STEP_Y * 0.65, 0.18);
             }
           }
         }
