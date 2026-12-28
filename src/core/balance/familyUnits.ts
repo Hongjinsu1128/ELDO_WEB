@@ -103,8 +103,8 @@ export function getImperialSpecialUnitForLegacyId(legacyId:string):FamilySpecial
  const match=/^imperial_legacy_(\d+)$/.exec(legacyId);
  if(!match)return undefined;
  const index=Number(match[1]);
- if(!Number.isSafeInteger(index)||index<1)return undefined;
- return IMPERIAL_SPECIAL_UNITS[(index-1)%IMPERIAL_SPECIAL_UNITS.length];
+ if(!Number.isSafeInteger(index)||index<1||index>IMPERIAL_SPECIAL_UNITS.length)return undefined;
+ return IMPERIAL_SPECIAL_UNITS[index-1];
 }
 function budgetScore(stats:FamilyUnitStats):number{return stats.attack+(stats.infantryDefense+stats.cavalryDefense)/2;}
 function withinFortyPercent(value:number,base:number):boolean{return value>=base*.6-1e-9&&value<=base*1.4+1e-9;}
