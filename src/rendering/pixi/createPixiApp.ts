@@ -235,7 +235,8 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
             tileLayer.addChild(sprite);
           };
           // Rivers are drawn as narrow overlays, not full water diamonds.
-          const artwork = selectClimateTerrain(terrainTextures, tile.terrain === "river" && terrainTextures.riverSegment ? { ...tile, terrain: "grassland" } : tile);
+          const riverGround: TerrainType = tile.climateZone === "north" ? "tundra" : tile.climateZone === "east" ? "desert" : "grassland";
+          const artwork = selectClimateTerrain(terrainTextures, tile.terrain === "river" && terrainTextures.riverSegment ? { ...tile, terrain: riverGround } : tile);
           addTerrainSprite(artwork.texture, artwork.atlasTile);
         }
         // Draw transparent raster overlays along actual neighbor connections.
