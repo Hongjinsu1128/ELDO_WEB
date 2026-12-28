@@ -646,7 +646,9 @@ try {
     ...initial,
     factions: initial.factions.map((item) => item.id === aiFaction.id
       ? { ...item, nextAiDecisionAt: 0 } : item),
-    territories: initial.territories.map((item) => item.id !== aiCapital.id ? item : ({
+    territories: initial.territories.map((item) => item.id === aiExpansionTarget.id
+      ? { ...item, combatState: { ...item.combatState, loyalty: 20 } }
+      : item.id !== aiCapital.id ? item : ({
       ...item,
       economyState: {
         ...item.economyState,
