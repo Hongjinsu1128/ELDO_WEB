@@ -156,8 +156,11 @@ try {
   assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_guard_01"), "imperial_guard", "neutral guardian compatibility remains supported");
   assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_ancient_repeating_ballista"), "archer");
   assert.equal(specialUnits.getSpecialUnitCombatProfile("imperial_aurelium_heavy_cavalry"), "cavalry");
-  assert.equal(familyUnits.getImperialSpecialUnitForLegacyId("imperial_legacy_01").unitId, "imperial_aurelium_heavy_cavalry");
-  assert.equal(familyUnits.getImperialSpecialUnitForLegacyId("imperial_legacy_02").unitId, "imperial_ancient_repeating_ballista");
+  assert.equal(familyUnits.getImperialSpecialUnitForLegacyId("imperial_legacy_01").unitId, "imperial_aurelium_guard_infantry");
+  assert.equal(familyUnits.getImperialSpecialUnitForLegacyId("imperial_legacy_02").unitId, "imperial_aurelium_archer");
+  assert.equal(familyUnits.getImperialSpecialUnitForLegacyId("imperial_legacy_03").unitId, "imperial_aurelium_heavy_cavalry");
+  assert.equal(familyUnits.getImperialSpecialUnitForLegacyId("imperial_legacy_04").unitId, "imperial_ancient_repeating_ballista");
+  assert.equal(familyUnits.getImperialSpecialUnitForLegacyId("imperial_legacy_05"), undefined, "extra ruins must not duplicate imperial units");
   const houseProfiles = specialUnits.HOUSE_SPECIAL_UNIT_DEFINITIONS;
   assert.equal(houseProfiles.length, 18, "all 18 houses require explicit special-unit definitions");
   assert.ok(houseProfiles.every((entry) => !("matchups" in entry)),
