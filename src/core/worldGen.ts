@@ -168,7 +168,7 @@ function createImperialLegacy(index: number, regionIndex: number): ImperialLegac
     id: `imperial_legacy_${suffix}`,
     name: IMPERIAL_LEGACY_NAMES[regionIndex % IMPERIAL_LEGACY_NAMES.length],
     regionId: region,
-    specialUnitId: getImperialSpecialUnitForLegacyId(`imperial_legacy_${suffix}`)?.unitId ?? "imperial_ancient_repeating_ballista",
+    specialUnitId: getImperialSpecialUnitForLegacyId(`imperial_legacy_${suffix}`)?.unitId ?? "",
     relic: {
       id: `imperial_relic_${suffix}`,
       name: `황실 ${region}의 유물 ${suffix}`,
@@ -314,7 +314,7 @@ export function generateWorld(seed: string, options: WorldGenOptions = {}): Gene
     villages.push({
       id: `village_${String(index + 1).padStart(3, "0")}`,
       position,
-      houseLegacyId: house?.id ?? null,
+      houseLegacyId: house?.id ?? "house_none",
     });
   }
 
@@ -698,8 +698,8 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
   for (let index = 0; index < villageCount; index += 1) {
     const position = randomFreeLandPosition(spawnableLandPositions, random, occupied);
     const zone = climateByPosition.get(`${position.x},${position.y}`)!;
-    const house = pick(regionalHousePools.get(zone) ?? houseLegacies, random);
-    villages.push({ id: `village_${String(index + 1).padStart(3, "0")}`, position, houseLegacyId: house.id });
+    const house = takeHouse(availableHouses, regionalHousePools.get(zone) ?? houseLegacies);
+    villages.push({ id: `village_${String(index + 1).padStart(3, "0")}`, position, houseLegacyId: house?.id ?? "house_none" });
   }
 
   const ruins: AncientRuin[] = [];
