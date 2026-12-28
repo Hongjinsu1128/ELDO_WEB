@@ -237,6 +237,36 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
           const artwork = selectClimateTerrain(terrainTextures, tile);
           addTerrainSprite(artwork.texture, artwork.atlasTile);
         }
+        // Draw transparent raster overlays along actual neighbor connections.
+        // Unlike repeated water diamonds, these segments meet at tile centers.
+        const mountains = new Set<TerrainType>(["mountain", "snow_mountain", "desert_mountain"]);
+        const addSegment = (texture: Texture, ax: number, ay: number, bx: number, by: number, thickness: number, alpha: number) => {
+          const sprite = new Sprite(texture);
+          sprite.anchor.set(0.5);
+          sprite.position.set((ax + bx) / 2, (ay + by) / 2);
+          sprite.rotation = Math.atan2(by - ay, bx - ax);
+          sprite.width = Math.hypot(bx - ax, by - ay) * 1.12;
+          sprite.height = thickness;
+          sprite.alpha = alpha;
+          tileLayer.addChild(sprite);
+        };
+        for (const tile of orderedTiles) {
+          const center = tileCenter(tile.x, tile.y);
+          const neighbors = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }];
+          for (const { dx, dy } of neighbors) {
+            const neighbor = tileStateByPosition.get(tileKey(tile.x + dx, tile.y + dy));
+            if (!neighbor) continue;
+            const next = tileCenter(neighbor.x, neighbor.y);
+            if (terrainTextures.riverSegment &&
+              (tile.terrain === "river" || neighbor.terrain === "river") &&
+              ["river", "coast", "rocky_shore", "shallow_water", "ocean"].includes(tile.terrain) &&
+              ["river", "coast", "rocky_shore", "shallow_water", "ocean"].includes(neighbor.terrain)) {
+              addSegment(terrainTextures.riverSegment, center.x, center.y, next.x, next.y, STEP_Y * 0.75, 1);
+            } else if (terrainTextures.ridgeOverlay && mountains.has(tile.terrain) && mountains.has(neighbor.terrain)) {
+              addSegment(terrainTextures.ridgeOverlay, center.x, center.y, next.x, next.y, STEP_Y * 1.2, 0.28);
+            }
+          }
+        }
         lastTerrainTiles = state.worldTiles;
       }
 
