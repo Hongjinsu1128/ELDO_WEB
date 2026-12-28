@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Rectangle, Sprite, Text, Texture } fr
 import type { TerrainType } from "../../core/worldGen";
 import { getFactionDisplayName, type GameStore } from "../../core";
 import type { UiStore } from "../../ui-state/uiState";
-import { loadTerrainPngTextures } from "./terrainPng";
+import { loadTerrainPngTextures, selectClimateTerrain } from "./terrainPng";
 
 export interface PixiHandle {
   destroy(): void;
@@ -106,7 +106,8 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
     };
     const [newCastle, villageTexture, ruinTexture] = await Promise.all([loadMarker("castle"), loadMarker("village"), loadMarker("ruin")]);
     app.canvas.dataset.worldMarkers = [newCastle, villageTexture, ruinTexture].map(Boolean).join(",");
-    const { base: terrainFrames, ground: terrainGround, detailed } = await loadTerrainPngTextures();
+    const terrainTextures = await loadTerrainPngTextures();
+    const { ground: terrainGround, detailed } = terrainTextures;
     app.canvas.dataset.mapArtwork = "terrain-png";
     app.canvas.dataset.mapProjection = "isometric";
     app.canvas.dataset.mapAngleDegrees = "45";
@@ -233,10 +234,8 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
             sprite.height = 2 * STEP_Y * (atlasTile ? 204 / 160 : 128 / 78);
             tileLayer.addChild(sprite);
           };
-          addTerrainSprite(terrainGround, detailed);
-          if (tile.terrain !== "grassland") {
-            addTerrainSprite(terrainFrames[tile.terrain], detailed && tile.terrain !== "river");
-          }
+          const artwork = selectClimateTerrain(terrainTextures, tile);
+          addTerrainSprite(artwork.texture, artwork.atlasTile);
         }
         lastTerrainTiles = state.worldTiles;
       }
