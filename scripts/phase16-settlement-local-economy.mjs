@@ -468,8 +468,8 @@ try {
       return territory;
     }),
   };
-  const capitalNeedsBarracks = (aiBuildFixture.territories.find((territory) => territory.id === aiCapital.id).combatState.localBuildings.barracks ?? 0) < 1;
-  const expectedCapitalBuilding = capitalNeedsBarracks ? "barracks" : "lumber_mill";
+  const capitalBuildingsBeforeBuild = aiBuildFixture.territories.find((territory) => territory.id === aiCapital.id).combatState.localBuildings;
+  const expectedCapitalBuilding = (capitalBuildingsBeforeBuild.barracks ?? 0) < 1 ? "barracks" : "lumber_mill";
   const aiBuildStore = createGameStore(aiBuildFixture);
   const aiBuildDispatch = aiBuildStore.dispatch({
     type: "AdvanceTick", dtSeconds: 1, speed: 1,
@@ -507,7 +507,7 @@ try {
     .find((item) => item.id === aiCapital.id);
   assert.ok(capitalAfterAIDecision.economyState.buildingQueue
     .some((item) => item.buildingType === expectedCapitalBuilding),
-  "the AI must enqueue its next priority building after the delivered resources become available: " + JSON.stringify({deliveredCapitalWood, convoy: aiBuildConvoy.cargo, resources: capitalAfterAIDecision.economyState.resources, queue: capitalAfterAIDecision.economyState.buildingQueue, buildings: capitalAfterAIDecision.combatState.localBuildings}));
+  "the AI must enqueue its next priority building after the delivered resources become available: " + JSON.stringify({expectedCapitalBuilding, capitalBuildingsBeforeBuild, deliveredCapitalWood, convoy: aiBuildConvoy.cargo, resources: capitalAfterAIDecision.economyState.resources, queue: capitalAfterAIDecision.economyState.buildingQueue, buildings: capitalAfterAIDecision.combatState.localBuildings}));
   assert.ok(capitalAfterAIDecision.economyState.resources.wood < deliveredCapitalWood,
     "the AI building order must debit the delivered wood from the same local capital stockpile");
   assert.equal(isGameState(aiBuildStore.getSnapshot()), true,
