@@ -15,8 +15,11 @@ export type PanelTab = "economy" | "world" | "army" | "legacy" | "realm" | "chro
 const UNIT_KEYS: UnitType[] = ["spearman", "archer", "cavalry", "ram", "catapult"];
 const UNIT_ART: Partial<Record<UnitType, string>> = {
   spearman: `${import.meta.env.BASE_URL}assets/eldoria/units/portraits/spearman.webp`,
-  archer: "/assets/eldoria/units/portraits/archer.webp",
-  cavalry: "/assets/eldoria/units/portraits/heavy_cavalry.webp",
+  archer: `${import.meta.env.BASE_URL}assets/eldoria/units/portraits/archer.webp`,
+  cavalry: `${import.meta.env.BASE_URL}assets/eldoria/units/portraits/heavy_cavalry.webp`,
+};
+const SPECIAL_ROLE_ART: Record<string, string> = {
+  infantry: UNIT_ART.spearman!, ranged: UNIT_ART.archer!, archer: UNIT_ART.archer!, cavalry: UNIT_ART.cavalry!, siege: UNIT_ART.spearman!,
 };
 const UNIT_ROLE_LABELS: Record<UnitType, string> = {
   spearman: "보병",
@@ -289,7 +292,7 @@ export function SidePanel({ activeTab, selectedBuilding, settlementId, onSettlem
               {unlockedSpecialUnits.map((unit) => (
                 <button type="button" key={unit.unitId} className={`army-unit-card ${unitType === unit.unitId ? "is-selected" : ""}`}
                   aria-pressed={unitType === unit.unitId} onClick={() => setUnitType(unit.unitId)}>
-                  <span className="army-unit-art"><span className="army-unit-placeholder" aria-hidden="true">✦</span></span>
+                  <span className="army-unit-art"><img src={SPECIAL_ROLE_ART[unit.role] ?? UNIT_ART.spearman} alt="" loading="lazy" /></span>
                   <span className="army-unit-card-copy"><strong>{unit.unitName}</strong><small>{unit.familyName} · {unit.role}</small></span>
                 </button>
               ))}
