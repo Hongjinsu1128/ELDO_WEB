@@ -132,6 +132,21 @@ function pick<T>(items: readonly T[], random: () => number): T {
   return items[Math.floor(random() * items.length)];
 }
 
+/** Draw without replacement so a generated world never repeats a special-unit source. */
+function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [result[i], result[j]] = [result[j]!, result[i]!];
+  }
+  return result;
+}
+
+function takeHouse(pool: HouseLegacyDefinition[], preferred: readonly HouseLegacyDefinition[]): HouseLegacyDefinition | undefined {
+  const index = pool.findIndex(h => preferred.some(p => p.id === h.id));
+  return index >= 0 ? pool.splice(index, 1)[0] : pool.shift();
+}
+
 function terrainNoise(seed: string, x: number, y: number, scale: number): number {
   const gridX = x / scale;
   const gridY = y / scale;
@@ -291,18 +306,20 @@ export function generateWorld(seed: string, options: WorldGenOptions = {}): Gene
 
   const occupied = new Set<string>();
   const villages: NeutralVillage[] = [];
+  const availableHouses = shuffled(houseLegacies, random);
   for (let index = 0; index < villageCount; index += 1) {
     const position = randomFreePosition(width, height, random, occupied);
     const zone = climateAt(position.x, position.y, width, height);
-    const house = pick(regionalHousePools.get(zone) ?? houseLegacies, random);
+    const house = takeHouse(availableHouses, regionalHousePools.get(zone) ?? houseLegacies);
     villages.push({
       id: `village_${String(index + 1).padStart(3, "0")}`,
       position,
-      houseLegacyId: house.id,
+      houseLegacyId: house?.id ?? null,
     });
   }
 
   const ruins: AncientRuin[] = [];
+  const imperialSlots = shuffled([0, 1, 2, 3], random);
   for (let index = 0; index < ruinCount; index += 1) {
     const regionIndex = index % CLIMATE_ZONES.length;
     const zone = CLIMATE_ZONES[regionIndex];
@@ -310,7 +327,7 @@ export function generateWorld(seed: string, options: WorldGenOptions = {}): Gene
     ruins.push({
       id: `ancient_ruin_${String(index + 1).padStart(3, "0")}`,
       position,
-      imperialLegacy: createImperialLegacy(index, regionIndex),
+      imperialLegacy: createImperialLegacy(imperialSlots[index] ?? index, regionIndex),
     });
   }
 
@@ -697,7 +714,7 @@ export function generateContinentalWorld(seed: string, options: WorldGenOptions 
     ruins.push({
       id: `ancient_ruin_${String(index + 1).padStart(3, "0")}`,
       position,
-      imperialLegacy: createImperialLegacy(index, index % CLIMATE_ZONES.length),
+      imperialLegacy: createImperialLegacy(imperialSlots[index] ?? index, index % CLIMATE_ZONES.length),
     });
   }
 
