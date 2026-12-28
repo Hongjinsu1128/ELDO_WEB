@@ -17,6 +17,16 @@ const atlasIndex: Record<TerrainType, number> = {
   rocky_shore: 13, river: 0, wasteland: 15,
 };
 
+// Climate-specific raster artwork supplied in the 24-tile terrain pack.
+const climateTiles = {
+  north: { grassland: "snow_plains", highland: "tundra", mountain: "snow_mountain", forest: "snow_forest", coast: "snow_coast", rocky_shore: "snow_rocky_coast" },
+  west: { grassland: "temperate_plains", highland: "temperate_highland", mountain: "temperate_mountain", forest: "temperate_forest", coast: "temperate_coast", rocky_shore: "temperate_rocky_coast" },
+  east: { grassland: "desert_plains", highland: "desert_highland", mountain: "desert_mountain", forest: "desert_oasis", coast: "desert_coast", rocky_shore: "desert_rocky_coast" },
+  south: { grassland: "tropical_plains", highland: "tropical_highland", mountain: "tropical_mountain", forest: "jungle", coast: "tropical_coast", rocky_shore: "volcanic_rocky_coast" },
+} as const;
+
+type ClimateArtwork = Record<string, Texture>;
+
 const fallback: Record<TerrainType, keyof typeof originalFiles> = {
   grassland: "grassland", forest: "forest", highland: "grassland", mountain: "wasteland",
   snowfield: "grassland", tundra: "grassland", snow_mountain: "wasteland",
@@ -50,10 +60,20 @@ function softenTerrainTexture(texture: Texture) {
 export async function loadTerrainPngTextures(): Promise<{
   base: Record<TerrainType, Texture>;
   ground: Texture;
+  climate: ClimateArtwork;
   detailed: boolean;
 }> {
   const root = `${import.meta.env.BASE_URL}assets/eldoria/terrain/`;
   const original = {} as Record<keyof typeof originalFiles, Texture>;
+  const climate: ClimateArtwork = {};
+  const climateRoot = `${root}eldoria_terrain_png_24/`;
+  await Promise.all([...new Set(Object.values(climateTiles).flatMap((tiles) => Object.values(tiles)))].map(async (name) => {
+    try {
+      climate[name] = softenTerrainTexture(await Assets.load<Texture>(`${climateRoot}terrain-${name}.png`));
+    } catch {
+      // Missing optional climate artwork falls back to the original terrain texture.
+    }
+  }));
   await Promise.all(Object.entries(originalFiles).map(async ([type, file]) => {
     original[type as keyof typeof originalFiles] = await Assets.load<Texture>(`${root}terrain-${file}.png`);
   }));
@@ -112,5 +132,22 @@ export async function loadTerrainPngTextures(): Promise<{
   }
   // The legacy river is still used when present; filter it too, without changing markers.
   for (const texture of Object.values(original)) softenTerrainTexture(texture);
-  return { base, ground: atlasTiles[0] ?? original.grassland, detailed: atlas !== null };
+  return { base, climate, ground: atlasTiles[0] ?? original.grassland, detailed: atlas !== null };
+}
+
+/** Select artwork without changing the simulation's terrain or save data. */
+export function selectClimateTerrain(
+  textures: { base: Record<TerrainType, Texture>; ground: Texture; climate: ClimateArtwork; detailed: boolean },
+  tile: { terrain: TerrainType; climateZone: keyof typeof climateTiles; x: number; y: number },
+): { texture: Texture; atlasTile: boolean } {
+  const terrain = tile.terrain;
+  const zone = climateTiles[tile.climateZone];
+  const key = terrain === "grassland" ? "grassland"
+    : terrain === "highland" || terrain === "tundra" ? "highland"
+    : terrain === "mountain" || terrain === "snow_mountain" || terrain === "desert_mountain" ? "mountain"
+    : terrain === "forest" || terrain === "jungle" ? "forest"
+    : terrain === "coast" || terrain === "shallow_water" ? "coast"
+    : terrain === "rocky_shore" ? "rocky_shore" : null;
+  if (key && textures.climate[zone[key]]) return { texture: textures.climate[zone[key]], atlasTile: false };
+  return { texture: terrain === "grassland" ? textures.ground : textures.base[terrain], atlasTile: textures.detailed && terrain !== "river" };
 }
