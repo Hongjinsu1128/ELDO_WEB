@@ -43,6 +43,26 @@ try {
     assert.equal(village.combatState.localGarrison.cavalry, tier.cavalry);
     assert.equal(village.combatState.wallLevel, tier.wall);
   });
+  // Turn-balance baseline: every playable faction starts from the same economy,
+  // with no free troops and a deterministic one-hour local production step.
+  const { TURN_GAME_SECONDS } = await load("/src/core/timeStep.ts");
+  assert.equal(TURN_GAME_SECONDS, 3600);
+  for (const faction of initial.factions) {
+    const owned = initial.territories.filter(t => t.ownerFactionId === faction.id);
+    assert.equal(owned.length, 1, "each faction must start with only its capital");
+    const start = owned[0];
+    assert.equal(start.kind, "capital");
+    assert.equal(start.economyState.population, CAMPAIGN_BALANCE.start.capitalPopulation);
+    assert.deepEqual(start.economyState.resources, CAMPAIGN_BALANCE.start.resources);
+    assert.deepEqual(start.economyState.storageCapacity, CAMPAIGN_BALANCE.start.storage);
+    assert.equal(Object.values(start.combatState.localGarrison).reduce((sum, n) => sum + n, 0), CAMPAIGN_BALANCE.start.spearmen);
+  }
+  assert.ok(Object.values(CAMPAIGN_BALANCE.production).every(n => Number.isFinite(n) && n > 0));
+  assert.ok(Object.entries(CAMPAIGN_BALANCE.start.resources).every(([key, value]) =>
+    value >= 0 && value <= CAMPAIGN_BALANCE.start.storage[key]));
+  assert.ok(CAMPAIGN_BALANCE.neutralVillages.every(t =>
+    t.weight > 0 && t.loyalty > 0 && t.loyalty <= 100 &&
+    [t.spearman, t.archer, t.cavalry, t.wall].every(n => Number.isInteger(n) && n >= 0)));
   const player = initial.factions.find((faction) => !faction.aiControlled);
   assert.ok(player);
   const capital = initial.territories.find((territory) =>
