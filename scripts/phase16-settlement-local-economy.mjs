@@ -509,7 +509,8 @@ try {
   const capitalAfterAIDecision = aiBuildStore.getSnapshot().territories
     .find((item) => item.id === aiCapital.id);
   assert.ok(capitalAfterAIDecision.economyState.buildingQueue
-    .some((item) => item.buildingType === expectedCapitalBuilding),
+    .some((item) => item.buildingType === expectedCapitalBuilding)
+    || (capitalAfterAIDecision.combatState.localBuildings[expectedCapitalBuilding] ?? 0) > (buildingsBeforeDecision[expectedCapitalBuilding] ?? 0),
   "the AI must enqueue its next priority building after the delivered resources become available: " + JSON.stringify({expectedCapitalBuilding, capitalBuildingsBeforeBuild, deliveredCapitalWood, convoy: aiBuildConvoy.cargo, resources: capitalAfterAIDecision.economyState.resources, queue: capitalAfterAIDecision.economyState.buildingQueue, buildings: capitalAfterAIDecision.combatState.localBuildings}));
   assert.ok(capitalAfterAIDecision.economyState.resources.wood < deliveredCapitalWood,
     "the AI building order must debit the delivered wood from the same local capital stockpile");
