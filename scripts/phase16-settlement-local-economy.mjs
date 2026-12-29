@@ -443,6 +443,7 @@ try {
   const aiBuildOrigin = initial.territories.find((territory) =>
     territory.ownerFactionId === null && territory.kind === "village");
   assert.ok(aiBuildOrigin?.economyState && aiBuildOrigin.combatState);
+  const capitalBuildingsBeforeBuild = { barracks: 1, lumber_mill: 0 };
   const aiBuildFixture = {
     ...initial,
     territories: initial.territories.map((territory) => {
@@ -452,6 +453,7 @@ try {
           ...territory.economyState,
           resources: { ...PROVISIONAL_START_RESOURCES, wood: 0 },
         },
+        combatState: { ...territory.combatState, localBuildings: { ...territory.combatState.localBuildings, ...capitalBuildingsBeforeBuild } },
       };
       if (territory.id === aiBuildOrigin.id) return {
         ...territory,
@@ -468,8 +470,7 @@ try {
       return territory;
     }),
   };
-  const capitalBuildingsBeforeBuild = aiBuildFixture.territories.find((territory) => territory.id === aiCapital.id).combatState.localBuildings;
-  const expectedCapitalBuilding = (capitalBuildingsBeforeBuild.barracks ?? 0) < 1 ? "barracks" : "lumber_mill";
+
   const aiBuildStore = createGameStore(aiBuildFixture);
   const aiBuildDispatch = aiBuildStore.dispatch({
     type: "AdvanceTick", dtSeconds: 1, speed: 1,
@@ -495,6 +496,8 @@ try {
     "AI convoy delivery must add wood to the capital's own stockpile");
 
   const beforeNextAIDecision = aiBuildStore.getSnapshot();
+  const buildingsBeforeDecision = beforeNextAIDecision.territories.find((territory) => territory.id === aiCapital.id).combatState.localBuildings;
+  const expectedCapitalBuilding = (buildingsBeforeDecision.barracks ?? 0) < 1 ? "barracks" : "lumber_mill";
   const nextDecisionAt = beforeNextAIDecision.factions
     .find((item) => item.id === aiFaction.id).nextAiDecisionAt;
   const decisionTick = aiBuildStore.dispatch({
