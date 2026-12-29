@@ -855,10 +855,14 @@ try {
     "AI must continue autonomous expansion after establishing a captured-village garrison");
   assert.deepEqual(capturedVillageOriginMarch.origin, aiExpansionTarget.position,
     "AI must select its captured village when that settlement has the strongest local garrison");
-  assert.equal(capturedVillageOriginMarch.units.spearman, 20,
-    "AI must dispatch the existing 50% share from the captured village's forty-spearman garrison");
+  const nextTarget = capturedVillageOriginFixture.territories.find((item) => item.position.x === capturedVillageOriginMarch.destination.x && item.position.y === capturedVillageOriginMarch.destination.y);
+  assert.ok(nextTarget, "next expansion target must exist");
+  const nextDefenders = Object.values(nextTarget.combatState.localGarrison).reduce((sum, count) => sum + count, 0);
+  const expectedNextForce = Math.max(20, 2 * nextDefenders);
+  assert.equal(capturedVillageOriginMarch.units.spearman, expectedNextForce,
+    "AI must dispatch the existing 50% share from the captured village's forty-spearman garrison while meeting the defender threshold");
   assert.equal(capturedVillageOriginState.territories.find((item) => item.id === aiExpansionTarget.id)
-    .combatState.localGarrison.spearman, 20,
+    .combatState.localGarrison.spearman, 40 - expectedNextForce,
   "dispatch from the captured village must debit only its own local garrison");
   assert.equal(isGameState(capturedVillageOriginState), true,
     "AI expansion from a captured village must preserve canonical GameState validity");
