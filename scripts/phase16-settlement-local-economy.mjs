@@ -278,6 +278,15 @@ try {
   assert.equal(economyTick.state.territories.find((territory) => territory.id === neutral.id)
     .economyState.resources.wood, 0, "one settlement's production must never leak into another stockpile");
   assert.equal(isGameState(economyTick.state), true);
+  // One full turn must equal two half-turn economy steps without rounding drift.
+  const halfTurn = tickEconomy(tickEconomy(economyFixture, TURN_GAME_SECONDS / 2).state, TURN_GAME_SECONDS / 2).state;
+  const halfCapital = halfTurn.territories.find(t => t.id === capital.id);
+  assert.deepEqual(halfCapital.economyState.resources, progressedCapital.economyState.resources,
+    "turn economy must be independent of time-step partitioning");
+  assert.deepEqual(tickEconomy(economyFixture, TURN_GAME_SECONDS).state,
+    tickEconomy(economyFixture, TURN_GAME_SECONDS).state,
+    "turn economy must be deterministic for identical input");
+
 
   const vasquezFixture = {
     ...initial,
