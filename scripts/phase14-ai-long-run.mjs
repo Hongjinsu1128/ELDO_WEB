@@ -422,6 +422,36 @@ try {
   assert.deepEqual(JSON.parse(JSON.stringify(first.state)), JSON.parse(JSON.stringify(second.state)),
     "same seed and same tick inputs must produce identical long-run AI simulation state");
 
+  // Balance audit uses the actual one-hour turn size, not five-minute
+  // substeps. Each seed runs independently for a full 24-turn campaign.
+  for (const seed of ["balance-long-1", "balance-long-2", "balance-long-3"]) {
+    let campaign = createInitialState({ seed });
+    let captures = 0;
+    let battles = 0;
+    let decisions = 0;
+    for (let turn = 1; turn <= 24; turn++) {
+      const step = tickSimulation(campaign, { dtSeconds: 3600, speed: 1 });
+      campaign = step.state;
+      captures += step.resolvedBattles.filter(b => b.captured).length;
+      battles += step.resolvedBattles.length;
+      decisions += step.aiEvents.length;
+      assert.equal(campaign.elapsedSeconds, turn * 3600);
+      assert.equal(isGameState(campaign), true, seed + " invalid at turn " + turn);
+      for (const territory of campaign.territories) {
+        if (!territory.economyState) continue;
+        for (const [resource, amount] of Object.entries(territory.economyState.resources)) {
+          assert.ok(Number.isFinite(amount) && amount >= 0 &&
+            amount <= territory.economyState.storageCapacity[resource],
+            seed + " turn " + turn + " invalid resource " + resource);
+        }
+      }
+    }
+    const aiIds = new Set(campaign.factions.filter(f => f.aiControlled).map(f => f.id));
+    const villages = campaign.territories.filter(t => t.kind === "village" && aiIds.has(t.ownerFactionId)).length;
+    console.log(`24-turn balance seed=${seed} AI events=${decisions} battles=${battles} captures=${captures} final AI villages=${villages}`);
+    assert.ok(decisions > 0, seed + " must exercise autonomous AI decisions");
+  }
+
   // Resume the autonomous campaign from a portable save. Both the original
   // in-memory state and the restored state must make identical AI decisions,
   // marches, captures, economy updates, and Chronicle entries after loading.
