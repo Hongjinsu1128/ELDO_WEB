@@ -22,6 +22,45 @@ try {
   assert.deepEqual(getBuildingConstructionCost("farm", 1), { wood: 30, stone: 10 });
   assert.deepEqual(getBuildingConstructionCost("farm", 2), { wood: 44, stone: 15 });
   assert.throws(() => getBuildingConstructionCost("farm", 0));
+  // Audit the complete ordinary construction and recruitment catalog.
+  const { BUILDING_QUEUE_RULES, UNIT_QUEUE_RULES } = await load("/src/core/queues.ts");
+  for (const [building, rule] of Object.entries(BUILDING_QUEUE_RULES)) {
+    let previous = {};
+    for (let level = 1; level <= 8; level++) {
+      const { cost, durationSeconds } = rule(level);
+      assert.ok(Number.isSafeInteger(durationSeconds) && durationSeconds > 0);
+      assert.ok(Object.values(cost).every(n => Number.isSafeInteger(n) && n >= 0));
+      for (const [resource, amount] of Object.entries(previous)) {
+        assert.ok(cost[resource] > amount, building + " cost must increase at level " + level);
+      }
+      previous = cost;
+    }
+  }
+  const catalogPlayer = initial.factions.find(faction => !faction.aiControlled);
+  const catalogCapital = initial.territories.find(t => t.ownerFactionId === catalogPlayer.id && t.kind === "capital");
+  const stock = { wood: 100000, stone: 100000, iron: 100000, food: 100000, gold: 100000 };
+  const catalogState = {
+    ...initial,
+    territories: initial.territories.map(t => t.id !== catalogCapital.id ? t : {
+      ...t, economyState: { ...t.economyState, resources: stock },
+      combatState: { ...t.combatState, localBuildings: {
+        ...t.combatState.localBuildings, barracks: 1, stable: 1, siege_workshop: 1,
+      } },
+    }),
+  };
+  for (const [unit, rule] of Object.entries(UNIT_QUEUE_RULES)) {
+    const quantity = 3;
+    assert.ok(Number.isSafeInteger(rule.durationSeconds) && rule.durationSeconds > 0);
+    assert.ok(Object.values(rule.cost).every(n => Number.isSafeInteger(n) && n >= 0));
+    const queued = enqueueUnitTraining(catalogState, catalogPlayer.id, unit, quantity, "audit-" + unit);
+    const local = queued.territories.find(t => t.id === catalogCapital.id).economyState;
+    assert.equal(local.unitQueue[0].remainingSeconds, rule.durationSeconds * quantity);
+    for (const [resource, amount] of Object.entries(stock)) {
+      assert.equal(local.resources[resource], amount - (rule.cost[resource] ?? 0) * quantity);
+    }
+    const completed = tickQueues(queued, rule.durationSeconds * quantity).state;
+    assert.equal(completed.territories.find(t => t.id === catalogCapital.id).combatState.localGarrison[unit], quantity);
+  }
   const land = initial.worldTiles.find((tile) => !["ocean", "shallow_water"].includes(tile.terrain));
   const destination = initial.worldTiles.find((tile) => tile.x === land.x + 1 && tile.y === land.y);
   if (destination && !["ocean", "shallow_water"].includes(destination.terrain)) {
