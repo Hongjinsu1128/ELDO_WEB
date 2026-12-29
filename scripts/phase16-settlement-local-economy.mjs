@@ -63,6 +63,23 @@ try {
   assert.ok(CAMPAIGN_BALANCE.neutralVillages.every(t =>
     t.weight > 0 && t.loyalty > 0 && t.loyalty <= 100 &&
     [t.spearman, t.archer, t.cavalry, t.wall].every(n => Number.isInteger(n) && n >= 0)));
+  // Audit twelve complete economy turns across independently generated worlds.
+  // No balance values are changed by this test; it records the current baseline.
+  for (const seed of ["turn-balance-1", "turn-balance-2", "turn-balance-3"]) {
+    let world = createInitialState({ seed });
+    for (let turn = 1; turn <= 12; turn += 1) {
+      world = tickEconomy(world, TURN_GAME_SECONDS).state;
+      for (const faction of world.factions) {
+        const capital = world.territories.find(t => t.ownerFactionId === faction.id && t.kind === "capital");
+        assert.ok(capital, "capital must remain available during economy-only simulation");
+        for (const [resource, amount] of Object.entries(capital.economyState.resources)) {
+          assert.ok(Number.isFinite(amount) && amount >= 0 &&
+            amount <= capital.economyState.storageCapacity[resource],
+            `seed ${seed}, turn ${turn}, ${resource} must remain within storage limits`);
+        }
+      }
+    }
+  }
   const player = initial.factions.find((faction) => !faction.aiControlled);
   assert.ok(player);
   const capital = initial.territories.find((territory) =>
