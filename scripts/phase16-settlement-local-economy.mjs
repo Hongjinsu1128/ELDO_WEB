@@ -742,7 +742,7 @@ try {
       combatState: {
         ...item.combatState,
         localBuildings: { ...item.combatState.localBuildings, barracks: 1 },
-        localGarrison: { ...item.combatState.localGarrison, spearman: 40 },
+        localGarrison: { ...item.combatState.localGarrison, spearman: 80 },
       },
     })),
   };
@@ -751,7 +751,7 @@ try {
     factionId: player.id,
     targetTerritoryId: aiExpansionTarget.id,
     originTerritoryId: capital.id,
-    units: { spearman: 20 },
+    units: { ...aiExpansionMarch.units },
     combatOrder: "assault",
   });
   const playerCaptureMarch = playerCaptureDispatch.marches
@@ -802,13 +802,13 @@ try {
       ownerChanged: capturedByPlayer.ownerFactionId === player.id,
       tileOwnerChanged: capturedTileByPlayer?.ownerFactionId === player.id,
       occupationOwner: capturedByPlayer.combatState.occupation?.occupyingFactionId === player.id,
-      defendersCleared: Object.values(capturedByPlayer.combatState.localGarrison).every((quantity) => quantity === 0),
+      stationedUnits: capturedByPlayer.combatState.localGarrison,
     },
     {
       ownerChanged: capturedByAI.ownerFactionId === aiFaction.id,
       tileOwnerChanged: capturedTileByAI?.ownerFactionId === aiFaction.id,
       occupationOwner: capturedByAI.combatState.occupation?.occupyingFactionId === aiFaction.id,
-      defendersCleared: Object.values(capturedByAI.combatState.localGarrison).every((quantity) => quantity === 0),
+      stationedUnits: capturedByAI.combatState.localGarrison,
     },
     "player and AI captures must apply the same settlement/tile/occupation/garrison ownership transition",
   );
