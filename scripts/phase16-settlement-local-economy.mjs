@@ -737,7 +737,7 @@ try {
     ...initial,
     factions: initial.factions.map((item) => item.id === aiFaction.id
       ? { ...item, nextAiDecisionAt: 999999 } : item),
-    territories: initial.territories.map((item) => item.id !== capital.id ? item : ({
+    territories: aiExpansionFixture.territories.map((item) => item.id !== capital.id ? item : ({
       ...item,
       combatState: {
         ...item.combatState,
