@@ -18,6 +18,19 @@ try {
   const { dispatchResourceTransport, tickResourceTransports } = await load("/src/core/resourceTransport.ts");
   const { dispatchAILogistics } = await load("/src/core/aiFactions.ts");
 
+  const { generateContinentalWorld } = await load("/src/core/worldGen.ts");
+  const terrainAudit = generateContinentalWorld("phase16-natural-continent", { terrainRevision: "v4" });
+  const terrainAuditRepeat = generateContinentalWorld("phase16-natural-continent", { terrainRevision: "v4" });
+  assert.deepEqual(terrainAudit.tiles, terrainAuditRepeat.tiles, "natural terrain must remain deterministic");
+  const terrainCounts = terrainAudit.tiles.reduce((counts, tile) => {
+    counts[tile.terrain] = (counts[tile.terrain] ?? 0) + 1;
+    return counts;
+  }, {});
+  assert.ok((terrainCounts.grassland ?? 0) > 0, "continent must contain broad plains");
+  assert.ok((terrainCounts.mountain ?? 0) + (terrainCounts.snow_mountain ?? 0) + (terrainCounts.desert_mountain ?? 0) > 0, "continent must contain mountain ranges");
+  assert.ok((terrainCounts.river ?? 0) > 0, "mountain headwaters must connect to rivers");
+  assert.ok((terrainCounts.forest ?? 0) + (terrainCounts.jungle ?? 0) > 0, "rainfall must create forest regions");
+  assert.ok(new Set(terrainAudit.tiles.map(tile => tile.climateZone)).size === 4, "all four lore regions must remain represented");
   const initial = createInitialState({ seed: "phase16-settlement-local-economy" });
   assert.deepEqual(getBuildingConstructionCost("farm", 1), { wood: 30, stone: 10 });
   assert.deepEqual(getBuildingConstructionCost("farm", 2), { wood: 44, stone: 15 });
