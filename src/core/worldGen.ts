@@ -391,9 +391,10 @@ function continentalLandAt(seed: string, x: number, y: number, width: number, he
   const landShape = Math.max(...landmasses.map((mass) =>
     1 - Math.sqrt(((warpedX - mass.x) / mass.rx) ** 2 + ((warpedY - mass.y) / mass.ry) ** 2),
   ));
-  const coastNoise = (terrainNoise(`${seed}:coast-large`, x, y, scale * 0.55) - 0.5) * 0.28
-    + (terrainNoise(`${seed}:coast-small`, x, y, Math.max(2.5, scale * 0.18)) - 0.5) * 0.18;
-  return landShape + coastNoise > 0.05;
+  // Coastlines use only broad-scale erosion and warping. Pixel-scale noise
+  // produced checkerboard bays, isolated one-tile spikes, and stair-step shores.
+  const coastNoise = (terrainNoise(`${seed}:coast-large`, x, y, scale * 0.72) - 0.5) * 0.20;
+  return landShape + coastNoise > 0.045;
 }
 
 function distanceToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
