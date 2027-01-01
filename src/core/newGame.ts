@@ -46,7 +46,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     throw new Error("Faction count is outside the selected map size range.");
   }
   const world = generateContinentalWorld(options.seed, {
-    terrainRevision: "v3", width: preset?.width, height: preset?.height,
+    terrainRevision: "v4", width: preset?.width, height: preset?.height,
     aiFactionCount: factionCount === undefined ? undefined : factionCount - 1,
   });
 
@@ -143,7 +143,7 @@ export function createInitialState(options: NewGameOptions): GameState {
     schemaVersion: GAME_STATE_SCHEMA_VERSION,
     chronicle: [],
     worldSeed: options.seed,
-    worldGenerationVersion: "continental-v3",
+    worldGenerationVersion: "continental-v4",
     worldWidth: world.width,
     worldHeight: world.height,
     worldTiles: world.tiles.map((tile) => {
