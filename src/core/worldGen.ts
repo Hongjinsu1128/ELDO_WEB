@@ -414,37 +414,47 @@ function continentalTerrain(
 ): TerrainType {
   const nx = (x + 0.5) / width;
   const ny = (y + 0.5) / height;
-  const broad = terrainNoise(`${seed}:elevation`, x, y, Math.max(5, Math.min(width, height) * 0.21));
-  const detail = terrainNoise(`${seed}:elevation-detail`, x, y, Math.max(2.5, Math.min(width, height) * 0.075));
-  const ridges = [
-    [0.12, 0.68, 0.43, 0.49],
-    [0.36, 0.49, 0.69, 0.27],
-    [0.65, 0.39, 0.91, 0.57],
-  ] as const;
-  const ridgeStrength = Math.max(...ridges.map(([ax, ay, bx, by]) =>
-    Math.max(0, 1 - distanceToSegment(nx, ny, ax, ay, bx, by) / 0.055),
-  ));
-  const elevation = Math.max(broad * 0.68 + detail * 0.32, ridgeStrength * 0.86);
-  const climateBias = { north: -0.28, south: 0.16, west: 0.02, east: 0.04 }[climateZone];
-  const temperatureNoise = terrainNoise(`${seed}:temperature`, x, y, Math.max(8, Math.min(width, height) * 0.28));
-  const temperature = Math.max(0, Math.min(1, 0.68 - Math.abs(ny - 0.5) * 0.78 + climateBias + (temperatureNoise - 0.5) * 0.12));
-  const moistureBias = { north: 0.06, south: 0.19, west: 0.16, east: -0.24 }[climateZone];
-  const moistureNoise = terrainNoise(`${seed}:moisture`, x, y, Math.max(7, Math.min(width, height) * 0.19)) * 0.68
-    + terrainNoise(`${seed}:moisture-detail`, x, y, Math.max(2.5, Math.min(width, height) * 0.08)) * 0.32;
-  const moisture = Math.max(0, Math.min(1, moistureNoise + moistureBias));
+  const broad = terrainNoise(`${seed}:elevation`, x, y, Math.max(7, Math.min(width, height) * 0.24));
+  const detail = terrainNoise(`${seed}:elevation-detail`, x, y, Math.max(3, Math.min(width, height) * 0.085));
 
-  if (elevation > 0.77) {
-    if (temperature < 0.34) return "snow_mountain";
-    if (climateZone === "east" && moisture < 0.4) return "desert_mountain";
+  // One connected, gently curving mountain backbone rather than isolated diagonal strokes.
+  const ridgePoints = [
+    [0.07, 0.70], [0.22, 0.61], [0.38, 0.50],
+    [0.54, 0.42], [0.70, 0.39], [0.86, 0.46], [0.96, 0.56],
+  ] as const;
+  let ridgeDistance = Infinity;
+  for (let index = 0; index < ridgePoints.length - 1; index += 1) {
+    const a = ridgePoints[index], b = ridgePoints[index + 1];
+    ridgeDistance = Math.min(ridgeDistance, distanceToSegment(nx, ny, a[0], a[1], b[0], b[1]));
+  }
+  const ridgeStrength = Math.max(0, 1 - ridgeDistance / 0.075);
+  const elevation = Math.max(broad * 0.62 + detail * 0.18, ridgeStrength * 0.96);
+
+  // Temperature and rainfall vary continuously across the continent. ClimateZone remains
+  // a regional identity for lore/spawns, not a hard biome paint boundary.
+  const temperatureNoise = terrainNoise(`${seed}:temperature`, x, y, Math.max(9, Math.min(width, height) * 0.30));
+  const temperature = Math.max(0, Math.min(1,
+    0.86 - Math.abs(ny - 0.5) * 1.18 + (temperatureNoise - 0.5) * 0.12,
+  ));
+  const moistureNoise = terrainNoise(`${seed}:moisture`, x, y, Math.max(8, Math.min(width, height) * 0.22)) * 0.68
+    + terrainNoise(`${seed}:moisture-detail`, x, y, Math.max(3, Math.min(width, height) * 0.09)) * 0.32;
+  const eastDryness = Math.max(0, (nx - 0.48) / 0.52) * 0.30;
+  const southRainfall = Math.max(0, (ny - 0.48) / 0.52) * 0.10;
+  const westRainfall = Math.max(0, (0.52 - nx) / 0.52) * 0.08;
+  const moisture = Math.max(0, Math.min(1, moistureNoise + southRainfall + westRainfall - eastDryness));
+
+  if (elevation > 0.82) {
+    if (temperature < 0.36) return "snow_mountain";
+    if (nx > 0.68 && moisture < 0.38) return "desert_mountain";
     return "mountain";
   }
-  if (elevation > 0.63) return "highland";
-  if (temperature < 0.24) return moisture > 0.48 ? "snowfield" : "tundra";
-  if (temperature < 0.34) return "tundra";
-  if (temperature > 0.48 && moisture < 0.12) return "wasteland";
-  if (temperature > 0.48 && moisture < 0.24) return "desert";
-  if (temperature > 0.58 && moisture > 0.73) return "jungle";
-  if (moisture > 0.54) return "forest";
+  if (elevation > 0.68) return temperature < 0.36 ? "tundra" : "highland";
+  if (temperature < 0.22) return moisture > 0.48 ? "snowfield" : "tundra";
+  if (temperature < 0.32) return "tundra";
+  if (temperature > 0.52 && moisture < 0.13) return "wasteland";
+  if (temperature > 0.48 && moisture < 0.27) return "desert";
+  if (temperature > 0.60 && moisture > 0.72) return "jungle";
+  if (moisture > 0.57) return "forest";
   return "grassland";
 }
 
