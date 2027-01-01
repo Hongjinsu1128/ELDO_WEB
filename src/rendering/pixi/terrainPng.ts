@@ -149,13 +149,29 @@ export function selectClimateTerrain(
 ): { texture: Texture; atlasTile: boolean } {
   const terrain = tile.terrain;
   const zone = climateTiles[tile.climateZone];
-  const key = terrain === "grassland" ? "grassland"
-    : terrain === "highland" || terrain === "tundra" ? "highland"
-    : terrain === "mountain" || terrain === "snow_mountain" || terrain === "desert_mountain" ? "mountain"
-    : terrain === "forest" || terrain === "jungle" ? "forest"
-    : terrain === "river" ? "grassland"
-    : terrain === "coast" || terrain === "shallow_water" ? "coast"
-    : terrain === "rocky_shore" ? "rocky_shore" : null;
-  if (key && textures.climate[zone[key]]) return { texture: textures.climate[zone[key]], atlasTile: false };
-  return { texture: terrain === "grassland" || terrain === "river" ? textures.ground : textures.base[terrain], atlasTile: textures.detailed };
+
+  // Do not let broad lore regions repaint every ordinary tile with a different
+  // palette. That created hard visual borders across otherwise continuous plains.
+  // Climate artwork is reserved for genuinely climate-specific terrain; common
+  // landforms use the same raster family so plains, forests and foothills can flow.
+  const climateKey =
+    terrain === "snowfield" || terrain === "tundra" ? "grassland"
+    : terrain === "snow_mountain" ? "mountain"
+    : terrain === "desert" || terrain === "wasteland" ? "grassland"
+    : terrain === "desert_mountain" ? "mountain"
+    : terrain === "jungle" ? "forest"
+    : null;
+
+  if (climateKey && textures.climate[zone[climateKey]]) {
+    const climateAppropriate =
+      (tile.climateZone === "north" && (terrain === "snowfield" || terrain === "tundra" || terrain === "snow_mountain")) ||
+      (tile.climateZone === "east" && (terrain === "desert" || terrain === "desert_mountain" || terrain === "wasteland")) ||
+      (tile.climateZone === "south" && terrain === "jungle");
+    if (climateAppropriate) return { texture: textures.climate[zone[climateKey]], atlasTile: false };
+  }
+
+  return {
+    texture: terrain === "grassland" || terrain === "river" ? textures.ground : textures.base[terrain],
+    atlasTile: textures.detailed,
+  };
 }
