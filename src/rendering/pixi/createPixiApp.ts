@@ -259,21 +259,22 @@ export function createPixiApp(host: HTMLElement, core: GameStore, ui: UiStore): 
             const neighbor = tileStateByPosition.get(tileKey(tile.x + dx, tile.y + dy));
             if (!neighbor) continue;
             const next = tileCenter(neighbor.x, neighbor.y);
-            if (terrainTextures.riverSegment &&
-              (tile.terrain === "river" || neighbor.terrain === "river") &&
-              ["river", "coast", "rocky_shore", "shallow_water", "ocean"].includes(tile.terrain) &&
-              ["river", "coast", "rocky_shore", "shallow_water", "ocean"].includes(neighbor.terrain)) {
-              // Deterministic bends keep connected endpoints while avoiding ruler-straight water.
+            const riverPair = tile.terrain === "river" && neighbor.terrain === "river";
+            const riverMouth = (tile.terrain === "river" && ["coast", "rocky_shore", "shallow_water", "ocean"].includes(neighbor.terrain))
+              || (neighbor.terrain === "river" && ["coast", "rocky_shore", "shallow_water", "ocean"].includes(tile.terrain));
+            if (riverPair || riverMouth) {
+              // Draw only connected river-channel edges. Connecting every river
+              // tile to adjacent land created the visible blue lattice.
               const dx = next.x - center.x, dy = next.y - center.y;
               const length = Math.hypot(dx, dy) || 1;
-              const bend = Math.sin(tile.x * 12.9898 + tile.y * 78.233 + neighbor.x * 37.719 + neighbor.y * 19.19) * length * 0.28;
+              const bend = Math.sin(tile.x * 12.9898 + tile.y * 78.233 + neighbor.x * 37.719 + neighbor.y * 19.19) * length * 0.12;
               const cx = (center.x + next.x) / 2 - dy / length * bend;
               const cy = (center.y + next.y) / 2 + dx / length * bend;
               const river = new Graphics();
               river.moveTo(center.x, center.y).quadraticCurveTo(cx, cy, next.x, next.y)
-                .stroke({ color: 0x426d68, width: STEP_Y * 0.28, alpha: 0.8 });
+                .stroke({ color: 0x315f70, width: STEP_Y * 0.34, alpha: 0.92 });
               river.moveTo(center.x, center.y).quadraticCurveTo(cx, cy, next.x, next.y)
-                .stroke({ color: 0x77a9a4, width: STEP_Y * 0.15, alpha: 0.9 });
+                .stroke({ color: 0x8bbfc0, width: STEP_Y * 0.18, alpha: 0.96 });
               tileLayer.addChild(river);
             } else if (terrainTextures.ridgeOverlay && mountains.has(tile.terrain) && mountains.has(neighbor.terrain)) {
               const ridgeVariation = 0.8 + (Math.sin(tile.x * 17.13 + tile.y * 43.71) + 1) * 0.25;
