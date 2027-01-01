@@ -152,11 +152,11 @@ try {
   };
   const sharedBuildExecution = executeFactionCommand(initial, sharedBuildCommand);
   assert.equal(sharedBuildExecution.ok, true,
-    "the shared faction executor must accept a valid player construction command");
+    sharedBuildExecution.ok ? "shared faction construction accepted" : `shared faction construction rejected: ${sharedBuildExecution.detail}`);
   const sharedBuildStore = createGameStore(initial);
   const sharedBuildDispatch = sharedBuildStore.dispatch(sharedBuildCommand);
   assert.equal(sharedBuildDispatch.ok, true,
-    "the public player command path must accept the same construction command");
+    sharedBuildDispatch.ok ? "public player construction accepted" : `public player construction rejected: ${sharedBuildDispatch.detail}`);
   assert.deepEqual(sharedBuildStore.getSnapshot(), sharedBuildExecution.state,
     "player store dispatch and the shared AI/player executor must produce identical construction state");
 
